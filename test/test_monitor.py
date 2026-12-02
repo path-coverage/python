@@ -1,8 +1,12 @@
+import itertools
 import sys
+import textwrap
 import threading
 from types import SimpleNamespace
 
-from path_coverage import code_map, inserted_records, monitor, scopes, source_map
+import pytest
+
+from path_coverage import code_map, inserted_records, monitor, rewrite, scopes, source_map
 from path_coverage.evaluations import Enter, Evaluations
 from tallies import untested
 
@@ -501,3 +505,96 @@ def test_d86a1f17():
     )
     [genexpr] = [const for const in functions["span"].co_consts if hasattr(const, "co_code")]
     assert [monitor._started(genexpr, 0), evaluations.log] == [DISABLE, []]
+
+
+# The statements a finally holds in each of FINALLY_HOLDERS, each deciding
+# on a and b.
+CLOSINGS = {
+    "if": "if a:\n    t = 1\n",
+    "if else": "if a:\n    t = 1\nelse:\n    t = 2\n",
+    "ternary": "t = 1 if a else 2\n",
+    "and": "t = a and b\n",
+    "or in an if": "if a or b:\n    t = 1\n",
+    "not": "if not a:\n    t = 1\n",
+    "chained comparison tested": "if 0 < a < 2:\n    t = 1\n",
+    "chained comparison as a value": "t = (0 < a < 2) or b\n",
+    "match": "match a:\n    case True:\n        t = 1\n",
+    "match with a wildcard": "match a:\n    case True:\n        t = 1\n    case _:\n        t = 2\n",
+    "any": "t = any(x for x in (a, b))\n",
+}
+
+# Functions run(a, b, way) whose try goes on when way is 0, returns when 1
+# and raises Stop when 2, its finally's statement filled in at <closing>:
+# alone; beside a handler, which catches the raise; and inside an outer try
+# whose handler does.
+FINALLY_HOLDERS = {
+    "finally": (
+        "    try:\n"
+        "        if way == 1:\n"
+        "            return 1\n"
+        "        if way == 2:\n"
+        "            raise Stop\n"
+        "    finally:\n"
+        "<closing>"
+        "    return 2\n"
+    ),
+    "handler and finally": (
+        "    try:\n"
+        "        if way == 1:\n"
+        "            return 1\n"
+        "        if way == 2:\n"
+        "            raise Stop\n"
+        "    except Stop:\n"
+        "        way = 3\n"
+        "    finally:\n"
+        "<closing>"
+        "    return 2\n"
+    ),
+    "finally in a try": (
+        "    try:\n"
+        "        try:\n"
+        "            if way == 1:\n"
+        "                return 1\n"
+        "            if way == 2:\n"
+        "                raise Stop\n"
+        "        finally:\n"
+        "<deep closing>"
+        "    except Stop:\n"
+        "        return 3\n"
+        "    return 2\n"
+    ),
+}
+
+
+def _counted(instrument, source):
+    """(decision_paths, reached, ways) of the Evaluations measuring source,
+    instrumented by instrument, monitor's or rewrite's, its run called on
+    every combination of a and b, each True or False, and way, 0, 1 or 2,
+    a raise of Stop out of run ending that call alone."""
+    evaluations = Evaluations()
+    code, record = instrument(source, "k.py", "k.py", evaluations, monitor.compiled, scopes.whole(source))
+    namespace = {inserted_records.NAME: record}
+    exec(code, namespace)  # noqa: S102 - running the measured code is the point
+    for a, b, way in itertools.product((True, False), (True, False), (0, 1, 2)):
+        try:
+            namespace["run"](a, b, way)
+        except namespace["Stop"]:
+            pass
+    evaluations.flush()
+    evaluations.close()
+    return evaluations.decision_paths, evaluations.reached, evaluations.ways
+
+
+@pytest.mark.parametrize("holder", FINALLY_HOLDERS.values(), ids=FINALLY_HOLDERS.keys())
+@pytest.mark.parametrize("closing", CLOSINGS.values(), ids=CLOSINGS.keys())
+def test_d86a1f20(holder, closing):
+    """Example: run, a try going on, returning or raising, by way, whose
+    finally decides on a and b, called on every combination of them.
+    Python compiles a copy of a finally for each way out of its try, so
+    each copy's decisions are counted as its source's: monitoring mode
+    counts each decision's paths, each statement's runs and each call's
+    ways exactly as rewrite mode does."""
+    filled = holder.replace("<closing>", textwrap.indent(closing, " " * 8))
+    filled = filled.replace("<deep closing>", textwrap.indent(closing, " " * 12))
+    source = "class Stop(Exception):\n    pass\ndef run(a, b, way):\n" + filled
+    assert _counted(monitor.instrument, source) == _counted(rewrite.instrument, source)

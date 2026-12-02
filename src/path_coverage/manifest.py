@@ -389,6 +389,18 @@ def wrapped(node, parent):
     return last or _only(node) is not None or isinstance(node, ast.IfExp)
 
 
+def fixed_test(test):
+    """True for test, a while's, that Python compiles to no branch, as it
+    fixes its truth: a constant, or a not of one at any depth, eg True or
+    not 0. A call around it counts its passes, in every mode; Python tests
+    any other with a branch, eg -1 or (k := 1). The one place this is
+    decided, for the rewrite that wraps it and for code_map, which counts
+    no branch for it."""
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return fixed_test(test.operand)
+    return isinstance(test, ast.Constant)
+
+
 def left_open(match):
     """True for a match statement that can be left with no case taken while
     its evaluation is still open: one whose last case's pattern can fail,

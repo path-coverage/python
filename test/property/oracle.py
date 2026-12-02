@@ -350,10 +350,11 @@ def _case_leaves(match):
 
 def _bodies(run):
     """Every list of statements in run, its own body and each nested one:
-    an if's, an else's, a case's."""
+    an if's, an else's, a case's, a handler's, a finally's."""
     lists = [run.body]
     for node in ast.walk(run):
-        lists += [getattr(node, field) for field in ("body", "orelse") if isinstance(getattr(node, field, None), list)]
+        fields = ("body", "orelse", "finalbody")
+        lists += [getattr(node, field) for field in fields if isinstance(getattr(node, field, None), list)]
     return [body for body in lists if body]
 
 

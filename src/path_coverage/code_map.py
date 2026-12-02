@@ -8,7 +8,9 @@ file's source_map.Source:
   jump tests, and of each leaf holding it whose outcome that decides, eg
   an if's predicate holding an and; but no outcome of a leaf
   manifest.wrapped names, which inserted_records counts, one source per
-  leaf;
+  leaf; and, when it decides a while's test, a pass of the while or its
+  end, but for a test manifest.fixed_test names, as inserted_records
+  counts that one;
 - an instruction marks where a match starts trying its cases, where each
   case is reached, where a match is left with no case taken, and where a
   return or raise statement starts, in every copy Python makes of it;
@@ -67,12 +69,16 @@ class Table:
 
 class _Reader:
     """What a jump's tested value means, for a file's source_map.Source:
-    which node left it, and which leaves' outcomes its truth tells."""
+    which node left it, and which leaves' outcomes, and which while's pass
+    or end, its truth tells."""
 
     def __init__(self, source):
         """Reads jumps against source, with each name's reads, in the order
-        written, for finding the read a fused instruction makes."""
+        written, for finding the read a fused instruction makes, and the
+        while tests a branch tells, all but those Python compiles to none,
+        whose inserted records count them."""
         self.source = source
+        self.told_whiles = {at: name for at, name in source.whiles.items() if at not in source.fixed_whiles}
         self.reads = {}
         for node in sorted((node for node in ast.walk(source.tree) if isinstance(node, ast.Name)), key=span):
             self.reads.setdefault(node.id, []).append(node)
@@ -104,9 +110,9 @@ class _Reader:
         return [span(part) for part in parts]
 
     def outcomes(self, node, opname, jumped, final, copied):
-        """The Outcome actions of a jump named opname testing node's value,
-        when it jumped or not: of node and each node holding it whose
-        outcome that decides. A jump on None tests node is None. final is
+        """The actions, as _up gives them, of a jump named opname testing
+        node's value, when it jumped or not: of node and each node holding
+        it whose outcome that decides. A jump on None tests node is None. final is
         False for a chained comparison's jump before its last, which
         decides only when false, and then only when the comparison is
         compiled as a jump: copied, a copy of its value kept for a later
@@ -126,12 +132,18 @@ class _Reader:
     def _up(self, node, truth):
         """Outcome actions of node, given truth its outcome, as a leaf of
         any decision, unless inserted_records counts it, then of each node
-        holding it whose outcome truth decides."""
+        holding it whose outcome truth decides; and, of each of those that
+        is a while's test a branch tells, after its leaves', a pass of the
+        while when true, its end when false, as rewrite mode's call around
+        the test counts them."""
         parents = self.source.parents
         while True:
             if not manifest.wrapped(node, parents.get(node)):
                 for shape, index in self.source.leaves.get(span(node), ()):
                     yield Outcome(shape, index, truth)
+            loop = self.told_whiles.get(span(node))
+            if loop is not None:
+                yield (Pass if truth else Exhausted)(loop)
             truth = _held(parents.get(node), node, truth)
             if truth is None:
                 return
@@ -210,16 +222,36 @@ def _branches(table, instructions, reader):
                 back -= 1
             producers[at] = reader.producer(instructions[back], instructions[back + 1])
             copies[at] = "COPY" in [each.opname for each in instructions[back + 1 : at]]
-    finals = {node: at for at, node in producers.items()}
     for at, node in producers.items():
         ins = instructions[at]
-        left = reader.outcomes(node, ins.opname, False, finals[node] == at, copies[at])
-        right = reader.outcomes(node, ins.opname, True, finals[node] == at, copies[at])
+        final = _final(instructions, index, producers, at)
+        left = reader.outcomes(node, ins.opname, False, final, copies[at])
+        right = reader.outcomes(node, ins.opname, True, final, copies[at])
         if left or right:
             table.left[ins.offset], table.right[ins.offset] = left, (ins.argval, right)
     for at, ins in enumerate(instructions):
         if ins.opname == "NOT_TAKEN" and instructions[at - 1].offset in table.left:
             table.left_aliases[ins.offset] = instructions[at - 1].offset
+
+
+def _final(instructions, index, producers, at):
+    """Whether the jump at position at in instructions, index being {offset:
+    position}, is its node's last test in that evaluation of it: running on
+    from it without jumping, through forward always-jumps, it reaches no
+    other jump testing the same node, producers being {jump's position: the
+    node it tests}, before a jump testing another, a backward jump or an
+    instruction leaving the code. A chained comparison's tests but its last
+    run on to its next; each copy Python compiles of a block, eg a
+    finally's for each way out of its try, ends before another starts, so
+    each copy's test of a node is that copy's last."""
+    position = at + 1
+    while True:
+        ins = instructions[position]
+        if ins.opname in JUMPS:
+            return producers.get(position) is not producers[at]
+        if ins.opname in PASSED:
+            return True
+        position = index[ins.jump_target] if ins.opname == "JUMP_FORWARD" else position + 1
 
 
 def _loop(table, instructions, index, loop, given, done):
@@ -250,13 +282,15 @@ def _marks(instructions, handlers, source, scope):
 
 def _match_marks(actions, instructions, handlers, match, shape, cases):
     """Adds the marks of match, the decision of shape, cases its (pattern,
-    guard) leaf indexes: where its first pattern starts; where each case's
-    guard, or its body when it has none, starts, matching its pattern; and,
-    when the match can be left open, as manifest.left_open says, where
-    each of its last pattern's failures goes, as _failures finds them."""
+    guard) leaf indexes: where each copy of its first pattern starts, as
+    _mark_each finds them, as Python compiles a copy of a match in a
+    finally for each way out of its try; where each case's guard, or its
+    body when it has none, starts, matching its pattern; and, when the
+    match can be left open, as manifest.left_open says, where each of its
+    last pattern's failures goes, as _failures finds them."""
     patterns = tuple(pattern for pattern, _ in cases)
-    first_pattern = next((ins.offset for ins in instructions if _within(_at(ins), span(match.cases[0].pattern))), None)
-    actions.setdefault(first_pattern, []).append(Opened(shape))
+    first_pattern = span(match.cases[0].pattern)
+    _mark_each(actions, instructions, handlers, first_pattern, first_pattern, Opened(shape))
     for case, (pattern, _) in zip(match.cases, cases):
         first = case.guard if case.guard is not None else case.body[0]
         whole = (first.lineno, first.col_offset, case.body[-1].end_lineno, case.body[-1].end_col_offset)
@@ -270,6 +304,11 @@ def _match_marks(actions, instructions, handlers, match, shape, cases):
 # instructions that end a block by leaving its code altogether.
 ALWAYS = ("JUMP_FORWARD", "JUMP_BACKWARD", "JUMP_BACKWARD_NO_INTERRUPT")
 LEAVES = tuple(name for name in ENDS if name not in ALWAYS)
+
+# The instructions code running on from a jump never comes back from to the
+# same evaluation: those leaving the code, and the backward jumps, each
+# starting a loop's next pass.
+PASSED = (*LEAVES, "JUMP_BACKWARD", "JUMP_BACKWARD_NO_INTERRUPT")
 
 
 def _failures(instructions, match):

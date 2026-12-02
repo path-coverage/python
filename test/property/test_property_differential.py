@@ -29,10 +29,10 @@ def _measured(instrument, path, source, grammar):
     return evaluations
 
 
-def _generated():
+def _generated(held=False):
     """{path: (source, grammar)} of each function FunctionGrammar generates
-    from SEEDS."""
-    grammars = {f"generated_{seed}.py": FunctionGrammar(seed) for seed in SEEDS}
+    from SEEDS, each held or not."""
+    grammars = {f"generated_{seed}.py": FunctionGrammar(seed, held=held) for seed in SEEDS}
     return {path: (grammar.source(), grammar) for path, grammar in grammars.items()}
 
 
@@ -41,7 +41,22 @@ def test_e3f1a702():
     every combination of its leaves' values, path_coverage counts the same
     in rewrite mode as in monitoring mode: each path of each decision, each
     run of each statement, and each way of each call."""
-    generated = _generated()
+    _assert_modes_agree(_generated())
+
+
+def test_e3f1a703():
+    """As e3f1a702, for every function FunctionGrammar generates held from
+    SEEDS: its first statement a while, a for, a try, or a try with a
+    finally, whose every copy Python compiles, for going on, returning and
+    raising, counts as its source does."""
+    _assert_modes_agree(_generated(held=True))
+
+
+def _assert_modes_agree(generated):
+    """Each of generated, {path: (source, grammar)}, called on every
+    combination of its leaves' values, is counted the same in rewrite mode
+    as in monitoring mode: each decision's paths, each statement's runs,
+    and each call's ways."""
     modes = [
         {path: _measured(instrument, path, *each) for path, each in generated.items()}
         for instrument in (monitor.instrument, rewrite.instrument)
@@ -49,4 +64,5 @@ def test_e3f1a702():
     monitored, rewritten = (
         {path: (each.decision_paths, each.reached, each.ways) for path, each in mode.items()} for mode in modes
     )
-    assert rewritten == monitored
+    differing = sorted(path for path in generated if rewritten[path] != monitored[path])
+    assert (differing, rewritten) == ([], monitored)

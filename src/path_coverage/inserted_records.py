@@ -19,9 +19,9 @@ docstring. Nothing else in the tree changes, and each inserted node takes
 the location of the node it wraps or is placed by.
 
 Which records each mode inserts is decided here, in INSERTS, and nowhere
-else: monitoring mode inserts only those for the leaves no branch tells,
-as its other events come from sys.monitoring; rewrite mode inserts every
-record its events come from."""
+else: monitoring mode inserts only those for the leaves, and the while
+tests, no branch tells, as its other events come from sys.monitoring;
+rewrite mode inserts every record its events come from."""
 
 import ast
 import sys
@@ -35,8 +35,9 @@ from .source_map import Source, first_line, span
 NAME = "__path_coverage__"
 
 # The kinds of record inserted, besides a call around each leaf no branch
-# tells, eg the b of x = a or b, which every mode inserts, as nothing else
-# tells its outcome: a call around every other leaf too; a record statement
+# tells, eg the b of x = a or b, and around each while test no branch
+# tells, eg True, which every mode inserts, as nothing else tells its
+# outcome: a call around every other leaf too; a record statement
 # first in each function's body; one before each counted return and raise;
 # a call around each loop's iterable; a match's records, opening it,
 # matching each case and leaving it with none taken; and a block call's, eg
@@ -207,7 +208,7 @@ class _Inserter(ast.NodeTransformer):
             else {}
         )
         self.loops = source.fors if LOOPS in inserts else {}
-        self.whiles = source.whiles if LOOPS in inserts else {}
+        self.whiles = source.whiles if LOOPS in inserts else source.fixed_whiles
         self.matches = {span(node): (shape, cases) for node, shape, cases in source.matches} if MATCHES in inserts else {}
         self.blocks = source.blocks if BLOCKS in inserts else {}
 

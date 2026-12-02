@@ -26,8 +26,10 @@ class Source:
     whose runs are counted. loops is {row name: the names of the loops
     holding it, outermost first}, a for's, a while's or an inlined
     comprehension generator's; whiles {span of a while's test: its loop's
-    name}; and repeats {decision name: the name of the while whose test
-    holds it}, as it runs again with each test."""
+    name}; fixed_whiles, those of whiles whose test Python compiles to no
+    branch, as manifest.fixed_test says; and repeats {decision name: the
+    name of the while whose test holds it}, as it runs again with each
+    test."""
 
     def __init__(self, source, path, kept):
         """source, the text of the file path, as decisions name it, kept
@@ -83,6 +85,7 @@ class Source:
         whiles = {node: name for node, name in whiles.items() if node.lineno in kept}
         self.fors = {span(node.iter): name for node, name in self._loop_names.items()}
         self.whiles = {span(node.test): name for node, name in whiles.items()}
+        self.fixed_whiles = {span(node.test): name for node, name in whiles.items() if manifest.fixed_test(node.test)}
         self._loop_names.update(whiles)
         held = [*((node, name) for name, node in decisions.items()), *self.statements, *self._loop_names.items()]
         self.loops = {name: self._holding(node) for node, name in held}

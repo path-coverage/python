@@ -3,7 +3,8 @@ decide a function's paths or leave it, each written in a form path_coverage
 measures: and, or, not, conditional expressions, walrus, lambda, f-strings,
 starred items, chained comparisons, comprehension filters, any and all, if,
 elif and else, and match with guards, wildcards, or-patterns and captures;
-and, held, each of those first inside a while, a for or a try.
+and, held, each of those first inside a while, a for, a try, or a try
+with a finally, the finally holding one too.
 
 Each leaf is a spy, a call of a fresh parameter, eg p0(), which the oracle
 passes a callable logging its call and giving its value; or a fresh
@@ -70,11 +71,30 @@ BODY = {**FLAT, "leave": "<leave>"}
 
 # The statements a held function starts with: each holds statements whose
 # first, one of NESTING, starts where they do, and runs them once. A raise of
-# Stop in the try's is caught by its handler.
+# Stop in the try's is caught by its handler. A finally runs on each way out
+# of its try, going on, returning or raising, and Python compiles a copy of
+# it for each, so each of its NESTING statements runs in one of the copies.
 HOLDERS = {
     "while": "while True:\n<held>\n    break",
     "for": "for h in (0,):\n<held>",
     "try": "try:\n<held>\nexcept Stop:\n    t -= 1",
+    "finally": "try:\n<held>\nfinally:\n<closing>",
+    "except finally": "try:\n<held>\nexcept Stop:\n<closing>\nfinally:\n<closing>",
+    "nested finally": "try:\n    try:\n<deep>\n    finally:\n<deep_closing>\nexcept Stop:\n<closing>",
+}
+
+# The statements a finally, or a handler beside one, holds: each one leaf
+# deciding it, as a finally runs on every way out of its try, so its leaves
+# multiply the calls that take every path. One leaves only by a raise, as
+# Python warns of a return in a finally, which swallows the raise it ends.
+CLOSING = {
+    "if": "if <leaf>:\n    t += 1",
+    "else": "if <leaf>:\n    t += 1\nelse:\n    t -= 1",
+    "ternary": "t += 1 if <leaf> else 2",
+    "or": "t += <leaf> or 2",
+    "chained": "t += (0 < t < 3) or <leaf>",
+    "match": "match <leaf>:\n    case True:\n        t += 1",
+    "raise": "if <leaf>:\n    raise Stop",
 }
 
 # The kinds of leaf, a spy twice as often as each other kind: a spy,
@@ -86,7 +106,7 @@ KINDS = ("spy", "spy", "spy_over_lines", "name", "literal")
 LITERALS = ("True", "False", "0", "1")
 
 # A piece of a template, filled by the method of its name.
-PIECE = re.compile(r"<(leaf|leave|cond|body|held)>")
+PIECE = re.compile(r"<(leaf|leave|cond|body|held|deep|closing|deep_closing)>")
 
 
 class FunctionGrammar:
@@ -169,6 +189,21 @@ class FunctionGrammar:
         its body."""
         return textwrap.indent(self.statement(NESTING), "    ")
 
+    def _deep(self):
+        """A statement as _held gives it, indented a level deeper, as the
+        body of a try held in a try."""
+        return textwrap.indent(self.statement(NESTING), "        ")
+
+    def _closing(self):
+        """The statement of a finally, or of a handler beside one, one of
+        CLOSING, indented as its body."""
+        return textwrap.indent(self.statement(CLOSING), "    ")
+
+    def _deep_closing(self):
+        """A statement as _closing gives it, indented a level deeper, as the
+        finally of a try held in a try."""
+        return textwrap.indent(self.statement(CLOSING), "        ")
+
 
 def _marked(source):
     """source with each statement of run preceded by its mark, numbered in
@@ -192,12 +227,13 @@ def _marked(source):
 
 def _statements(body, lines):
     """Each statement in body, and in the bodies of each, at any depth, a
-    case's and a handler's included, but an elif, which no statement can
-    precede, though its bodies' can."""
+    case's, a handler's and a finally's included, but an elif, which no
+    statement can precede, though its bodies' can."""
     for statement in body:
         if not lines[statement.lineno - 1][statement.col_offset :].startswith("elif"):
             yield statement
-        for part in (*getattr(statement, "body", []), *getattr(statement, "orelse", [])):
+        parts = (*getattr(statement, "body", []), *getattr(statement, "orelse", []), *getattr(statement, "finalbody", []))
+        for part in parts:
             yield from _statements([part], lines)
         for case in (*getattr(statement, "cases", []), *getattr(statement, "handlers", [])):
             yield from _statements(case.body, lines)

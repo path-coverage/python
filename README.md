@@ -395,9 +395,12 @@ Those leaves are: the last operand of every `and`/`or`, which no branch
 tests when its value is used, as here, in an f-string or as a call's
 argument; a leaf whose form fixes its outcome, eg `0`, which Python
 compiles to no test; and a leaf that is a conditional expression, whose
-literal arm Python compiles to no test, eg `if a if b else True`. Nothing
-else in the tree changes, each inserted node takes the location of the
-leaf it wraps,
+literal arm Python compiles to no test, eg `if a if b else True`. A
+`while` test whose form fixes its truth, a constant or a `not` of one,
+eg `while True:`, Python compiles to no test too (`manifest.fixed_test`
+decides which), so its call counts each pass of the loop, and its end.
+Nothing else in the tree changes, each inserted node takes the location
+of the node it wraps,
 and the loader neither reads nor writes the bytecode cache. Every other
 leaf's outcome comes from `sys.monitoring` (`monitor.py`), one source per
 leaf: the module's code objects, nested functions, lambdas and generators
@@ -410,7 +413,9 @@ once, from where Python says each instruction came from
 - each branch, left or right, gives the outcome of the leaf whose value
   its jump tests, and of each leaf holding it whose outcome that decides,
   eg an `if` whose predicate is an `and`; a chained comparison whose
-  value an `and`/`or` tests again gives its outcome only there;
+  value an `and`/`or` tests again gives its outcome only there; and a
+  branch that decides a `while` test gives a pass of the loop when true,
+  its end when false;
 - an instruction marks where a `match` starts trying its cases, where a
   case's guard or body starts (its pattern matched), and where the match is
   left with no case taken; and where each return or raise starts; each at
@@ -433,16 +438,18 @@ manifest gives them.
 ## Roadmap
 
 Decisions covered now: `and`, `or`, the conditional expression,
-`if`/`elif`/`else`, `match`, comprehension filters, and `any` and `all`
-called with a generator. Each function's flow has a row for every decision
-in it, and for each return and raise, as each cuts a path short.
+`if`/`elif`/`else`, `match`, comprehension filters, `any` and `all`
+called with a generator, and `for` and `while` loops, each pass and end
+counted, a `while`'s from its test, in both modes. Each function's flow
+has a row for every decision in it, and for each return and raise, as
+each cuts a path short.
 
 Next:
 
 - `next()` with a generator and a default, eg
   `next((o for o in orders if o.late), None)`: whether it found an item or
   gave the default.
-- `while` loop conditions, and assert statements.
+- assert statements.
 
 ## Constraints
 

@@ -63,6 +63,7 @@ def measure(code, source, evaluations):
     evaluations. Code on no kept line gets no events, so runs as plain
     Python."""
     evaluations.loops.update(source.loops)
+    evaluations.repeats.update(source.repeats)
     for each, table in code_map.tables(code, source).items():
         if (0 if each is code else each.co_firstlineno) not in source.kept:
             continue

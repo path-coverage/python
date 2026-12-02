@@ -82,9 +82,8 @@ class Walk:
 
     def _close_to(self, holding):
         """Closes each loop under way, innermost first, until one of
-        holding, the loops holding a row, is innermost. A loop of holding
-        that is not under way is passed over, as monitoring mode never
-        opens a while, though its rows are held by it."""
+        holding, the loops holding a row, is innermost, or none is under
+        way."""
         while len(self.units) > 1 and self.units[-1].name not in holding:
             self._close()
 
