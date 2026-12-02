@@ -1,6 +1,9 @@
+import itertools
+
 import pytest
 
-from path_coverage import method_machine
+from path_coverage import inserted_records, method_machine, monitor, rewrite, scopes
+from path_coverage.evaluations import Evaluations
 
 
 def test_5b1f3c01():
@@ -91,8 +94,9 @@ def test_5b1f3c04():
     class it is a subclass of: KeyError is a LookupError, not a
     ValueError. A class that is no builtin, ShopError, is caught by no
     handler naming another, so ends the method. The in test and the
-    subscript can raise too, so either handler can run in their place;
-    the if on strict, a name, cannot."""
+    subscript can raise too, so either handler can run: in the if's place,
+    as it steps once decided, and after the return's row, as it steps
+    before its value runs; the if on strict, a name, cannot raise."""
     source = (
         "def find(stock, sku, strict):\n"
         "    try:\n"
@@ -109,12 +113,12 @@ def test_5b1f3c04():
     assert method_machine.paths(source, "k.py") == {
         "k.py:1:0": [
             (("k.py:3:8", (True,)), ("k.py:4:12",), ("k.py:11:8",)),
-            (("k.py:3:8", (False,)), ("k.py:5:8", (True,)), ("k.py:6:12",)),
-            (("k.py:3:8", (False,)), ("k.py:5:8", (False,)), ("k.py:7:8",)),
-            (("k.py:3:8", (False,)), ("k.py:5:8", (False,)), ("k.py:9:8",)),
-            (("k.py:3:8", (False,)), ("k.py:5:8", (False,)), ("k.py:11:8",)),
             (("k.py:9:8",),),
             (("k.py:11:8",),),
+            (("k.py:3:8", (False,)), ("k.py:5:8", (True,)), ("k.py:6:12",)),
+            (("k.py:3:8", (False,)), ("k.py:5:8", (False,)), ("k.py:7:8",)),
+            (("k.py:3:8", (False,)), ("k.py:5:8", (False,)), ("k.py:7:8",), ("k.py:9:8",)),
+            (("k.py:3:8", (False,)), ("k.py:5:8", (False,)), ("k.py:7:8",), ("k.py:11:8",)),
         ]
     }
 
@@ -1216,3 +1220,227 @@ def test_5b1f3c50(raised, handler, caught):
             (("k.py:3:8", (False,)), ("k.py:5:8",)),
         ]
     }
+
+
+# The module each of RAISING's bodies is the run function of: go(v) gives v,
+# or raises Boom when v is None, as a call there can raise with no raise
+# written; Held's entry calls go.
+RAISING_MODULE = (
+    "class Boom(Exception):\n"
+    "    pass\n"
+    "class Fail(Exception):\n"
+    "    pass\n"
+    "def go(v):\n"
+    "    if v is None:\n"
+    "        raise Boom(v)\n"
+    "    return v\n"
+    "class Held:\n"
+    "    def __init__(self, v):\n"
+    "        self.v = v\n"
+    "    def __enter__(self):\n"
+    "        return go(self.v)\n"
+    "    def __exit__(self, *exc):\n"
+    "        return False\n"
+    "def run(a, b, c):\n"
+)
+
+# Bodies of run(a, b, c) each holding a try whose body, or handler, has a
+# statement that can raise after some of its own steps, or before any.
+RAISING = {
+    "return row, then its value raises": (
+        "    try:\n"
+        "        return bool(go(a))\n"
+        "    except Boom as exc:\n"
+        "        raise Fail(str(exc)) from exc\n"
+    ),
+    "return row after other rows, then its value raises": (
+        "    t = 0\n"
+        "    try:\n"
+        "        if b:\n"
+        "            t = 1\n"
+        "        return go(a) + t\n"
+        "    except Boom:\n"
+        "        raise Fail(b)\n"
+    ),
+    "return row, a conditional expression, then its arm raises": (
+        "    try:\n"
+        "        return go(a) if b else c\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "a conditional expression decided, then the call holding it raises": (
+        "    try:\n"
+        "        x = go(b if a else c)\n"
+        "        return x\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "raise row, then its exception's argument raises": (
+        "    try:\n"
+        "        if a:\n"
+        "            raise Fail(go(b))\n"
+        "        return 1\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "an assigned or decided, then its subscript target raises": (
+        "    d = {}\n"
+        "    try:\n"
+        "        d[go(a)] = b or c\n"
+        "        return d\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "a nested try's handler returns, then its value raises": (
+        "    try:\n"
+        "        try:\n"
+        "            return go(a)\n"
+        "        except Boom:\n"
+        "            return go(b)\n"
+        "    except Boom:\n"
+        "        return c\n"
+    ),
+    "a return raises through a finally to an outer handler": (
+        "    try:\n"
+        "        try:\n"
+        "            return go(a)\n"
+        "        finally:\n"
+        "            if b:\n"
+        "                c = 1\n"
+        "    except Boom:\n"
+        "        return c\n"
+    ),
+    "a with item decided, then its entry raises": (
+        "    try:\n"
+        "        with Held(a if b else c):\n"
+        "            return 1\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "an if decided, then the next statement raises": (
+        "    t = 0\n"
+        "    try:\n"
+        "        if b:\n"
+        "            t = 1\n"
+        "        go(a)\n"
+        "        return t\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "an if's test raises before it is decided": (
+        "    try:\n"
+        "        if go(a) or b:\n"
+        "            return 1\n"
+        "        return 2\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "a match's subject raises before a case is picked": (
+        "    try:\n"
+        "        match go(a):\n"
+        "            case True:\n"
+        "                return 1\n"
+        "            case _:\n"
+        "                return 2\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "an annotated assignment's value decided, then its target raises": (
+        "    d = {}\n"
+        "    try:\n"
+        "        d[go(a)]: int = b or c\n"
+        "        return d\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "a dict's value decided, then its next key raises": (
+        "    try:\n"
+        "        return {1: b or c, go(a): 2, **{}}\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "a pass, and a quiet line not analysed, raise nothing": (
+        "    try:\n"
+        "        pass\n"
+        "        # path: disable\n"
+        "        # reason: a line not analysed\n"
+        "        t = not a\n"
+        "        # path: enable\n"
+        "        return t or b\n"
+        "    except Boom:\n"
+        "        return go(c)\n"
+    ),
+    "lines not analysed, after a decision, raise in a call": (
+        "    t = 0\n"
+        "    try:\n"
+        "        if b:\n"
+        "            t = 1\n"
+        "        # path: disable\n"
+        "        # reason: lines not analysed\n"
+        "        go(a)\n"
+        "        t = go(c)\n"
+        "        # path: enable\n"
+        "        return t\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "an inner try's call, then an outer try's call, each raises": (
+        "    try:\n"
+        "        try:\n"
+        "            go(a)\n"
+        "        except Boom:\n"
+        "            return 1\n"
+        "        go(b)\n"
+        "        return 2\n"
+        "    except Boom:\n"
+        "        return c\n"
+    ),
+    "an assert, which takes no step, raises": (
+        "    try:\n"
+        "        assert go(a) or True\n"
+        "        return b or c\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+}
+
+
+def _ways_run_takes(source):
+    """The static ways, as method_machine.witnessed gives them, that the
+    calls of run, the last function source defines, at k.py, witness, on
+    every combination of a, b and c each True, False or None, the calls
+    raising out caught. Measured in rewrite mode, whose records are calls
+    written at each step, so each copy Python compiles of a finally's body
+    records as its source does."""
+    evaluations = Evaluations()
+    code, record = rewrite.instrument(source, "k.py", "k.py", evaluations, monitor.compiled, scopes.whole(source))
+    namespace = {inserted_records.NAME: record}
+    exec(code, namespace)  # noqa: S102 - running the measured code is the point
+    for values in itertools.product((True, False, None), repeat=3):
+        try:
+            namespace["run"](*values)
+        except Exception:  # noqa: BLE001 - a raise out of run ends that call alone
+            pass
+    evaluations.flush()
+    evaluations.close()
+    ways = evaluations.ways[_run_entry(source)]
+    return {static for way in ways for static in method_machine.witnessed(way)}
+
+
+def _run_entry(source):
+    """The name of run's def, the last function source defines, at k.py."""
+    return f"k.py:{source.splitlines().index('def run(a, b, c):') + 1}:0"
+
+
+@pytest.mark.parametrize("body", RAISING.values(), ids=RAISING.keys())
+def test_5b1f3c60(body):
+    """Example: run, a try whose body, or handler, holds a call that
+    raises or not, by the value passed it, called on every combination of
+    its values.
+    A statement can raise after some of its own steps, eg a return's row
+    or a decision in its value, so the ways the machine gives are exactly
+    those the calls take: each has the steps taken before the raise, then
+    the handler's; and none is impossible."""
+    source = RAISING_MODULE + body
+    static = method_machine.ways(source, "k.py")[_run_entry(source)]
+    assert (set(static["possible"]), static["impossible"]) == (_ways_run_takes(source), [])

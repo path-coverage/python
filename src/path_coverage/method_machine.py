@@ -48,9 +48,10 @@ class _Exits:
     holding the block, and continued the state a continue goes on to, the
     loop's end, each None in no loop, where Python allows neither;
     implicit the state a raise no statement writes, eg a call's, goes on
-    to: a fork into each handler of the innermost try with handlers whose
-    body holds the block, through the finally of any try between, None in
-    no such try's body."""
+    to, from wherever in a statement the code raising runs, after the steps
+    that statement took before it: a fork into each handler of the
+    innermost try with handlers whose body holds the block, through the
+    finally of any try between, None in no such try's body."""
 
     raised: object
     returned: object
@@ -248,38 +249,38 @@ class _Built:
 
     def block(self, statements, then, exits):
         """The state running statements, one after another, then going on
-        to then, a raise or return among them going out as exits says,
-        and, in a try's body, a raise no statement writes going out before
-        any of them that may raise, as _may_raise says."""
+        to then, a raise or return among them going out as exits says."""
         state = then
         for statement in reversed(statements):
             state = self.statement(statement, state, exits)
-            if exits.implicit is not None and _may_raise(statement):
-                state = Fork((state, exits.implicit))
         return state
 
     def statement(self, statement, then, exits):
         """The state running statement, then going on to then: an if takes
         its body on a path whose test is true, else its else; a return
         steps where it starts, when it is a row, runs its value's
-        decisions, then goes on to exits.returned; a raise likewise, then
-        goes on to the state exits.raised gives its class; a with runs its
-        items' decisions, then its body. A statement on a line not
-        analysed takes no step and goes straight on to then."""
+        decisions, then goes on to exits.returned; a raise likewise, as
+        _raise says, then goes on to the state exits.raised gives its
+        class; a with runs its items' decisions, then its body. Code that
+        can raise with no raise written goes out by exits.implicit where it
+        runs, after the steps before it, as expression says. A statement
+        on a line not analysed takes no step, so can raise only before
+        going on to then."""
         if statement.lineno in self.disabled or isinstance(statement, manifest.UNMEASURED):
-            return then
+            return _raising(then, exits.implicit) if _loud(statement) else then
         if isinstance(statement, ast.If):
             return self._if(statement, then, exits)
         if isinstance(statement, ast.Return):
-            return self._reached(statement, self.expression(statement, exits.returned))
+            return self._reached(statement, self.expression(statement, exits.returned, raising=exits.implicit))
         if isinstance(statement, ast.Raise):
-            return self._reached(statement, self.expression(statement, exits.raised(_raised_class(statement))))
+            raised = exits.raised(_raised_class(statement))
+            return self._reached(statement, self._raise(statement, raised, exits.implicit))
         if isinstance(statement, (ast.Try, ast.TryStar)):
             return self._try(statement, then, exits)
         if isinstance(statement, ast.Match):
             return self._match(statement, then, exits)
         if isinstance(statement, (ast.With, ast.AsyncWith)):
-            return self._in_order(statement.items, self.block(statement.body, then, exits))
+            return self._in_order(statement.items, self.block(statement.body, then, exits), exits.implicit)
         if isinstance(statement, ast.For):
             return self._loop(statement, statement.iter, (then, exits), self.loop_forks)
         if isinstance(statement, ast.AsyncFor):
@@ -290,7 +291,21 @@ class _Built:
             return exits.broke
         if isinstance(statement, ast.Continue):
             return exits.continued
-        return self.expression(statement, then)
+        return self.expression(statement, then, raising=exits.implicit)
+
+    def _raise(self, statement, then, raising):
+        """The state running the raise statement's exception and cause,
+        each's decisions, then going on to then, the raise. Making and
+        raising its exception is the raise's own way out, so only the
+        arguments its exception's call passes, and its cause, go out by
+        raising, as expression says, where they can raise with no raise
+        written."""
+        exc = statement.exc
+        if statement.cause is not None:
+            then = self.expression(statement.cause, then, raising=raising)
+        if isinstance(exc, ast.Call):
+            return self.expression(exc.func, self._in_order([*exc.args, *exc.keywords], then, raising))
+        return then if exc is None else self.expression(exc, then)
 
     def _loop(self, statement, first, onward, forks):
         """The state running the for, async for or while statement, then
@@ -305,28 +320,35 @@ class _Built:
         then, exits = onward
         orelse = self.block(statement.orelse, then, exits)
         body = self.block(statement.body, orelse, replace(exits, broke=then, continued=orelse))
-        return self._passes(first, self.named(statement), (orelse, body), forks)
+        return self._passes(first, (self.named(statement), forks), (orelse, body), exits.implicit)
 
-    def _passes(self, first, loop, onward, forks):
-        """The state running first, a loop's iterable or test, then the
-        fork of the loop named loop, onward being (none, some): going on
-        to none, its step 0 items, or to some, its step 1+ items. Without
-        forks, no fork and no step: first, then some."""
+    def _passes(self, first, loop, onward, raising):
+        """The state running first, a loop's iterable or test, code in it
+        able to raise going out by raising, as expression says, then the
+        fork of the loop, loop being (its name, forks), onward being (none,
+        some): going on to none, its step 0 items, or to some, its step 1+
+        items. Without forks, no fork and no step: first, then some."""
+        name, forks = loop
         none, some = onward
         if not forks:
-            return self.expression(first, some)
-        return self.expression(first, Fork((Step((loop, ("0 items",)), none), Step((loop, ("1+ items",)), some))))
+            return self.expression(first, some, raising=raising)
+        passes = Fork((Step((name, ("0 items",)), none), Step((name, ("1+ items",)), some)))
+        return self.expression(first, passes, raising=raising)
 
     def _match(self, statement, then, exits):
         """The state running the match statement, then going on to then:
         each path runs the body of the case it picks, as
         decision_paths.cases_picked gives it, or picking none goes on to
-        then."""
+        then. A subject that can raise, as _loud says, goes out by
+        exits.implicit before any case is picked."""
         name = self.names[id(statement)]
         bodies = [self.block(case.body, then, exits) for case in statement.cases]
         condition = self.conditions[name]
         picked = dict(zip(map(tuple, decision_paths.possible(condition)), decision_paths.cases_picked(condition)))
-        return self._decided(name, lambda each: then if picked[each] is None else bodies[picked[each]])
+        decided = self._decided(
+            name, lambda each: then if picked[each] is None else bodies[picked[each]], raising=exits.implicit
+        )
+        return _raising(decided, exits.implicit) if _loud(statement.subject) else decided
 
     def _try(self, statement, then, exits):
         """The state running the try statement, then going on to then: its
@@ -378,45 +400,56 @@ class _Built:
         path whose test is true its body, else its else, a decision in its
         test decided first, as _decided says."""
         arms = {True: self.block(statement.body, then, exits), False: self.block(statement.orelse, then, exits)}
-        return self._decided(self.names[id(statement)], lambda each: arms[each[0]])
+        return self._decided(self.names[id(statement)], lambda each: arms[each[0]], raising=exits.implicit)
 
-    def expression(self, node, then, gives=None):
+    def expression(self, node, then, gives=None, raising=None):
         """The state running node, then going on to then: a decision takes
         one of its paths, as _decided says, only those whose value is
         gives, unless gives or its value is None; a nested def, class or
         lambda runs in a frame of its own, so takes no step here, as does
         a generator expression, but for its first iterable; a not runs its
         operand, which gives the opposite of what the not gives; any other
-        node runs the decisions in its children, one after another."""
+        node runs the decisions in its children, in the order Python runs
+        them, as _evaluated gives it, then its own code. Code that can
+        raise with no raise written, a node that is not quiet, as _QUIET
+        says, goes out by raising where it runs: a def's, class's or
+        lambda's making, any other's own code after its children's, so
+        after the steps they take, and a decision's in its leaves, before
+        it steps. raising is None outside a try's body."""
         if isinstance(node, _OWN_FRAMES):
-            return then
+            return _raising(then, raising)
         if isinstance(node, ast.GeneratorExp):
-            return self.expression(node.generators[0].iter, then)
+            return self.expression(node.generators[0].iter, then, raising=raising)
         if isinstance(node, manifest.INLINED):
-            return self._comprehension(node, node.generators, then)
+            return self._comprehension(node, node.generators, then, raising)
         name = self.names.get(id(node))
         if name is not None and isinstance(node, ast.IfExp):
-            return self._decided(name, lambda each: self._arm(node, self.conditions[name], each[0], then), gives)
+            condition = self.conditions[name]
+            return self._decided(name, lambda each: self._arm(node, condition, each[0], (then, raising)), gives, raising)
         if name is not None:
-            return self._decided(name, lambda _each: then, gives)
+            return self._decided(name, lambda _each: then, gives, raising)
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
-            return self.expression(node.operand, then, None if gives is None else not gives)
-        return self._in_order(list(ast.iter_child_nodes(node)), then)
+            return self.expression(node.operand, then, None if gives is None else not gives, raising)
+        own = then if isinstance(node, _QUIET) else _raising(then, raising)
+        return self._in_order(_evaluated(node), own, raising)
 
-    def _arm(self, node, condition, tested, then):
+    def _arm(self, node, condition, tested, onward):
         """The state running the arm of node, a conditional expression of
-        condition, its test giving tested, then going on to then: a plain
-        arm's decisions, after the expression steps; an arm that is part
-        of condition has its decisions among condition's leaves."""
+        condition, its test giving tested, then going on as onward, (then,
+        raising), says, as expression has them: a plain arm's decisions,
+        after the expression steps; an arm that is part of condition has
+        its decisions among condition's leaves."""
+        then, raising = onward
         arm, written = (condition.operands[1], node.body) if tested else (condition.operands[2], node.orelse)
-        return self.expression(written, then) if arm.body is None else then
+        return self.expression(written, then, raising=raising) if arm.body is None else then
 
-    def _decided(self, name, onward, gives=None):
+    def _decided(self, name, onward, gives=None, raising=None):
         """The state of the decision named name taking one of its paths,
         then going on to the state onward gives for that path: first the
         decisions in each leaf the path reaches step, in order, as each is
         decided before the decision is, one that is the whole leaf only on
-        its paths giving the leaf the path's outcome; then the decision
+        its paths giving the leaf the path's outcome, code in it able to
+        raise going out by raising, as expression says; then the decision
         steps. Only its paths whose value is gives, unless gives or that
         value is None."""
         condition = self.conditions[name]
@@ -428,7 +461,7 @@ class _Built:
             for span, outcome in reversed(list(zip(_spans(condition), each))):
                 node = self.spans.get(span)
                 if outcome is not None and node is not None and not self._elsewhere(node, self.nodes[name]):
-                    state = self.expression(node, state, outcome)
+                    state = self.expression(node, state, outcome, raising)
             branches.append(state)
         return Fork(tuple(branches))
 
@@ -444,57 +477,99 @@ class _Built:
             child, parent = parent, self.parents.get(id(parent))
         return False
 
-    def _comprehension(self, node, generators, then):
+    def _comprehension(self, node, generators, then, raising):
         """The state running generators, the rest of node's, a list, set or
         dict comprehension's, then going on to then: each a loop, as a for
         statement is, its iterable's decisions, then a fork by its for
         keyword: no pass, or one, its filters stepping in order, a false
         one ending the pass, then the next generator; with none left, the
         element's decisions. Without loop_forks no generator is a fork or
-        takes a step: each pass is walked once, inline."""
+        takes a step: each pass is walked once, inline. Code in any of
+        them able to raise goes out by raising, as expression says."""
         if not generators:
-            return self._in_order([node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt], then)
+            elements = [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
+            return self._in_order(elements, then, raising)
         generator = generators[0]
-        state = self._comprehension(node, generators[1:], then)
+        state = self._comprehension(node, generators[1:], then, raising)
         for test in reversed(generator.ifs):
-            state = self._decided(self.filters[id(test)], lambda each, onward=state: onward if each[0] else then)
-        return self._passes(generator.iter, self.loops[id(generator)], (then, state), self.loop_forks)
+            state = self._decided(
+                self.filters[id(test)], lambda each, onward=state: onward if each[0] else then, raising=raising
+            )
+        return self._passes(generator.iter, (self.loops[id(generator)], self.loop_forks), (then, state), raising)
 
-    def _in_order(self, nodes, then):
+    def _in_order(self, nodes, then, raising=None):
         """The state running the decisions of each of nodes, one after
-        another, then going on to then."""
+        another, then going on to then, code in them able to raise going
+        out by raising, as expression says."""
         state = then
         for node in reversed(nodes):
-            state = self.expression(node, state)
+            state = self.expression(node, state, raising=raising)
         return state
 
 
-# The statements whose own code runs before the first step of their body,
-# by the field holding it: only that code can raise before their body's.
-_HEADS = {ast.If: "test", ast.While: "test", ast.For: "iter", ast.AsyncFor: "iter", ast.Match: "subject"}
-
-# The nodes whose running raises nothing: reading or binding a name, a
-# constant, a not, and the statements made only of them.
-_QUIET = (ast.Name, ast.Constant, ast.Load, ast.Store, ast.Assign, ast.Return, ast.Not)
-
-
-def _may_raise(statement):
-    """Whether statement can raise with no raise written, before its first
-    step: false for a raise, its own way out, and a try, whose body's
-    statements are asked in turn; else whether its head, or the whole
-    statement when it has none, eg a call's, is loud, as _loud says."""
-    if isinstance(statement, (ast.Raise, ast.Try, ast.TryStar)):
-        return False
-    head = _HEADS.get(type(statement))
-    return _loud(statement if head is None else getattr(statement, head))
+# The nodes whose own running raises nothing, only their children's can:
+# reading or binding a name, a constant, the statements that only bind,
+# return, run an expression or do nothing, an argument passed by keyword,
+# and the operators and contexts, which name what the node holding them
+# runs. A unary operator other than not, eg -, can call a method, so its
+# node is loud.
+_QUIET = (
+    ast.Name,
+    ast.Constant,
+    ast.Assign,
+    ast.AnnAssign,
+    ast.Return,
+    ast.Expr,
+    ast.Pass,
+    ast.keyword,
+    ast.expr_context,
+    ast.operator,
+    ast.boolop,
+    ast.unaryop,
+    ast.cmpop,
+)
 
 
 def _loud(node):
-    """Whether running node can raise: it is not quiet, or one of its
-    children is loud. A not's operator is quiet; any other operator, eg -,
-    can call a method."""
+    """Whether running node can raise with no raise written: it is not
+    quiet, as _QUIET says, or one of its children is loud. A not is quiet:
+    it only tests its operand."""
     quiet = isinstance(node, _QUIET) or (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not))
     return not quiet or any(_loud(child) for child in ast.iter_child_nodes(node))
+
+
+@dataclass(frozen=True)
+class _OrRaise(Fork):
+    """A fork whose states are (onward, raising): going on, or raising with
+    no raise written, out by raising, the implicit way out of a try's
+    body."""
+
+
+def _raising(then, raising):
+    """The state going on to then, or, raising with no raise written, to
+    raising: then itself when raising is None, in no try's body, or when
+    then already goes on, or out to raising, as a raise there, with no step
+    between, takes the same way."""
+    if raising is None or (isinstance(then, _OrRaise) and then.states[1] is raising):
+        return then
+    return _OrRaise((then, raising))
+
+
+def _evaluated(node):
+    """node's children in the order Python runs them, so their steps and
+    raises are in that order: an assignment's value before its targets, an
+    annotation never, as a function's annotations are not run; a dict's
+    each key just before its value, a ** item's key None; any other node's
+    as ast lists them."""
+    if isinstance(node, ast.Assign):
+        parts = [node.value, *node.targets]
+    elif isinstance(node, ast.AnnAssign):
+        parts = [node.value, node.target]
+    elif isinstance(node, ast.Dict):
+        parts = [part for pair in zip(node.keys, node.values) for part in pair]
+    else:
+        parts = list(ast.iter_child_nodes(node))
+    return [part for part in parts if part is not None]
 
 
 def _uncaught(_raised_class):
