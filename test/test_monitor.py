@@ -285,8 +285,8 @@ def test_d86a1f0c():
     """Example: fee with a docstring, then if not rates: return 0, a
     write, if member: total -= 5 and a return, called three ways
     fee's entry is reached on each call, by its def's decision, and each
-    return, a row that is no decision, by its name, an arm's too; the writes
-    are no rows, so not reached. The early return skips the last return."""
+    other statement each time it runs, by its name, an arm's too. The early
+    return skips the statements after it."""
     source = (
         "def fee(rates, member):\n"
         '    """The fee."""\n'
@@ -299,7 +299,15 @@ def test_d86a1f0c():
     )
     fee, evaluations = _measured(source, "fee")
     assert [fee([], True), fee([1], True), fee([1], False)] == [0, 95, 100]
-    assert _rebuilt(evaluations).reached == {"k.py:1:0": untested(3), "k.py:4:8": untested(1), "k.py:8:4": untested(2)}
+    assert _rebuilt(evaluations).reached == {
+        "k.py:1:0": untested(3),
+        "k.py:3:4": untested(3),
+        "k.py:4:8": untested(1),
+        "k.py:5:4": untested(2),
+        "k.py:6:4": untested(2),
+        "k.py:7:8": untested(1),
+        "k.py:8:4": untested(2),
+    }
     assert evaluations.decision_paths["k.py:6:4"] == {(True,): untested(1), (False,): untested(1)}
 
 
@@ -383,7 +391,7 @@ def test_d86a1f15():
         "k.py:2:18": {(False,): untested(1), (True,): untested(1)},
         "k.py:3:21": {(False,): untested(2)},
     }
-    assert evaluations.reached == {"k.py:1:0": untested(2), "k.py:4:4": untested(2)}
+    assert evaluations.reached == {"k.py:1:0": untested(2), "k.py:2:4": untested(2), "k.py:3:4": untested(2), "k.py:4:4": untested(2)}
 
 
 def test_d86a1f16():
@@ -411,7 +419,13 @@ def test_d86a1f16():
             returned.append("raised")
     assert returned == [1, "raised", "raised"]
     assert _rebuilt(evaluations).decision_paths == {"k.py:2:4": {(True, None): untested(1), (False, True): untested(2)}, "k.py:4:12": {(False,): untested(1)}}
-    assert evaluations.reached == {"k.py:1:0": untested(3), "k.py:6:12": untested(2), "k.py:7:4": untested(1)}
+    assert evaluations.reached == {
+        "k.py:1:0": untested(3),
+        "k.py:2:4": untested(3),
+        "k.py:4:12": untested(1),
+        "k.py:6:12": untested(2),
+        "k.py:7:4": untested(1),
+    }
 
 
 MEMBER = (

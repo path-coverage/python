@@ -74,6 +74,7 @@ def test_b8e2f601(tmp_path):
     report = json.loads((tmp_path / "coverage" / "path_coverage.json").read_text())
     new, missing = "test_trails.py::test_new", "test_trails.py::test_missing"
     assert report["tests"] == {tally.key(new): new, tally.key(missing): missing}
-    assert report["reached"] == {"src/single_and_trails.py:4:0": {tally.key(new): 1, tally.key(missing): 1}}
+    both = {tally.key(new): 1, tally.key(missing): 1}
+    assert report["reached"] == {"src/single_and_trails.py:4:0": both, "src/single_and_trails.py:6:4": both}
     counts = {tuple(each["path"]): each["tests"] for each in report["paths"]["src/single_and_trails.py:6:38"]["taken"]}
     assert counts == {(True, True): {tally.key(new): 1}, (True, False): {}, (False, None): {tally.key(missing): 1}}

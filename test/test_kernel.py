@@ -48,7 +48,8 @@ def test_e5a70c01(tmp_path, capsys):
     It lists each flow, is_new's here, a row for its and, its 3 ways and
     its 2 calls, and how each flow's rows nest: the and at the top, inside
     no other decision.
-    is_new's entry is reached on each call; it has no row that is no decision.
+    is_new's entry is reached on each call, and so is its return, its
+    statement counted though its row is a decision.
     It prints the one path never taken: true, then false."""
     project = PROJECTS / "single_and"
     exits = []
@@ -88,7 +89,7 @@ def test_e5a70c01(tmp_path, capsys):
             "path_coverage": path_coverage.__version__,
         },
         "events": "monitoring",
-        "reached": {"src/single_and_trails.py:4:0": listed_untested(2)},
+        "reached": {"src/single_and_trails.py:4:0": listed_untested(2), "src/single_and_trails.py:6:4": listed_untested(2)},
         "loops": False,
         "max_paths": 4096,
         "totals": {"alone": [4, 5], "combined": [4, 5]},
@@ -339,8 +340,9 @@ def test_e5a70c09(tmp_path, capsys):
 def test_e5a70c0a(tmp_path, capsys):
     """Example: fee, a write, if member, if big and a return, called once
     with member and not big
-    Each call of fee is counted, as its entry reached, and each run of a
-    row that is no decision, its return; its writes are no rows.
+    Each call of fee is counted, as its entry reached, and each run of
+    each statement of fee, so the tests that run any of its lines are
+    known: big's arm's write is never run, so not reached.
     The report prints each if's own path never taken, as a decision.
     The JSON totals are [taken, possible]: alone [2, 4], one of each if's
     two paths, and combined [3, 5], fee's flow: 1+1+1 of 2+2+1."""
@@ -365,6 +367,10 @@ def test_e5a70c0a(tmp_path, capsys):
     report = json.loads((tmp_path / "path_coverage.json").read_text())
     assert report["reached"] == {
         "src/two_decisions_shop.py:4:0": listed_untested(1),
+        "src/two_decisions_shop.py:6:4": listed_untested(1),
+        "src/two_decisions_shop.py:7:4": listed_untested(1),
+        "src/two_decisions_shop.py:8:8": listed_untested(1),
+        "src/two_decisions_shop.py:9:4": listed_untested(1),
         "src/two_decisions_shop.py:11:4": listed_untested(1),
     }
     assert report["totals"] == {"alone": [2, 4], "combined": [3, 5]}
@@ -434,6 +440,10 @@ def test_e5a70c0c(tmp_path, capsys):
     report = json.loads((tmp_path / "merged" / "path_coverage.json").read_text())
     assert report["reached"] == {
         "src/two_decisions_shop.py:4:0": listed_untested(2),
+        "src/two_decisions_shop.py:6:4": listed_untested(2),
+        "src/two_decisions_shop.py:7:4": listed_untested(2),
+        "src/two_decisions_shop.py:8:8": listed_untested(1),
+        "src/two_decisions_shop.py:9:4": listed_untested(2),
         "src/two_decisions_shop.py:11:4": listed_untested(2),
     }
     assert report["totals"] == {"alone": [3, 4], "combined": [4, 5]}
@@ -974,7 +984,13 @@ def test_e5a70c1c(tmp_path):
         kept,
         ["src/orders.py:2:4", "src/orders.py:3:8"],
         {"alone": [3, 7], "combined": [4, 9]},
-        {"src/orders.py:2:4": listed_untested(1), "src/orders.py:3:8": listed_untested(1), "src/orders.py:6:12": listed_untested(1)},
+        {
+            "src/orders.py:2:4": listed_untested(1),
+            "src/orders.py:3:8": listed_untested(1),
+            "src/orders.py:4:12": listed_untested(1),
+            "src/orders.py:5:8": listed_untested(1),
+            "src/orders.py:6:12": listed_untested(1),
+        },
         ["2:4", "3:8"],
     ]
 
@@ -1170,7 +1186,13 @@ def test_e5a70c26(tmp_path):
     assert [sorted(merged["decisions"]), merged["totals"], merged["reached"]] == [
         ["src/orders.py:4:27", "src/orders.py:5:19", "src/orders.py:5:8"],
         {"alone": [3, 7], "combined": [4, 9]},
-        {"src/orders.py:2:4": listed_untested(1), "src/orders.py:3:8": listed_untested(1), "src/orders.py:6:12": listed_untested(1)},
+        {
+            "src/orders.py:2:4": listed_untested(1),
+            "src/orders.py:3:8": listed_untested(1),
+            "src/orders.py:4:12": listed_untested(1),
+            "src/orders.py:5:8": listed_untested(1),
+            "src/orders.py:6:12": listed_untested(1),
+        },
     ]
 
 

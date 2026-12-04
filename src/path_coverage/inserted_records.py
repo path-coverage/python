@@ -28,7 +28,7 @@ import sys
 from dataclasses import dataclass
 
 from . import manifest, scopes
-from .evaluations import Answer, Begin, End, Enter, Exhausted, Item, Matched, Opened, Outcome, Pass, Reach, Shape, Unmatched
+from .evaluations import Answer, Begin, End, Enter, Exhausted, Item, Matched, Opened, Outcome, Pass, Shape, Unmatched
 from .source_map import Source, first_line, span
 
 # The name the inserted calls call, bound in each measured module.
@@ -200,7 +200,9 @@ class _Inserter(ast.NodeTransformer):
         self.inserts = inserts
         self.parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
         kept = source.kept
-        self.reaches = {span(node): name for node, name in source.statements if scopes.line(name) in kept} if REACHES in inserts else {}
+        marks = [(node, action) for node, action in source.marks if scopes.line(action.name) in kept] if REACHES in inserts else []
+        self.reaches = {span(node): action for node, action in marks if not isinstance(node, ast.While)}
+        self.tests_counted = {span(node.test): action for node, action in marks if isinstance(node, ast.While)}
         defs = [node for node in ast.walk(tree) if isinstance(node, _DEFS)]
         self.entries = (
             {span(node): source.entries[(node.name, first_line(node))] for node in defs if first_line(node) in kept}
@@ -233,7 +235,7 @@ class _Inserter(ast.NodeTransformer):
         found = []
         for item in items:
             if isinstance(item, ast.stmt) and span(item) in self.reaches:
-                found.append(self._mark(item, Reach(self.reaches[span(item)])))
+                found.append(self._mark(item, self.reaches[span(item)]))
             found.append(self._wrapped(item, parent))
             if isinstance(item, ast.Match) and span(item) in self.matches and manifest.left_open(item):
                 shape, cases = self.matches[span(item)]
@@ -279,7 +281,8 @@ class _Inserter(ast.NodeTransformer):
             wrapped = self._call(Items((Pass(name),), (Exhausted(name),)), [wrapped], child)
         if at in self.whiles:
             name = self.whiles[at]
-            wrapped = self._call(Leaf((Exhausted(name),), (Pass(name),), True), [wrapped], child)
+            counts = (self.tests_counted[at],) if at in self.tests_counted else ()
+            wrapped = self._call(Leaf((*counts, Exhausted(name)), (*counts, Pass(name)), True), [wrapped], child)
         record = self._block_record(child, parent) or self._subject_record(child, parent)
         if record is not None:
             wrapped = self._call(record, [wrapped], child)

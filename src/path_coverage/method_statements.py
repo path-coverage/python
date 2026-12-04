@@ -118,6 +118,41 @@ def reaches(source, path):
     ]
 
 
+def counted(source, path):
+    """The names of the statements of every function in source whose runs
+    are counted with no step of a way, as reaches does not name them, in
+    source order, function by function, eg ["k.py:3:4"]. With reaches, they
+    tell the tests that run any line of a function."""
+    columns = Columns(source)
+    reached = set(reaches(source, path))
+    return [
+        name
+        for function, _ in collected(source, path).values()
+        for each in _own_statements(function)
+        if (name := columns.name(path, each.lineno, each.col_offset)) not in reached
+    ]
+
+
+def _own_statements(function):
+    """The statements of function's body its own frame runs, in source
+    order: those in its arms, loops, withs, trys and matches too, but none
+    in the body of a def or class inside it, which runs in a frame of its
+    own."""
+    found = []
+    waiting = list(body_of(function))
+    while waiting:
+        statement = waiting.pop()
+        found.append(statement)
+        if isinstance(statement, OWN_FRAMES):
+            continue
+        for child in ast.iter_child_nodes(statement):
+            if isinstance(child, ast.stmt):
+                waiting.append(child)
+            if isinstance(child, (ast.excepthandler, ast.match_case)):
+                waiting += child.body
+    return sorted(found, key=lambda each: (each.lineno, each.col_offset))
+
+
 def top_rows(source, path):
     """A Statement row for each decision in source on no function's flow,
     outside every function, for the flow of its own lines, in the order

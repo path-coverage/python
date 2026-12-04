@@ -218,6 +218,14 @@ def test_b47e3a15():
     assert method_statements.reaches(SHIP, "k.py") == ["k.py:1:0", "k.py:5:4"]
 
 
+def test_b47e3a19():
+    """Example: ship, a write, a ternary, then a return
+    Each statement of ship that is not reached is counted where it starts,
+    the write and the ternary's, so the tests that run any line of ship are
+    known. The return is reached, so not counted too."""
+    assert method_statements.counted(SHIP, "k.py") == ["k.py:3:4", "k.py:4:4"]
+
+
 def test_b47e3a16():
     """Example: outer, defining inner, then returning it
     A nested def is no row of outer's, nor is it looked through, as its
@@ -371,6 +379,19 @@ def test_b47e3a26():
     assert method_statements.reaches(source, "k.py") == ["k.py:1:0", "k.py:3:8", "k.py:4:4"]
 
 
+def test_b47e3a22():
+    """Example: ship, an if returning a paid order packed, then a return
+    The if is counted where it starts, so a test running only its test is
+    known; the returns are reached, so not counted too."""
+    source = (
+        "def ship(order):\n"
+        "    if order.paid:\n"
+        "        return order.pack()\n"
+        "    return order\n"
+    )
+    assert method_statements.counted(source, "k.py") == ["k.py:2:4"]
+
+
 SHOP = (
     "RATE = 2 if FAST else 1\n"
     "def ship(order):\n"
@@ -484,6 +505,45 @@ def test_b47e3a32():
         "    return box\n"
     )
     assert method_statements.reaches(source, "k.py") == ["k.py:2:0", "k.py:6:8", "k.py:7:4"]
+
+
+def test_b47e3a35():
+    """Example: ship, a write then an if returning early, and RATE outside
+    every function
+    Each statement of a function that is not reached is counted, its
+    docstring aside, as it runs no code. RATE's write, outside every
+    function, is not counted."""
+    source = (
+        "RATE = 2\n"
+        "def ship(order):\n"
+        '    """Ships order."""\n'
+        "    box = order.pack()\n"
+        "    if box.empty:\n"
+        "        return None\n"
+        "    return box\n"
+    )
+    assert method_statements.counted(source, "k.py") == ["k.py:4:4", "k.py:5:4"]
+
+
+def test_b47e3a36():
+    """Example: ship, a try packing order, logging a failure, and a def of
+    seal inside it
+    The try, its write and the except arm's call are counted, as ship's
+    frame runs them; the def is not, its place naming seal's entry, which
+    is reached; the write in seal's body is counted for seal, its own
+    frame, after ship's."""
+    source = (
+        "def ship(order, log):\n"
+        "    try:\n"
+        "        box = order.pack()\n"
+        "    except ValueError:\n"
+        "        log.warn(order)\n"
+        "    def seal(box):\n"
+        "        box.sealed = True\n"
+        "    seal(box)\n"
+    )
+    expected = ["k.py:2:4", "k.py:3:8", "k.py:5:8", "k.py:8:4", "k.py:7:8"]
+    assert method_statements.counted(source, "k.py") == expected
 
 
 def test_b47e3a34():

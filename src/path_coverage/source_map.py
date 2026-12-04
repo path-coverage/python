@@ -10,7 +10,7 @@ import ast
 
 from . import decision_paths, leaving, manifest, method_statements, scopes
 from .columns import Columns
-from .evaluations import Shape
+from .evaluations import Count, Reach, Shape
 
 # The nodes Python compiles to a code object of their own.
 SCOPES = method_statements.OWN_FRAMES
@@ -54,10 +54,15 @@ class Source:
     def _name_rows(self, source, path, columns):
         """Notes, of source, the text of the file path, its columns
         counted by columns: each code object's node, by (name, first
-        line); each function's entry's name; and each return or raise
-        whose runs are counted, with its name."""
+        line); each function's entry's name; each return or raise whose
+        runs are counted, with its name; and marks, each statement whose
+        runs are counted with the action counting them: a Reach for such a
+        return or raise, a step of its way, and a Count for each other
+        statement of a function, so the tests that run any of its lines are
+        known."""
         tree = self.tree
         reaches = set(method_statements.reaches(source, path))
+        counted = set(method_statements.counted(source, path))
         self.scopes = {(getattr(node, "name", SCOPE_NAMES.get(type(node))), first_line(node)): node for node in ast.walk(tree) if isinstance(node, SCOPES)}
         self.entries = {
             (node.name, first_line(node)): columns.name(path, node.lineno, node.col_offset)
@@ -69,6 +74,15 @@ class Source:
             for node in ast.walk(tree)
             if leaving.word(node)
             if (name := columns.name(path, node.lineno, node.col_offset)) in reaches
+        ]
+        self.marks = [
+            *((node, Reach(name)) for node, name in self.statements),
+            *(
+                (node, Count(name))
+                for node in ast.walk(tree)
+                if isinstance(node, ast.stmt)
+                if (name := columns.name(path, node.lineno, node.col_offset)) in counted
+            ),
         ]
 
     def _name_loops(self, source, path, columns, decisions):

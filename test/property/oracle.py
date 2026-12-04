@@ -81,7 +81,7 @@ class Oracle:
         """Starts with no call added."""
         tree, conditions, nodes, _ = manifest.found(source, path)
         columns = Columns(source)
-        reaches = set(method_statements.reaches(source, path))
+        reaches = {*method_statements.reaches(source, path), *method_statements.counted(source, path)}
         run = tree.body[1]
         self.entry = columns.name(path, run.lineno, run.col_offset)
         self.sizes = {name: len(condition.leaves()) for name, condition in conditions.items()}
@@ -95,16 +95,16 @@ class Oracle:
             for index, leaf in enumerate(condition.leaves()):
                 if index not in patterns and condition.operator not in STOPS:
                     self.leaf_of.setdefault((leaf.line, leaf.col, leaf.end_line, leaf.end_col), []).append((name, index))
-        self.marked = {
-            body[at].value.args[0].value: body[at + 1]
-            for body in _bodies(run)
-            for at in range(len(body) - 1)
-            if _is_mark(body[at])
-        }
+        marks = {body[at].value.args[0].value: (body[at], body[at + 1]) for body in _bodies(run) for at in range(len(body) - 1) if _is_mark(body[at])}
+        self.marked = {number: statement for number, (_, statement) in marks.items()}
         self.names = {
             statement: name
-            for statement in self.marked.values()
+            for statement in ast.walk(run)
+            if isinstance(statement, ast.stmt)
             if (name := columns.name(path, statement.lineno, statement.col_offset)) in reaches
+        }
+        self.mark_names = {
+            number: name for number, (mark, _) in marks.items() if (name := columns.name(path, mark.lineno, mark.col_offset)) in reaches
         }
         self.counts = {}
         self.reached = Counter()
@@ -119,6 +119,7 @@ class Oracle:
         for _, number, t in (event for event in trace if event[0] == "statement"):
             self.env["t"] = t
             statement = self.marked[number]
+            self.reached.update([self.mark_names[number]] if number in self.mark_names else [])
             self.reached.update([self.names[statement]] if statement in self.names else [])
             getattr(self, f"_{type(statement).__name__}")(statement)
 
@@ -149,12 +150,13 @@ class Oracle:
 
     def _If(self, statement):
         """Evaluates an if's predicate, as its decision, and, when false, an
-        elif's, which has no mark of its own."""
+        elif's, which has no mark of its own, so its run is counted here."""
         name = self.ifs[statement]
         self._opened(name)
         truth = bool(self.ev(statement.test))
         self._closed(name)
         if not truth and statement.orelse and isinstance(statement.orelse[0], ast.If):
+            self.reached.update([self.names[statement.orelse[0]]] if statement.orelse[0] in self.names else [])
             self._If(statement.orelse[0])
 
     def _Match(self, statement):

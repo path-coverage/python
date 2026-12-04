@@ -25,7 +25,7 @@ import dis
 from dataclasses import dataclass, field
 
 from . import manifest
-from .evaluations import Answer, Begin, End, Exhausted, Item, Matched, Opened, Outcome, Pass, Reach, Unmatched
+from .evaluations import Answer, Begin, End, Exhausted, Item, Matched, Opened, Outcome, Pass, Unmatched
 from .source_map import span
 
 # The jumps that test a value, and those of them that test it is None.
@@ -274,9 +274,9 @@ def _marks(instructions, handlers, source, scope):
     for match, shape, cases in source.matches:
         if source.scope(match) is scope:
             _match_marks(actions, instructions, handlers, match, shape, cases)
-    for statement, name in source.statements:
+    for statement, action in source.marks:
         if source.scope(statement) is scope:
-            _mark_each(actions, instructions, handlers, span(statement), span(statement), Reach(name))
+            _mark_each(actions, instructions, handlers, span(statement), span(statement), action)
     return {offset: tuple(found) for offset, found in actions.items()}
 
 

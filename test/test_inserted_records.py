@@ -6,6 +6,7 @@ from path_coverage import inserted_records, method_machine, scopes, source_map
 from path_coverage.evaluations import (
     Answer,
     Begin,
+    Count,
     End,
     Enter,
     Evaluations,
@@ -59,12 +60,14 @@ def test_4a8c2e11():
     tree, recorder, found = _rewritten("def ready(order):\n    return not (order.paid and order.packed)\n", "rewrite")
     assert ast.unparse(tree) == (
         "def ready(order):\n"
+        "    __path_coverage__(2)\n"
         "    __path_coverage__(1)\n"
         "    return not (__path_coverage__(0, order.paid) and order.packed)"
     )
     shape = found.shapes["k.py:2:27"]
     assert recorder.records == [
         Leaf((Outcome(shape, 0, False),), (Outcome(shape, 0, True),), True),
+        Mark((Count("k.py:2:4"),)),
         Mark((Enter("k.py:1:0"),)),
     ]
 
@@ -77,6 +80,7 @@ def test_4a8c2e12():
     tree, recorder, found = _rewritten(source, "rewrite")
     assert ast.unparse(tree) == (
         "def size(n):\n"
+        "    __path_coverage__(6)\n"
         "    __path_coverage__(5)\n"
         "    match __path_coverage__(4, n):\n"
         "        case 0:\n"
@@ -95,6 +99,7 @@ def test_4a8c2e12():
         Mark((Reach("k.py:6:12"),)),
         Mark((Matched(shape, 1, (0,)),)),
         Mark((Opened(shape),)),
+        Mark((Count("k.py:2:4"),)),
         Mark((Enter("k.py:1:0"),)),
     ]
 
@@ -103,18 +108,34 @@ def test_4a8c2e13():
     """Example: todo, whose body starts with ..., then with order.check(),
     in rewrite mode
     A first statement that is an expression but no string constant is no
-    docstring, so the record of the call's entry goes before it."""
-    for first in ("...", "order.check()"):
-        tree, recorder, found = _rewritten(f"def todo(order):\n    {first}\n    return order.paid or order.free\n", "rewrite")
-        assert ast.unparse(tree) == (
+    docstring, so the record of the call's entry goes before it: before the
+    record counting order.check(); ..., running no code, is not counted."""
+    expected = {
+        "...": (
             "def todo(order):\n"
+            "    __path_coverage__(2)\n"
+            "    ...\n"
             "    __path_coverage__(1)\n"
-            f"    {first}\n"
-            "    return __path_coverage__(0, order.paid) or order.free"
-        )
+            "    return __path_coverage__(0, order.paid) or order.free",
+            [Count("k.py:3:4")],
+        ),
+        "order.check()": (
+            "def todo(order):\n"
+            "    __path_coverage__(3)\n"
+            "    __path_coverage__(1)\n"
+            "    order.check()\n"
+            "    __path_coverage__(2)\n"
+            "    return __path_coverage__(0, order.paid) or order.free",
+            [Count("k.py:2:4"), Count("k.py:3:4")],
+        ),
+    }
+    for first, (text, counts) in expected.items():
+        tree, recorder, found = _rewritten(f"def todo(order):\n    {first}\n    return order.paid or order.free\n", "rewrite")
+        assert ast.unparse(tree) == text
         shape = found.shapes["k.py:3:22"]
         assert recorder.records == [
             Leaf((Outcome(shape, 0, False),), (Outcome(shape, 0, True),), False),
+            *(Mark((count,)) for count in counts),
             Mark((Enter("k.py:1:0"),)),
         ]
 
@@ -211,18 +232,21 @@ def test_4a8c2e05():
     Every leaf is wrapped; the for's iterable is wrapped, so it can give
     each pass; and a record statement goes first in the body, after the
     docstring, giving the call's entry, and before each return, giving
-    its reach. The and is the if's leaf, so its call is around theirs.
-    Calls are keyed innermost first. Nothing else changes."""
+    its reach, and before the for and the if, counting them. The and is
+    the if's leaf, so its call is around theirs. Calls are keyed
+    innermost first. Nothing else changes."""
     tree, recorder, found = _rewritten(FEE, "rewrite")
     assert ast.unparse(tree) == (
         "def fee(user, orders):\n"
         '    """The fee for user\'s orders."""\n'
+        "    __path_coverage__(8)\n"
         "    __path_coverage__(6)\n"
         "    for order in __path_coverage__(4, orders):\n"
+        "        __path_coverage__(5)\n"
         "        if __path_coverage__(2, __path_coverage__(0, user.member) and __path_coverage__(1, order.paid)):\n"
         "            __path_coverage__(3)\n"
         "            return 5\n"
-        "    __path_coverage__(5)\n"
+        "    __path_coverage__(7)\n"
         "    return 10"
     )
     both, predicate = found.shapes["k.py:4:23"], found.shapes["k.py:4:8"]
@@ -232,6 +256,8 @@ def test_4a8c2e05():
         Leaf((Outcome(predicate, 0, False),), (Outcome(predicate, 0, True),), True),
         Mark((Reach("k.py:5:12"),)),
         Items((Pass("k.py:3:4"),), (Exhausted("k.py:3:4"),)),
+        Mark((Count("k.py:4:8"),)),
+        Mark((Count("k.py:3:4"),)),
         Mark((Reach("k.py:6:4"),)),
         Mark((Enter("k.py:1:0"),)),
     ]
@@ -271,7 +297,8 @@ def test_4a8c2e08():
     tree, recorder, found = _rewritten(SIZE, "rewrite")
     assert ast.unparse(tree) == (
         "def size(n, big):\n"
-        "    __path_coverage__(7)\n"
+        "    __path_coverage__(8)\n"
+        "    __path_coverage__(5)\n"
         "    match __path_coverage__(4, n):\n"
         "        case 0:\n"
         "            __path_coverage__(1)\n"
@@ -280,16 +307,17 @@ def test_4a8c2e08():
         "        case 1 if __path_coverage__(2, big):\n"
         "            __path_coverage__(3)\n"
         "            return 'one'\n"
-        "    __path_coverage__(5)\n"
         "    __path_coverage__(6)\n"
+        "    __path_coverage__(7)\n"
         "    return 'many'"
     )
     shape = found.shapes["k.py:2:4"]
     matched = Matched(shape, 1, (0,))
-    assert recorder.records[1:3] + recorder.records[4:6] == [
+    assert recorder.records[1:3] + recorder.records[4:7] == [
         Mark((Matched(shape, 0, ()),)),
         Leaf((matched, Outcome(shape, 2, False)), (matched, Outcome(shape, 2, True)), True),
         Mark((Opened(shape),)),
+        Mark((Count("k.py:2:4"),)),
         Mark((Unmatched(shape, (0, 1)),)),
     ]
 
@@ -314,6 +342,7 @@ def test_4a8c2e0a():
     tree, recorder, found = _rewritten(LATE, "rewrite")
     assert ast.unparse(tree) == (
         "def late(orders):\n"
+        "    __path_coverage__(4)\n"
         "    __path_coverage__(3)\n"
         "    return __path_coverage__(2, any((__path_coverage__(1, o.late) for o in __path_coverage__(0, orders))))"
     )
@@ -382,12 +411,18 @@ def test_4a8c2e0d():
         "    ...\n"
         "\n"
         "def pending(orders):\n"
-        "    __path_coverage__(2)\n"
-        "    later = (o for o in orders)\n"
+        "    __path_coverage__(3)\n"
         "    __path_coverage__(1)\n"
+        "    later = (o for o in orders)\n"
+        "    __path_coverage__(2)\n"
         "    return tuple((o.id for o in later))"
     )
-    assert recorder.records == [Mark((Enter("k.py:1:0"),)), Mark((Reach("k.py:6:4"),)), Mark((Enter("k.py:4:0"),))]
+    assert recorder.records == [
+        Mark((Enter("k.py:1:0"),)),
+        Mark((Count("k.py:5:4"),)),
+        Mark((Reach("k.py:6:4"),)),
+        Mark((Enter("k.py:4:0"),)),
+    ]
 
 
 def _raised_at(tree, recorder):
@@ -426,17 +461,21 @@ def test_4a8c2e0f():
     """Example: drain, a while, in rewrite mode, run on a queue of two
     truthy items, then on an empty one
     A while's test is wrapped so each run of it starts a pass or ends the
-    loop; each way a call takes is one the method machine lists as
-    possible."""
+    loop, and counts the while, as each run of its test runs its line;
+    every other statement's record goes before it. Each way a call takes
+    is one the method machine lists as possible."""
     tree, recorder, _ = _rewritten(DRAIN, "rewrite")
     assert ast.unparse(tree) == (
         "def drain(queue, limit):\n"
-        "    __path_coverage__(5)\n"
+        "    __path_coverage__(8)\n"
+        "    __path_coverage__(6)\n"
         "    taken = 0\n"
-        "    while __path_coverage__(3, __path_coverage__(0, queue) and __path_coverage__(1, taken < limit)):\n"
+        "    while __path_coverage__(4, __path_coverage__(0, queue) and __path_coverage__(1, taken < limit)):\n"
+        "        __path_coverage__(5)\n"
         "        if __path_coverage__(2, queue.pop()):\n"
+        "            __path_coverage__(3)\n"
         "            taken += 1\n"
-        "    __path_coverage__(4)\n"
+        "    __path_coverage__(7)\n"
         "    return taken"
     )
     namespace = {inserted_records.NAME: recorder.record}
@@ -460,7 +499,7 @@ def test_4a8c2e07():
     """Example: fee's entry's record statement, called from this frame
     It logs the entry by this frame's key and gives back nothing."""
     _, recorder, _ = _rewritten(FEE, "rewrite")
-    assert recorder.record(6) is None
+    assert recorder.record(8) is None
     assert recorder.evaluations.log == [(_here(), (Enter("k.py:1:0"),))]
 
 

@@ -59,14 +59,22 @@ def test_7b20d401():
     Each branch gives its leaf's outcome, and the if's predicate's when it
     decides it; the and's last leaf, order.paid, is counted by the call
     around it, so its branch gives the if's predicate's alone. The return
-    is reached, and fee's entry counted."""
+    is reached, and fee's entry counted; each other statement is counted
+    where it starts, as no step of fee's way."""
     fee = _tables(FEE)["fee"]
     assert _branches(fee) == [
         ([("Outcome", "k.py:3:19", 0, True)], [("Outcome", "k.py:3:19", 0, False), ("Outcome", "k.py:3:4", 0, False)]),
         ([("Outcome", "k.py:3:4", 0, True)], [("Outcome", "k.py:3:4", 0, False)]),
         ([("Outcome", "k.py:5:4", 0, True)], [("Outcome", "k.py:5:4", 0, False)]),
     ]
-    assert _marks(fee) == [[("Reach", "k.py:7:4")]]
+    assert _marks(fee) == [
+        [("Count", "k.py:2:4")],
+        [("Count", "k.py:3:4")],
+        [("Count", "k.py:4:8")],
+        [("Count", "k.py:5:4")],
+        [("Count", "k.py:6:8")],
+        [("Reach", "k.py:7:4")],
+    ]
     assert fee.entry == "k.py:1:0"
 
 
@@ -127,7 +135,8 @@ def test_7b20d404():
     if either and not ok else 7
     Each and/or's first leaf is tested by a branch; its last, vip and not
     ok, counted by the call around it, so the branch testing not ok gives
-    the ternary's predicate's outcome alone."""
+    the ternary's predicate's outcome alone. Each statement is counted
+    where it starts, the return too, its row a decision."""
     member = _tables(MEMBER)["member"]
     assert _branches(member) == [
         ([("Outcome", "k.py:2:16", 0, True)], [("Outcome", "k.py:2:16", 0, False)]),
@@ -135,7 +144,7 @@ def test_7b20d404():
         ([("Outcome", "k.py:4:23", 0, True)], [("Outcome", "k.py:4:23", 0, False), ("Outcome", "k.py:4:13", 0, False)]),
         ([("Outcome", "k.py:4:13", 0, True)], [("Outcome", "k.py:4:13", 0, False)]),
     ]
-    assert _marks(member) == []
+    assert _marks(member) == [[("Count", "k.py:2:4")], [("Count", "k.py:3:4")], [("Count", "k.py:4:4")]]
 
 
 def test_7b20d406():
@@ -175,6 +184,7 @@ def test_7b20d407():
     size = _tables(SIZE)["size"]
     assert _branches(size) == [([("Outcome", "k.py:2:4", 3, True)], [("Outcome", "k.py:2:4", 3, False)])]
     assert _marks(size) == [
+        [("Count", "k.py:2:4")],
         [("Opened", "k.py:2:4")],
         [("Matched", "k.py:2:4", 0, ()), ("Reach", "k.py:4:12")],
         [("Matched", "k.py:2:4", 1, (0,)), ("Reach", "k.py:6:12")],
@@ -201,6 +211,7 @@ def test_7b20d408():
     case taken, there where the code after the match starts."""
     label = _tables(KIND)["label"]
     assert _marks(label) == [
+        [("Count", "k.py:2:4")],
         [("Opened", "k.py:2:4")],
         [("Matched", "k.py:2:4", 0, ())],
         [("Reach", "k.py:4:12")],
@@ -229,6 +240,8 @@ def test_7b20d40f():
     there only, neither at the body nor at the loop's head."""
     first_small = _tables(LOOPED)["first_small"]
     assert _marks(first_small) == [
+        [("Count", "k.py:2:4")],
+        [("Count", "k.py:3:8")],
         [("Opened", "k.py:3:8")],
         [("Unmatched", "k.py:3:8", (0,))],
         [("Matched", "k.py:3:8", 0, ()), ("Reach", "k.py:5:16")],
@@ -329,6 +342,7 @@ def test_7b20d40d():
     ready = _tables(READY)["ready"]
     assert _branches(ready) == [([("Outcome", "k.py:2:4", 1, True)], [("Outcome", "k.py:2:4", 1, False)])]
     assert _marks(ready) == [
+        [("Count", "k.py:2:4")],
         [("Opened", "k.py:2:4")],
         [("Matched", "k.py:2:4", 0, ())],
         [("Reach", "k.py:4:12")],

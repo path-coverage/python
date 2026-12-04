@@ -360,6 +360,19 @@ class Reach:
 
 
 @dataclass(frozen=True)
+class Count:
+    """A run of the statement named name that is no row, so no step of any
+    way."""
+
+    name: str
+
+    def apply(self, evaluations, frame):
+        """Counts the run, for the test running it, leaving the way under
+        way in frame as it was."""
+        evaluations.reach(self.name)
+
+
+@dataclass(frozen=True)
 class Enter:
     """The entry of a call of the function whose entry is named name."""
 
