@@ -58,13 +58,18 @@ check_docstrings: ${INSTALLED}
 	${PYTHON} ${PWD}/bin/check_docstrings.py
 
 # Fails when ruff finds a likely bug in src/, test/ or bin/, by the rules
-# pyproject.toml's [tool.ruff.lint] selects.
+# pyproject.toml's [tool.ruff.lint] selects. It writes every finding to
+# reports/ruff/findings.json, which the ruff badge counts; when there are
+# any, or ruff fails, a second run prints them, and its error, and fails.
 check_lint: ${INSTALLED}
-	${VENV}/bin/ruff check ${PWD}/src ${PWD}/test ${PWD}/bin
+	mkdir -p ${PWD}/reports/ruff
+	${VENV}/bin/ruff check --output-format json --output-file ${PWD}/reports/ruff/findings.json ${PWD}/src ${PWD}/test ${PWD}/bin \
+	  && echo "ruff: no finding" \
+	  || ${VENV}/bin/ruff check ${PWD}/src ${PWD}/test ${PWD}/bin
 
-# Writes the README's badges, path-coverage, max-paths and duplication, into
-# reports/badges, from the reports the last check_tests and
-# check_duplicate_code wrote, so run both first.
+# Writes the README's badges, path-coverage, max-paths, duplication and
+# ruff, into reports/badges, from the reports the last check_tests,
+# check_duplicate_code and check_lint wrote, so run them first.
 badges: ${INSTALLED}
 	PYTHONPATH=${PWD}/src ${PYTHON} ${PWD}/bin/write_badges.py
 

@@ -27,7 +27,7 @@ runs locally exactly as it does in CI:
   only those whose hits are almost always real bugs, never style.
 
 On each push to `main`, CI then runs `make publish_badges`, which writes
-the README's path-coverage, max-paths and duplication badges from that
+the README's path-coverage, max-paths, duplication and ruff badges from that
 run's reports and force-pushes them as the `badges` branch.
 
 Every run measures path_coverage's own `src/` and `test/` with

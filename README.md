@@ -5,7 +5,7 @@
 [![path-coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/path-coverage/python/badges/path-coverage.json)](https://github.com/path-coverage/python/actions/workflows/checks.yml)
 [![max-paths](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/path-coverage/python/badges/max-paths.json)](https://github.com/path-coverage/python/actions/workflows/checks.yml)
 [![duplication](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/path-coverage/python/badges/duplication.json)](https://github.com/path-coverage/python/actions/workflows/checks.yml)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/path-coverage/python/badges/ruff.json)](https://github.com/path-coverage/python/actions/workflows/checks.yml)
 
 `path_coverage` is a Python package that measures path coverage, to run
 alongside [coverage.py](https://coverage.readthedocs.io/)'s line and branch coverage.  
