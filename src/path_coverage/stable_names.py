@@ -41,9 +41,10 @@ def _read(node):
     any other node."""
     if isinstance(node, ast.Name):
         return (node.id, False)
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not) and isinstance(node.operand, ast.Name):
+    elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not) and isinstance(node.operand, ast.Name):
         return (node.operand.id, True)
-    return None
+    else:
+        return None
 
 
 def _span(node):

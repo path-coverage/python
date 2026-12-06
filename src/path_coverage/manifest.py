@@ -434,18 +434,19 @@ def _only(node):
     truth Python itself fixes count: a call or a name may be either."""
     if isinstance(node, ast.Constant):
         return "truthy" if node.value else "falsy"
-    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+    elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
         return _display(node.elts, [not isinstance(e, ast.Starred) for e in node.elts])
-    if isinstance(node, ast.Dict):
+    elif isinstance(node, ast.Dict):
         return _display(node.keys, [key is not None for key in node.keys])
-    if isinstance(node, ast.Lambda):
+    elif isinstance(node, ast.Lambda):
         return "truthy"
-    if isinstance(node, ast.JoinedStr):
+    elif isinstance(node, ast.JoinedStr):
         # An f-string's literal text is never empty, so any part of it makes
         # the string truthy.
         literal = any(isinstance(value, ast.Constant) for value in node.values)
         return "truthy" if literal else None
-    return None
+    else:
+        return None
 
 
 def _display(items, plain):

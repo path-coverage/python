@@ -56,11 +56,12 @@ def operand_gap(counts):
         return ["never evaluated"]
     if counts.get("only"):
         return []
-    if counts["truthy"].total == 0:
+    elif counts["truthy"].total == 0:
         return ["never true"]
-    if counts["falsy"].total == 0:
+    elif counts["falsy"].total == 0:
         return ["never false"]
-    return []
+    else:
+        return []
 
 
 def _never_ran(counts):

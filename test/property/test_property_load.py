@@ -57,7 +57,8 @@ class _Stripped(ast.NodeTransformer):
         self.generic_visit(node)
         if isinstance(node.func, ast.Name) and node.func.id == inserted_records.NAME:
             return node.args[1]
-        return node
+        else:
+            return node
 
     def visit_Expr(self, node):
         """None, removing it, for an inserted record statement; any other
@@ -65,7 +66,8 @@ class _Stripped(ast.NodeTransformer):
         call = node.value
         if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == inserted_records.NAME:
             return None
-        return self.generic_visit(node)
+        else:
+            return self.generic_visit(node)
 
 
 def _broken(seed, source):

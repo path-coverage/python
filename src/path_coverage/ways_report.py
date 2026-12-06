@@ -83,9 +83,10 @@ def _named(file, step):
     name = _name(file, step["at"])
     if "passes" in step:
         return (name, tuple(step["path"]), frozenset(tuple(_named(file, each) for each in way) for way in step["passes"]))
-    if "path" in step:
+    elif "path" in step:
         return (name, tuple(step["path"]))
-    return (name,)
+    else:
+        return (name,)
 
 
 def _name(file, at_label):

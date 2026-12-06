@@ -6,7 +6,7 @@ set -Eeu
 
 if [ "${1:-}" = "-h" ]; then
   cat <<'EOF'
-Usage: bin/test.sh [--suite NAME] [--progress] [PYTEST_ARGS...]
+Usage: bin/test.sh [--suite NAME] [--progress] [--no-totals-check] [PYTEST_ARGS...]
 
 Runs the tests in test/ against src/, using the repo's .venv python
 (override with PYTHON=...), with path_coverage measuring its own src/ and
@@ -18,7 +18,10 @@ A full run, given no PYTEST_ARGS, runs the suite core, the hand-written
 tests, measured: it also measures line and branch coverage of src/ and
 test/ with coverage.py, as pyproject.toml configures it, listing each
 file with lines or branches missed, and writing reports/coverage.json;
-then it prints each group's path totals (code and test). It then runs
+then it prints each group's path totals (code and test), failing when a
+path is never taken or a function has more than its max paths, unless
+given --no-totals-check, which leaves those checks to
+bin/print_path_totals.py --check, as CI makes each its own step. It then runs
 the suite property, the generated tests, unmeasured. With PYTEST_ARGS, a
 partial run of every test, measured, the totals cover only part of the
 code, so none of the checks is done.
@@ -35,12 +38,14 @@ Options:
   -h              Show this help
   --suite NAME    Run the suite NAME of test/suites.py
   --progress      Name each test as it runs, and time the slow parts
+  --no-totals-check  Print the path totals without checking them
 
 Examples:
   bin/test.sh
   bin/test.sh -k 5c1e9a01
   bin/test.sh --suite core
   bin/test.sh --progress
+  bin/test.sh --no-totals-check
 EOF
   exit 0
 fi
@@ -62,6 +67,11 @@ export PATH_COVERAGE_SELF_PROGRESS=off
 if [ "${1:-}" = "--progress" ]; then
   output=(--verbose --durations=20)
   PATH_COVERAGE_SELF_PROGRESS=on
+  shift
+fi
+totals_checks=(--check coverage --check max-paths)
+if [ "${1:-}" = "--no-totals-check" ]; then
+  totals_checks=()
   shift
 fi
 if [ $# -gt 0 ] && [ "${#suites[@]}" -gt 1 ]; then
@@ -101,7 +111,7 @@ run_suite() {
       || { echo "${schema_check}" >&2; exit 1; }
   fi
   if [ "${checked}" = checked ]; then
-    PYTHONPATH="${ROOT}/src" "${PYTHON}" bin/print_path_totals.py
+    PYTHONPATH="${ROOT}/src" "${PYTHON}" bin/print_path_totals.py "${totals_checks[@]}"
   fi
 }
 

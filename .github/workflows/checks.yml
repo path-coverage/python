@@ -1,0 +1,38 @@
+# Makes the repo's four checks on every push and pull request, each its
+# own step, as its own make target, so a failure names the check that
+# failed. Each step after the tests runs even when an earlier one fails,
+# so one push reports every check.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      PYTHON: python
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install the tools
+        run: python -m pip install pytest pytest-cov 'coverage>=7.15,<8' uv
+
+      - name: Tests pass
+        run: make check_tests
+
+      - name: Every path is taken
+        if: ${{ !cancelled() }}
+        run: make check_path_coverage
+
+      - name: No function has more than 16 paths
+        if: ${{ !cancelled() }}
+        run: make check_max_paths
+
+      - name: No duplicate code
+        if: ${{ !cancelled() }}
+        run: make check_duplicate_code

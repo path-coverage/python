@@ -72,7 +72,8 @@ def _choice(step, decisions, texts):
     line = step["at"].split(":")[0]
     if step["at"] in decisions:
         return f"line {line} {steps(step['path'], texts[decisions[step['at']]])}"
-    return f"line {line} loop: {step['path'][0]}"
+    else:
+        return f"line {line} loop: {step['path'][0]}"
 
 
 def _where(key):

@@ -237,7 +237,8 @@ class _Built:
         node = self.nodes[name]
         if isinstance(node, ast.expr) and self.names.get(id(node)) == name:
             return self.expression(node, then)
-        return self._decided(name, lambda _each: then)
+        else:
+            return self._decided(name, lambda _each: then)
 
     def holds(self, outer, inner):
         """Whether the decision named outer holds the one named inner: its
@@ -268,30 +269,31 @@ class _Built:
         going on to then."""
         if statement.lineno in self.disabled or isinstance(statement, manifest.UNMEASURED):
             return _raising(then, exits.implicit) if _loud(statement) else then
-        if isinstance(statement, ast.If):
+        elif isinstance(statement, ast.If):
             return self._if(statement, then, exits)
-        if isinstance(statement, ast.Return):
+        elif isinstance(statement, ast.Return):
             return self._reached(statement, self.expression(statement, exits.returned, raising=exits.implicit))
-        if isinstance(statement, ast.Raise):
+        elif isinstance(statement, ast.Raise):
             raised = exits.raised(_raised_class(statement))
             return self._reached(statement, self._raise(statement, raised, exits.implicit))
-        if isinstance(statement, (ast.Try, ast.TryStar)):
+        elif isinstance(statement, (ast.Try, ast.TryStar)):
             return self._try(statement, then, exits)
-        if isinstance(statement, ast.Match):
+        elif isinstance(statement, ast.Match):
             return self._match(statement, then, exits)
-        if isinstance(statement, (ast.With, ast.AsyncWith)):
+        elif isinstance(statement, (ast.With, ast.AsyncWith)):
             return self._in_order(statement.items, self.block(statement.body, then, exits), exits.implicit)
-        if isinstance(statement, ast.For):
+        elif isinstance(statement, ast.For):
             return self._loop(statement, statement.iter, (then, exits), self.loop_forks)
-        if isinstance(statement, ast.AsyncFor):
+        elif isinstance(statement, ast.AsyncFor):
             return self._loop(statement, statement.iter, (then, exits), False)
-        if isinstance(statement, ast.While):
+        elif isinstance(statement, ast.While):
             return self._loop(statement, statement.test, (then, exits), self.loop_forks)
-        if isinstance(statement, ast.Break):
+        elif isinstance(statement, ast.Break):
             return exits.broke
-        if isinstance(statement, ast.Continue):
+        elif isinstance(statement, ast.Continue):
             return exits.continued
-        return self.expression(statement, then, raising=exits.implicit)
+        else:
+            return self.expression(statement, then, raising=exits.implicit)
 
     def _raise(self, statement, then, raising):
         """The state running the raise statement's exception and cause,
@@ -305,7 +307,8 @@ class _Built:
             then = self.expression(statement.cause, then, raising=raising)
         if isinstance(exc, ast.Call):
             return self.expression(exc.func, self._in_order([*exc.args, *exc.keywords], then, raising))
-        return then if exc is None else self.expression(exc, then)
+        else:
+            return then if exc is None else self.expression(exc, then)
 
     def _loop(self, statement, first, onward, forks):
         """The state running the for, async for or while statement, then
@@ -425,7 +428,8 @@ class _Built:
         name = self.names.get(id(node))
         if name is not None:
             return self._named(node, name, (then, raising), gives)
-        return self._unnamed(node, then, gives, raising)
+        else:
+            return self._unnamed(node, then, gives, raising)
 
     def _named(self, node, name, onward, gives):
         """The state running node, the decision named name, then going on
@@ -436,7 +440,8 @@ class _Built:
         if isinstance(node, ast.IfExp):
             condition = self.conditions[name]
             return self._decided(name, lambda each: self._arm(node, condition, each[0], (then, raising)), gives, raising)
-        return self._decided(name, lambda _each: then, gives, raising)
+        else:
+            return self._decided(name, lambda _each: then, gives, raising)
 
     def _unnamed(self, node, then, gives, raising):
         """The state running node, no decision, then going on to then, as
@@ -613,10 +618,11 @@ def _class_name(node):
     errors[0], or no node, as a bare raise has."""
     if isinstance(node, ast.Name):
         return node.id
-    if isinstance(node, ast.Attribute):
+    elif isinstance(node, ast.Attribute):
         owner = _class_name(node.value)
         return None if owner is None else f"{owner}.{node.attr}"
-    return None
+    else:
+        return None
 
 
 def _catches(named, raised_class):
@@ -635,7 +641,8 @@ def _catches(named, raised_class):
     handled, raised = getattr(builtins, handled_class, None), getattr(builtins, raised_class, None)
     if isinstance(handled, type) and isinstance(raised, type):
         return issubclass(raised, handled)
-    return handled_class == raised_class
+    else:
+        return handled_class == raised_class
 
 
 def _count(state, known):

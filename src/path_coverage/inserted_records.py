@@ -277,9 +277,10 @@ def _generator_record(child, parent, expression, shape):
     any other child."""
     if child is expression.elt:
         return BlockAnswer(shape)
-    if parent is expression.generators[0] and child is parent.iter:
+    elif parent is expression.generators[0] and child is parent.iter:
         return BlockItems(shape)
-    return None
+    else:
+        return None
 
 
 def _match_shapes(source):
@@ -440,11 +441,12 @@ class _Inserter(ast.NodeTransformer):
         if at in self.loops:
             name = self.loops[at]
             return self._call(Items((Pass(name),), (Exhausted(name),)), [wrapped], child)
-        if at in self.whiles:
+        elif at in self.whiles:
             name = self.whiles[at]
             counts = (self.tests_counted[at],) if at in self.tests_counted else ()
             return self._call(Leaf((*counts, Exhausted(name)), (*counts, Pass(name)), True), [wrapped], child)
-        return wrapped
+        else:
+            return wrapped
 
     def _block_record(self, child, parent):
         """The record of child, held by parent, as part of a block call:

@@ -77,7 +77,8 @@ def _receive(client, directory, name):
     if probe:
         _reply(client, "200 OK" if probe(directory) else "503 Service Unavailable")
         return False
-    return _answer(client, reader, headers, directory / name)
+    else:
+        return _answer(client, reader, headers, directory / name)
 
 
 def _answer(client, reader, headers, path):

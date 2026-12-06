@@ -61,4 +61,5 @@ def figure(pair):
     taken, possible = pair
     if possible == 0:
         return f"{taken} / {possible} (-)"
-    return f"{taken} / {possible} ({100 * taken / possible:.2f}%)"
+    else:
+        return f"{taken} / {possible} ({100 * taken / possible:.2f}%)"

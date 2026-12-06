@@ -284,7 +284,8 @@ def _top_of_decision(lines, line, column, condition):
     own = "elif" if _written_at(lines, line, column).startswith(b"elif") else "if"
     if _has_else(lines, condition):
         return f"{own}/else"
-    return own
+    else:
+        return own
 
 
 def _has_else(lines, condition):
@@ -355,9 +356,10 @@ class _Rows:
         + (3 if b else 4) gives both ternaries."""
         if self._decision_of(node):
             return [node]
-        if isinstance(node, UNSEEN):
+        elif isinstance(node, UNSEEN):
             return []
-        return [decision for head in self._heads(node) for decision in self._decisions_in(head)]
+        else:
+            return [decision for head in self._heads(node) for decision in self._decisions_in(head)]
 
     def _inner_decisions(self, decision):
         """The decisions inside decision that are decisions of their own, in the order
@@ -416,21 +418,22 @@ class _Rows:
         all of them for any other node."""
         if isinstance(node, (ast.If, ast.While)):
             return [node.test]
-        if isinstance(node, ast.Match):
+        elif isinstance(node, ast.Match):
             return [node.subject, *(case.guard for case in node.cases if case.guard)]
-        if isinstance(node, (ast.For, ast.AsyncFor)):
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
             return [node.target, node.iter]
-        if isinstance(node, (ast.With, ast.AsyncWith)):
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
             return list(node.items)
-        if isinstance(node, (ast.Try, ast.TryStar)):
+        elif isinstance(node, (ast.Try, ast.TryStar)):
             return []
-        if isinstance(node, ast.ClassDef):
+        elif isinstance(node, ast.ClassDef):
             return [*node.decorator_list, *node.bases, *node.keywords]
-        if isinstance(node, ast.comprehension):
+        elif isinstance(node, ast.comprehension):
             return [node.target, node.iter, *(self._filter(test) for test in node.ifs)]
-        if isinstance(node, _Filter):
+        elif isinstance(node, _Filter):
             return [node.test]
-        return list(ast.iter_child_nodes(node))
+        else:
+            return list(ast.iter_child_nodes(node))
 
     def _filter(self, test):
         """The _Filter of a comprehension filter's test, at its if
@@ -490,9 +493,10 @@ def _arms_of(node):
     turn; none for any other node."""
     if isinstance(node, ast.If):
         return node.body + node.orelse
-    if isinstance(node, ast.Match):
+    elif isinstance(node, ast.Match):
         return [statement for case in node.cases for statement in case.body]
-    return []
+    else:
+        return []
 
 
 def _statements_of(node):
@@ -501,11 +505,12 @@ def _statements_of(node):
     handler's, its else's and its finally's; none for any other node."""
     if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
         return node.body + node.orelse
-    if isinstance(node, (ast.With, ast.AsyncWith)):
+    elif isinstance(node, (ast.With, ast.AsyncWith)):
         return node.body
-    if isinstance(node, ast.ClassDef):
+    elif isinstance(node, ast.ClassDef):
         return body_of(node)
-    if isinstance(node, (ast.Try, ast.TryStar)):
+    elif isinstance(node, (ast.Try, ast.TryStar)):
         handled = [statement for handler in node.handlers for statement in handler.body]
         return node.body + handled + node.orelse + node.finalbody
-    return []
+    else:
+        return []

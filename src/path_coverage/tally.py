@@ -104,11 +104,12 @@ def _listed_in(value, ids):
     if isinstance(value, Tally):
         ids.update(value.by_test)
         return listed(value)
-    if isinstance(value, dict):
+    elif isinstance(value, dict):
         return {at: _listed_in(each, ids) for at, each in value.items()}
-    if isinstance(value, list):
+    elif isinstance(value, list):
         return [_listed_in(each, ids) for each in value]
-    return value
+    else:
+        return value
 
 
 def listed(counted):

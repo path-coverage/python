@@ -168,8 +168,10 @@ def _class_of(token):
     if name == "NAME":
         if keyword.iskeyword(token.string):
             return "k"
-        return "t" if token.string[:1].isupper() else None
-    return CLASSES.get(name)
+        else:
+            return "t" if token.string[:1].isupper() else None
+    else:
+        return CLASSES.get(name)
 
 
 def _joined(ranges):

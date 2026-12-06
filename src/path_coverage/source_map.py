@@ -156,13 +156,14 @@ class Source:
         which runs child, a node right inside it, again."""
         if isinstance(parent, (ast.For, ast.While)):
             return [self._loop_names[parent]] if parent in self._loop_names and child in parent.body else []
-        if isinstance(parent, ast.comprehension) and isinstance(self.parents[parent], manifest.INLINED):
+        elif isinstance(parent, ast.comprehension) and isinstance(self.parents[parent], manifest.INLINED):
             generators = self.parents[parent].generators
             upto = generators.index(parent) + (child is not parent.iter)
             return [self._loop_names[each] for each in generators[:upto]]
-        if isinstance(parent, manifest.INLINED) and not isinstance(child, ast.comprehension):
+        elif isinstance(parent, manifest.INLINED) and not isinstance(child, ast.comprehension):
             return [self._loop_names[each] for each in parent.generators]
-        return []
+        else:
+            return []
 
     def scope(self, node):
         """The node whose code object runs node's code: its innermost
