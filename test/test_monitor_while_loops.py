@@ -3,8 +3,8 @@ import textwrap
 
 import pytest
 
-from path_coverage import inserted_records, monitor, rewrite, scopes
-from path_coverage.evaluations import Evaluations
+from path_coverage import monitor, rewrite
+from measured_runs import measured_run
 
 # Bodies of run(n, a), between i = 0 and return i, each holding a while loop
 # that makes n passes or fewer, as a decides, n being 0, 1 or 3.
@@ -49,15 +49,15 @@ def _counted(instrument, source):
     """(decision_paths, reached, loops' and calls' ways) of the
     Evaluations measuring source, instrumented by instrument, monitor's or
     rewrite's, its run called with n 0, 1 and 3, and a True and False."""
-    evaluations = Evaluations()
-    code, record = instrument(source, "k.py", "k.py", evaluations, monitor.compiled, scopes.whole(source))
-    namespace = {inserted_records.NAME: record}
-    exec(code, namespace)  # noqa: S102 - running the measured code is the point
+    evaluations = measured_run(instrument, source, _every_pass)
+    return evaluations.decision_paths, evaluations.reached, evaluations.ways
+
+
+def _every_pass(namespace):
+    """Calls the run namespace defines with n 0, 1 and 3, and a True and
+    False."""
     for n, a in itertools.product((0, 1, 3), (True, False)):
         namespace["run"](n, a)
-    evaluations.flush()
-    evaluations.close()
-    return evaluations.decision_paths, evaluations.reached, evaluations.ways
 
 
 @pytest.mark.parametrize("loop", WHILES.values(), ids=WHILES.keys())

@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from path_coverage import paths_tree, manifest, decision_paths
+from sources import SIZE
 
 TOP = (None, None, None, None, None)
 
@@ -133,19 +134,7 @@ def test_5be7c009():
     A case's body is a region of the match, run on the paths that pick
     that case, as decision_paths.cases_picked gives them: each return is
     placed in its case, on its own path."""
-    source = (
-        "def size(order):\n"
-        "    match len(order['items']):\n"
-        "        case 0:\n"
-        "            return 'empty'\n"
-        "        case 1 | 2:\n"
-        "            return 'small'\n"
-        "        case count if count > 10:\n"
-        "            return 'large'\n"
-        "        case _:\n"
-        "            return 'medium'\n"
-    )
-    assert _places(source) == {
+    assert _places(SIZE) == {
         "2:4": TOP,
         "4:12": ("2:4", "case", [0], None, None),
         "6:12": ("2:4", "case", [1], None, None),

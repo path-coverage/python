@@ -18,6 +18,16 @@ REPORT = {"decisions": {"src/kata.py:3:11": [{"truthy": 1, "falsy": 1}]}}
 SRC = str(Path(__file__).parent.parent / "src")
 
 
+def _free_port():
+    """A local port nothing listens on: one the system just gave a server,
+    closed again, for a collector to start on or a deliver to find no
+    collector at."""
+    probe = socket.create_server(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    return port
+
+
 def _serving(directory):
     """A listening socket, its port, a stop event, and a thread serving it
     into directory."""
@@ -152,9 +162,7 @@ def test_6c2b8e0b(tmp_path):
     then TERM
     It creates DIR, saves the report, and on TERM stops serving and
     returns 0."""
-    probe = socket.create_server(("127.0.0.1", 0))
-    port = probe.getsockname()[1]
-    probe.close()
+    port = _free_port()
     runs = tmp_path / "runs"
     replies = []
 
@@ -180,9 +188,7 @@ def test_6c2b8e05():
     """Example: a collector that is not running
     deliver passes over it in silence, returning None, so the run's own
     output and exit status stay as they are."""
-    probe = socket.create_server(("127.0.0.1", 0))
-    port = probe.getsockname()[1]
-    probe.close()
+    port = _free_port()
     assert deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/") is None
 
 
@@ -191,9 +197,7 @@ def test_6c2b8e0d():
     a collector url whose host holds a space, with a path and without
     deliver passes over each in silence, returning None: one it cannot
     connect to, and one whose host no connection can even be made for."""
-    probe = socket.create_server(("127.0.0.1", 0))
-    port = probe.getsockname()[1]
-    probe.close()
+    port = _free_port()
     urls = [f"http://127.0.0.1:{port}", f"http://collector host:{port}/runs", f"http://collector host:{port}"]
     assert [deliver(json.dumps(REPORT), url) for url in urls] == [None, None, None]
 
@@ -203,9 +207,7 @@ def test_6c2b8e06(tmp_path):
     report, then TERM, then the rest
     It creates DIR, finishes the report in hand, saves it, answers 200,
     and exits 0, printing nothing."""
-    probe = socket.create_server(("127.0.0.1", 0))
-    port = probe.getsockname()[1]
-    probe.close()
+    port = _free_port()
     runs = tmp_path / "runs"
     process = subprocess.Popen(
         [sys.executable, "-m", "path_coverage.collector", str(port), str(runs)],

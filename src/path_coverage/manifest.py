@@ -198,20 +198,11 @@ class _DecisionFinder(ast.NodeVisitor):
         a or b, so the truth of its last leaf decides nothing."""
         while True:
             parent = self.parents.get(node)
+            if tested_by(node, parent):
+                return True
             match parent:
-                case ast.BoolOp() | ast.NamedExpr() | ast.UnaryOp(op=ast.Not()):
+                case ast.BoolOp() | ast.NamedExpr() | ast.UnaryOp(op=ast.Not()) | ast.IfExp():
                     node = parent
-                case ast.IfExp():
-                    if node is parent.test:
-                        return True
-                    node = parent
-                case ast.If() | ast.While():
-                    return node is parent.test
-                case ast.comprehension():
-                    return node in parent.ifs
-                case ast.match_case():
-                    # A guard is the only expression a case holds.
-                    return True
                 case ast.GeneratorExp():
                     # Its element is the only expression it holds.
                     return block_generator(self.parents.get(parent), self.builtins) is parent
@@ -372,6 +363,21 @@ def irrefutable(pattern):
             return irrefutable(inner)
         case ast.MatchOr(patterns=alternatives):
             return any(map(irrefutable, alternatives))
+        case _:
+            return False
+
+
+def tested_by(node, parent):
+    """True when parent itself tests node's truth: node is the test of
+    parent, an if, a while or a conditional expression, one of its filters,
+    a comprehension's, or its guard, a case's."""
+    match parent:
+        case ast.If() | ast.While() | ast.IfExp():
+            return node is parent.test
+        case ast.comprehension():
+            return node in parent.ifs
+        case ast.match_case():
+            return node is parent.guard
         case _:
             return False
 

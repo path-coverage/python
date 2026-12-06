@@ -1,31 +1,9 @@
 import signal
 
 from path_coverage import within_methods, manifest, result
+from listings import SHOP_PATHS, then_taken
+from sources import BACKOFFS_LOOP, RESTOCK, SHOP
 from tallies import untested
-
-SHOP = (
-    "RATE = 2 if FAST else 1\n"
-    "def ship(order):\n"
-    "    while order.paid and order.packed: break\n"
-    "class Shop:\n"
-    "    SIZE = 3 if BIG else 1\n"
-)
-
-
-def _then_taken(count):
-    """A ternary's paths, its then taken count times, its else never."""
-    return [{"path": [True], "tests": untested(count)}, {"path": [False], "tests": untested(0)}]
-
-
-PATHS = {
-    "k.py:1:9": _then_taken(1),
-    "k.py:3:21": [
-        {"path": [True, True], "tests": untested(1)},
-        {"path": [True, False], "tests": untested(0)},
-        {"path": [False, None], "tests": untested(0)},
-    ],
-    "k.py:5:13": _then_taken(0),
-}
 
 
 def _listed(source, paths, reached):
@@ -34,6 +12,41 @@ def _listed(source, paths, reached):
     decisions = manifest.decisions(source, "k.py")
     files = {"k.py": (source, decisions)}
     return within_methods.of(files, result.operands(decisions, {}), paths, (reached, {}))
+
+
+def _never_run_flow(source):
+    """The flow k.py:1:0 of source, as if it were k.py, none of its
+    decisions' paths taken: for a top level whose ways are counted."""
+    paths = {decision: then_taken(0) for decision in manifest.decisions(source, "k.py")}
+    return _listed(source, paths, None)["k.py:1:0"]
+
+
+# save, an if on dry_run whose arm returns, a for loop, an if on not
+# dry_run, a return.
+SAVE = (
+    "def save(records, dry_run, db):\n"
+    "    if dry_run:\n"
+    "        return 0\n"
+    "    for record in records:\n"
+    "        db.append(record)\n"
+    "    if not dry_run:\n"
+    "        db.append('done')\n"
+    "    return len(db)\n"
+)
+
+
+def _save_flow(**options):
+    """save's flow, as within_methods.of lists it with options (loops,
+    max_paths), after two calls with dry_run false and 2+ records."""
+    decisions = manifest.decisions(SAVE, "k.py")
+    taken = (("k.py:2:4", (False,)), ("k.py:4:4", ("2+ items",), frozenset({()})), ("k.py:6:4", (True,)), ("k.py:8:4",))
+    counted = ({"k.py:1:0": untested(2)}, {"k.py:1:0": {taken: untested(2)}})
+    paths = {
+        "k.py:2:4": [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(2)}],
+        "k.py:6:4": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}],
+    }
+    files = {"k.py": (SAVE, decisions)}
+    return within_methods.of(files, result.operands(decisions, {}), paths, counted, **options)["k.py:1:0"]
 
 
 def test_d3c9a101():
@@ -45,7 +58,7 @@ def test_d3c9a101():
     and its decision.
     A top flow is named for its first line, its name the class holding
     it, or file when none does."""
-    assert _listed(SHOP, PATHS, {}) == {
+    assert _listed(SHOP, SHOP_PATHS, {}) == {
         "k.py:2:0": {
             "name": "ship",
             "first": 2,
@@ -121,25 +134,7 @@ def test_d3c9a104():
     dry_run both outcomes, neither with a count. The for is a fork, 0 or
     1+ items; the calls' 2+ passes witness its 1+ items path. Its ways
     are its possible paths."""
-    source = (
-        "def save(records, dry_run, db):\n"
-        "    if dry_run:\n"
-        "        return 0\n"
-        "    for record in records:\n"
-        "        db.append(record)\n"
-        "    if not dry_run:\n"
-        "        db.append('done')\n"
-        "    return len(db)\n"
-    )
-    decisions = manifest.decisions(source, "k.py")
-    taken = (("k.py:2:4", (False,)), ("k.py:4:4", ("2+ items",), frozenset({()})), ("k.py:6:4", (True,)), ("k.py:8:4",))
-    counted = ({"k.py:1:0": untested(2)}, {"k.py:1:0": {taken: untested(2)}})
-    paths = {
-        "k.py:2:4": [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(2)}],
-        "k.py:6:4": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}],
-    }
-    files = {"k.py": (source, decisions)}
-    flow = within_methods.of(files, result.operands(decisions, {}), paths, counted, loops=True)["k.py:1:0"]
+    flow = _save_flow(loops=True)
     on = {"at": "2:04", "path": [False]}
     none, some = {"at": "4:04", "path": ["0 items"]}, {"at": "4:04", "path": ["1+ items"]}
     assert (flow["ways"], flow["covered"], flow["gaps"], flow["impossible"]) == (
@@ -197,7 +192,7 @@ def test_d3c9a110():
     previous = signal.signal(signal.SIGALRM, signal.default_int_handler)
     signal.alarm(5)
     try:
-        never = {decision: _then_taken(0) for decision in manifest.decisions(HUGE, "k.py")}
+        never = {decision: then_taken(0) for decision in manifest.decisions(HUGE, "k.py")}
         flows = _listed(HUGE, never, {})
     finally:
         signal.alarm(0)
@@ -210,13 +205,7 @@ def test_d3c9a120():
     # path: impossible 0 items, called once with BACKOFFS empty.
     The call takes the 0 items way the comment declared impossible, so
     the flow lists that way as an impossible way taken."""
-    source = (
-        "BACKOFFS = ()\n"
-        "def retry(call):\n"
-        "    for backoff in BACKOFFS:  # path: impossible 0 items\n"
-        "        call(backoff)\n"
-        "    return call\n"
-    )
+    source = "BACKOFFS = ()\ndef retry(call):\n" + BACKOFFS_LOOP
     decisions = manifest.decisions(source, "k.py")
     taken = (("k.py:3:4", ("0 items",)), ("k.py:5:4",))
     counted = ({"k.py:2:0": untested(1)}, {"k.py:2:0": {taken: untested(1)}})
@@ -231,25 +220,7 @@ def test_d3c9a121():
     listed with loops as they are by default, off.
     With loops off the for is no fork: no way, covered, gap or impossible,
     steps at it, and the flow has one way fewer than with it a fork."""
-    source = (
-        "def save(records, dry_run, db):\n"
-        "    if dry_run:\n"
-        "        return 0\n"
-        "    for record in records:\n"
-        "        db.append(record)\n"
-        "    if not dry_run:\n"
-        "        db.append('done')\n"
-        "    return len(db)\n"
-    )
-    decisions = manifest.decisions(source, "k.py")
-    taken = (("k.py:2:4", (False,)), ("k.py:4:4", ("2+ items",), frozenset({()})), ("k.py:6:4", (True,)), ("k.py:8:4",))
-    counted = ({"k.py:1:0": untested(2)}, {"k.py:1:0": {taken: untested(2)}})
-    paths = {
-        "k.py:2:4": [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(2)}],
-        "k.py:6:4": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}],
-    }
-    files = {"k.py": (source, decisions)}
-    flow = within_methods.of(files, result.operands(decisions, {}), paths, counted)["k.py:1:0"]
+    flow = _save_flow()
     on = {"at": "2:04", "path": [False]}
     assert (flow["ways"], flow["covered"], flow["gaps"], flow["impossible"]) == (
         2,
@@ -265,25 +236,7 @@ def test_d3c9a122():
     A function with more paths than max_paths is not checked: its flow
     lists no covered and no gaps, so the worklist names it as too many
     to check."""
-    source = (
-        "def save(records, dry_run, db):\n"
-        "    if dry_run:\n"
-        "        return 0\n"
-        "    for record in records:\n"
-        "        db.append(record)\n"
-        "    if not dry_run:\n"
-        "        db.append('done')\n"
-        "    return len(db)\n"
-    )
-    decisions = manifest.decisions(source, "k.py")
-    taken = (("k.py:2:4", (False,)), ("k.py:4:4", ("2+ items",), frozenset({()})), ("k.py:6:4", (True,)), ("k.py:8:4",))
-    counted = ({"k.py:1:0": untested(2)}, {"k.py:1:0": {taken: untested(2)}})
-    paths = {
-        "k.py:2:4": [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(2)}],
-        "k.py:6:4": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}],
-    }
-    files = {"k.py": (source, decisions)}
-    flow = within_methods.of(files, result.operands(decisions, {}), paths, counted, max_paths=1)["k.py:1:0"]
+    flow = _save_flow(max_paths=1)
     assert ("covered" in flow, "gaps" in flow) == (False, False)
 
 
@@ -294,17 +247,8 @@ def test_d3c9a123():
     Whether a function has more paths than max_paths is told by counting
     the very paths it lists: a break ends its pass, so restock has 3, not
     over 3, and its flow lists them, each a gap."""
-    source = (
-        "def restock(items, low):\n"
-        "    for item in items:\n"
-        "        if item.sold_out:\n"
-        "            break\n"
-        "        if item.count < low:\n"
-        "            item.reorder()\n"
-        "    return items\n"
-    )
-    decisions = manifest.decisions(source, "k.py")
-    files = {"k.py": (source, decisions)}
+    decisions = manifest.decisions(RESTOCK, "k.py")
+    files = {"k.py": (RESTOCK, decisions)}
     counted = ({}, {})
     never = [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(0)}]
     paths = {"k.py:3:8": never, "k.py:5:8": never}
@@ -318,11 +262,7 @@ def test_d3c9a124():
     A top flow's ways are counted as a function's are: the and runs in
     the generator's frame, so adds no way; READY's ways are its any's 5,
     0 items, 1 or 2+ giving true or false."""
-    source = "READY = any(o.paid and o.packed for o in ORDERS)\n"
-    decisions = manifest.decisions(source, "k.py")
-    never = [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(0)}]
-    paths = {decision: never for decision in decisions}
-    flow = _listed(source, paths, None)["k.py:1:0"]
+    flow = _never_run_flow("READY = any(o.paid and o.packed for o in ORDERS)\n")
     assert flow["ways"] == 5
 
 
@@ -332,11 +272,7 @@ def test_d3c9a125():
     A filter whose test is a decision decides on it: the filter keeps the
     item on the and's 1 path giving true, drops it on its 2 giving false,
     so PAID's ways are 3."""
-    source = "PAID = [o for o in ORDERS if o.paid and o.sent]\n"
-    decisions = manifest.decisions(source, "k.py")
-    never = [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(0)}]
-    paths = {decision: never for decision in decisions}
-    flow = _listed(source, paths, None)["k.py:1:0"]
+    flow = _never_run_flow("PAID = [o for o in ORDERS if o.paid and o.sent]\n")
     assert flow["ways"] == 3
 
 
@@ -346,9 +282,5 @@ def test_d3c9a126():
     A top flow's decisions inside another are decided by it, not after
     it: the or's 2 true paths each take the inner one's 2, its false path
     the else, so FEE's ways are 5, not 3 times 2 times 2."""
-    source = "FEE = (5 if VIP else 10) if PAID or FREE else 0\n"
-    decisions = manifest.decisions(source, "k.py")
-    never = [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(0)}]
-    paths = {decision: never for decision in decisions}
-    flow = _listed(source, paths, None)["k.py:1:0"]
+    flow = _never_run_flow("FEE = (5 if VIP else 10) if PAID or FREE else 0\n")
     assert (flow["ways"], len(flow["rows"])) == (5, 3)

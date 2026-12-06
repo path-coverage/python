@@ -1,5 +1,9 @@
 from path_coverage.manifest import decisions
 from path_coverage.decision_paths import possible
+from sources import KIND_OPENING
+
+# A first leaf true, then each of the three paths of a two-leaf `or`.
+TRUE_THEN_OR = [[True, True, None], [True, False, True], [True, False, False]]
 
 
 def _only_decision(source):
@@ -42,12 +46,7 @@ def test_7b3d9103():
     The nested `or` is walked inside the `and`.
     Its leaves follow ok(id), numbered left to right."""
     source = "def k(id):\n    while ok(id) and (new(id) or len(id) == 6): break\n"
-    assert possible(_only_decision(source)) == [
-        [True, True, None],
-        [True, False, True],
-        [True, False, False],
-        [False, None, None],
-    ]
+    assert possible(_only_decision(source)) == [*TRUE_THEN_OR, [False, None, None]]
 
 
 def test_7b3d9105():
@@ -66,12 +65,7 @@ def test_7b3d9106():
         "def k(user, flow):\n"
         "    while user.admin or flow.public if user.active else False: break\n"
     )
-    assert possible(_only_decision(source)) == [
-        [True, True, None],
-        [True, False, True],
-        [True, False, False],
-        [False, None, None],
-    ]
+    assert possible(_only_decision(source)) == [*TRUE_THEN_OR, [False, None, None]]
 
 
 def test_7b3d9107():
@@ -100,22 +94,13 @@ def test_7b3d9109():
     A later case is reached only when no earlier one held.
     With no case holding, nothing matched, a path of its own.
     The _ pattern always matches, so no path has nothing matched."""
-    source = (
-        "def fee(order):\n"
-        "    match order.kind:\n"
-        '        case "gold" if order.big:\n'
-        "            return 1\n"
-        '        case "silver":\n'
-        "            return 2\n"
-    )
+    source = KIND_OPENING
     assert possible(_only_decision(source)) == [
-        [True, True, None],
-        [True, False, True],
-        [True, False, False],
+        *TRUE_THEN_OR,
         [False, None, True],
         [False, None, False],
     ]
-    wildcard = source.replace('case "silver"', "case _")
+    wildcard = source.replace("case 'silver'", "case _")
     assert possible(_only_decision(wildcard)) == [
         [True, True, None],
         [True, False, True],

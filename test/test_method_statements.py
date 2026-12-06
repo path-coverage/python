@@ -1,6 +1,8 @@
 from pathlib import Path
 
 from path_coverage import manifest, method_statements
+from listings import SHOP_PATHS
+from sources import SHOP
 from tallies import untested
 
 
@@ -20,6 +22,41 @@ SHIP = (
     "    box = order.pack()\n"
     "    box.seal() if order.fragile else None\n"
     "    return box\n"
+)
+
+# ship, an if packing a paid order, then a return.
+SHIP_IF_PAID = (
+    "def ship(order):\n"
+    "    if order.paid:\n"
+    "        order.pack()\n"
+    "    return order\n"
+)
+
+# ship, an if returning a paid order packed, then a return.
+SHIP_RETURNING_PACKED = (
+    "def ship(order):\n"
+    "    if order.paid:\n"
+    "        return order.pack()\n"
+    "    return order\n"
+)
+
+# ship, a write then an if returning early, and RATE outside every function.
+SHIP_RETURNING_EARLY = (
+    "RATE = 2\n"
+    "def ship(order):\n"
+    '    """Ships order."""\n'
+    "    box = order.pack()\n"
+    "    if box.empty:\n"
+    "        return None\n"
+    "    return box\n"
+)
+
+# class Shop's __init__, on two lines, then a blank line; a test appends ship.
+SHOP_INIT = (
+    "class Shop:\n"
+    "    def __init__(self):\n"
+    "        self.orders = []\n"
+    "\n"
 )
 
 
@@ -56,13 +93,7 @@ def test_b47e3a04():
     The if is a decision, so its row is named by its operator, if.
     It is at the if keyword, as decision mode names it.
     Its then's statement, a call, is no row."""
-    source = (
-        "def ship(order):\n"
-        "    if order.paid:\n"
-        "        order.pack()\n"
-        "    return order\n"
-    )
-    assert _placed(source) == [(2, 4, "if"), (4, 4, "return")]
+    assert _placed(SHIP_IF_PAID) == [(2, 4, "if"), (4, 4, "return")]
 
 
 def test_b47e3a05():
@@ -145,13 +176,7 @@ def test_b47e3a10():
     Its taken is how many of the decision's paths were taken: 1 of 2.
     The return names no decision.
     Its taken is None, not known, without reaches."""
-    source = (
-        "def ship(order):\n"
-        "    if order.paid:\n"
-        "        order.pack()\n"
-        "    return order\n"
-    )
-    rows = _statements(source)["k.py:1:0"]
+    rows = _statements(SHIP_IF_PAID)["k.py:1:0"]
     paths = {"k.py:2:4": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}]}
     assert [row.decision for row in rows] == ["k.py:2:4", None]
     assert method_statements.taken(rows, paths) == [1, None]
@@ -195,14 +220,7 @@ def test_b47e3a12():
 def test_b47e3a14():
     """Example: a class with __init__ and an async ship
     Each def's name, by its decision, for its flow's title."""
-    source = (
-        "class Shop:\n"
-        "    def __init__(self):\n"
-        "        self.orders = []\n"
-        "\n"
-        "    async def ship(self, order):\n"
-        "        await order.pack()\n"
-    )
+    source = SHOP_INIT + "    async def ship(self, order):\n        await order.pack()\n"
     assert method_statements.names(source, "k.py") == {
         "k.py:2:4": "__init__",
         "k.py:5:4": "ship",
@@ -271,11 +289,7 @@ def test_b47e3a18():
 def test_b47e3a20():
     """Example: a class with __init__, on two lines, and ship, on four
     Each def's last line, by its decision, where its flow ends."""
-    source = (
-        "class Shop:\n"
-        "    def __init__(self):\n"
-        "        self.orders = []\n"
-        "\n"
+    source = SHOP_INIT + (
         "    def ship(self, order):\n"
         "        order.pack()\n"
         "        self.orders.append(order)\n"
@@ -370,35 +384,14 @@ def test_b47e3a26():
     """Example: ship, an if returning a paid order packed, then a return
     A row in an arm that is no decision, the first return, is reached where it
     starts too, after ship's entry."""
-    source = (
-        "def ship(order):\n"
-        "    if order.paid:\n"
-        "        return order.pack()\n"
-        "    return order\n"
-    )
-    assert method_statements.reaches(source, "k.py") == ["k.py:1:0", "k.py:3:8", "k.py:4:4"]
+    assert method_statements.reaches(SHIP_RETURNING_PACKED, "k.py") == ["k.py:1:0", "k.py:3:8", "k.py:4:4"]
 
 
 def test_b47e3a22():
     """Example: ship, an if returning a paid order packed, then a return
     The if is counted where it starts, so a test running only its test is
     known; the returns are reached, so not counted too."""
-    source = (
-        "def ship(order):\n"
-        "    if order.paid:\n"
-        "        return order.pack()\n"
-        "    return order\n"
-    )
-    assert method_statements.counted(source, "k.py") == ["k.py:2:4"]
-
-
-SHOP = (
-    "RATE = 2 if FAST else 1\n"
-    "def ship(order):\n"
-    "    while order.paid and order.packed: break\n"
-    "class Shop:\n"
-    "    SIZE = 3 if BIG else 1\n"
-)
+    assert method_statements.counted(SHIP_RETURNING_PACKED, "k.py") == ["k.py:2:4"]
 
 
 def test_b47e3a27():
@@ -412,22 +405,6 @@ def test_b47e3a27():
         (5, 13, "ternary", 2),
     ]
     assert [row.decision for row in rows] == ["k.py:1:9", "k.py:5:13"]
-
-
-def _then_taken(count):
-    """A ternary's paths, its then taken count times, its else never."""
-    return [{"path": [True], "tests": untested(count)}, {"path": [False], "tests": untested(0)}]
-
-
-SHOP_PATHS = {
-    "k.py:1:9": _then_taken(1),
-    "k.py:3:21": [
-        {"path": [True, True], "tests": untested(1)},
-        {"path": [True, False], "tests": untested(0)},
-        {"path": [False, None], "tests": untested(0)},
-    ],
-    "k.py:5:13": _then_taken(0),
-}
 
 
 def test_b47e3a28():
@@ -495,16 +472,7 @@ def test_b47e3a32():
     Each row that is no decision, a return here, is reached where it starts,
     and so is each function's entry, named by its def's decision, where its
     body starts, so its calls can be counted."""
-    source = (
-        "RATE = 2\n"
-        "def ship(order):\n"
-        '    """Ships order."""\n'
-        "    box = order.pack()\n"
-        "    if box.empty:\n"
-        "        return None\n"
-        "    return box\n"
-    )
-    assert method_statements.reaches(source, "k.py") == ["k.py:2:0", "k.py:6:8", "k.py:7:4"]
+    assert method_statements.reaches(SHIP_RETURNING_EARLY, "k.py") == ["k.py:2:0", "k.py:6:8", "k.py:7:4"]
 
 
 def test_b47e3a35():
@@ -513,16 +481,7 @@ def test_b47e3a35():
     Each statement of a function that is not reached is counted, its
     docstring aside, as it runs no code. RATE's write, outside every
     function, is not counted."""
-    source = (
-        "RATE = 2\n"
-        "def ship(order):\n"
-        '    """Ships order."""\n'
-        "    box = order.pack()\n"
-        "    if box.empty:\n"
-        "        return None\n"
-        "    return box\n"
-    )
-    assert method_statements.counted(source, "k.py") == ["k.py:4:4", "k.py:5:4"]
+    assert method_statements.counted(SHIP_RETURNING_EARLY, "k.py") == ["k.py:4:4", "k.py:5:4"]
 
 
 def test_b47e3a36():

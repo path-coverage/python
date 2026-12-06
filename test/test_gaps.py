@@ -1,4 +1,5 @@
 from path_coverage.gaps import code, lines, operand_gap
+from listings import CAN_ATTEST_PATHS
 from tallies import untested
 
 DECISION = "src/model/flow.py:2:11"
@@ -12,14 +13,7 @@ def test_d40e6a01():
     Each names the outcome of every leaf the path reaches, by its text.
     A leaf the path never reaches is left out."""
     operands = {DECISION: [{"truthy": untested(2), "falsy": untested(1)}, {"truthy": untested(0), "falsy": untested(2)}, {"truthy": untested(2), "falsy": untested(0)}]}
-    paths = {
-        DECISION: [
-            {"path": [True, True, None], "tests": untested(0)},
-            {"path": [True, False, True], "tests": untested(2)},
-            {"path": [True, False, False], "tests": untested(0)},
-            {"path": [False, None, None], "tests": untested(1)},
-        ]
-    }
+    paths = {DECISION: CAN_ATTEST_PATHS}
     assert lines(operands, paths, TEXTS) == [
         f"{DECISION} path never taken: `user.active` true, `user.admin` true",
         f"{DECISION} path never taken: `user.active` true, `user.admin` false, `flow.public` false",

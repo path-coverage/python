@@ -1,8 +1,10 @@
+import functools
+
 import oracle
 from function_grammar import FunctionGrammar
+from measured_runs import measured_run
 
-from path_coverage import inserted_records, monitor, rewrite, scopes
-from path_coverage.evaluations import Evaluations
+from path_coverage import monitor, rewrite
 
 SEEDS = range(1, 121)
 
@@ -19,14 +21,7 @@ def _measured(instrument, path, source, grammar):
     """The Evaluations of source, the file path grammar generated, measured
     by instrument, monitor's or rewrite's, and run on every combination,
     every way ended."""
-    evaluations = Evaluations()
-    code, record = instrument(source, path, path, evaluations, monitor.compiled, scopes.whole(source))
-    namespace = {inserted_records.NAME: record}
-    exec(code, namespace)  # noqa: S102 - running generated code is the point
-    _run_all(namespace, grammar)
-    evaluations.flush()
-    evaluations.close()
-    return evaluations
+    return measured_run(instrument, source, functools.partial(_run_all, grammar=grammar), path)
 
 
 def _generated(held=False):

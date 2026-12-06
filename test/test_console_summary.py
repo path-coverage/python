@@ -3,19 +3,21 @@ from tallies import untested
 
 GROUPS = {"code": ["src/**/*.py"], "test": ["test/**/*.py"]}
 
+# src/kata.py's decision, an and, taking 2 of its 3 paths.
+KATA_PATHS = {
+    "src/kata.py:3:11": [
+        {"path": [True, True], "tests": untested(2)},
+        {"path": [True, False], "tests": untested(1)},
+        {"path": [False, None], "tests": untested(0)},
+    ]
+}
+
 
 def test_7c3d9101():
     """Example: src/kata.py's decision taking 2 of its 3 paths, no groups
     The summary is one line of the paths taken alone.
     Methods are not measured, so there is no combined line."""
-    paths = {
-        "src/kata.py:3:11": [
-            {"path": [True, True], "tests": untested(2)},
-            {"path": [True, False], "tests": untested(1)},
-            {"path": [False, None], "tests": untested(0)},
-        ]
-    }
-    assert lines(paths) == ["Paths alone: 2 / 3 (66.67%)"]
+    assert lines(KATA_PATHS) == ["Paths alone: 2 / 3 (66.67%)"]
 
 
 def test_7c3d9102():
@@ -24,11 +26,7 @@ def test_7c3d9102():
     Each group is a heading, its own totals indented under it.
     There is no total over every group."""
     paths = {
-        "src/kata.py:3:11": [
-            {"path": [True, True], "tests": untested(2)},
-            {"path": [True, False], "tests": untested(1)},
-            {"path": [False, None], "tests": untested(0)},
-        ],
+        **KATA_PATHS,
         "test/test_kata.py:9:11": [
             {"path": [True], "tests": untested(4)},
             {"path": [False], "tests": untested(0)},

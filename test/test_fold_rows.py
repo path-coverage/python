@@ -2,6 +2,7 @@ from path_coverage import fold_rows
 from path_coverage.decision_paths import possible
 from path_coverage.decision_tree import tree_of
 from path_coverage.manifest import decisions
+from sources import TOTAL_OF_OPENING
 from tallies import untested
 
 
@@ -113,13 +114,7 @@ def test_a91f2b08():
     Its arm returns after a first statement, so its fold still has a row
     for it, return, marking the path that left there, the true one, blank
     on the other."""
-    source = (
-        "def total_of(order, total):\n"
-        "    if order.pickup:\n"
-        "        total -= 2\n"
-        "        return total\n"
-        "    return total\n"
-    )
+    source = TOTAL_OF_OPENING + "    return total\n"
     [condition] = decisions(source, "k.py").values()
     paths = [{"path": path, "tests": untested(1)} for path in possible(condition)]
     rows = fold_rows.rows(tree_of(source, condition, paths))

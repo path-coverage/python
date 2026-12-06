@@ -1,4 +1,4 @@
-.PHONY: test test_core
+.PHONY: test test_core check_duplicate_code
 
 space := $(subst ,, )
 
@@ -13,3 +13,8 @@ test:
 # result: whether the hand-written tests alone reach full coverage.
 test_core:
 	bash ${PWD}/bin/test.sh --suite core
+
+# Checks src/ and test/, each on its own, for duplicate code with arid,
+# failing when either holds any; every group goes in reports/arid.
+check_duplicate_code:
+	bash ${PWD}/bin/check_duplicate_code.sh

@@ -1,4 +1,5 @@
 from path_coverage import scopes, source_map
+from sources import DRAIN, FIRST_PAID_OPENING, PAID_OPENING
 
 
 def test_c4e81d01():
@@ -28,29 +29,11 @@ def test_c4e81d02():
     measuring only paid
     A for on no kept line is no loop: nothing is held by it, nor named by
     it."""
-    source = (
-        "def paid(order):\n"
-        "    return order.paid and not order.refunded\n"
-        "\n"
-        "def first_paid(orders):\n"
-        "    for order in orders:\n"
-        "        if paid(order):\n"
-        "            return order\n"
-    )
+    source = FIRST_PAID_OPENING
     assert source_map.Source(source, "k.py", scopes.lines(source, "paid")).loops == {
         "k.py:2:22": (),
         "k.py:7:12": (),
     }
-
-
-DRAIN = (
-    "def drain(queue, limit):\n"
-    "    taken = 0\n"
-    "    while queue and taken < limit:\n"
-    "        if queue.pop():\n"
-    "            taken += 1\n"
-    "    return taken\n"
-)
 
 
 def test_c4e81d04():
@@ -73,10 +56,7 @@ def test_c4e81d05():
     measuring only paid
     A while on no kept line is no loop: its test is not told, and no
     decision repeats with it."""
-    source = (
-        "def paid(order):\n"
-        "    return order.paid and not order.refunded\n"
-        "\n"
+    source = PAID_OPENING + (
         "def drain_paid(orders):\n"
         "    while orders and paid(orders[-1]):\n"
         "        orders.pop()\n"

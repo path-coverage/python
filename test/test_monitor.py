@@ -8,6 +8,8 @@ import pytest
 
 from path_coverage import code_map, inserted_records, monitor, rewrite, scopes, source_map
 from path_coverage.evaluations import Enter, Evaluations
+from measured_runs import measured_run
+from sources import COPIED, FEE_OPENING, FIRST_SMALL, KIND_OPENING
 from tallies import untested
 
 DISABLE = sys.monitoring.DISABLE
@@ -75,10 +77,7 @@ def test_d86a1f04():
     The if's predicate, the whole and, is one leaf, and the and is a
     decision of its own. The elif is a decision of its own. An arm that
     returns still has its path counted."""
-    source = (
-        "def fee(order):\n"
-        "    if order.big and order.new:\n"
-        "        return 5\n"
+    source = FEE_OPENING + (
         "    elif order.vip:\n"
         "        return 6\n"
         "    return 7\n"
@@ -113,25 +112,15 @@ def test_d86a1f05():
     }
 
 
-MATCH = (
-    "def fee(order):\n"
-    "    match order.kind:\n"
-    '        case "gold" if order.big:\n'
-    "            return 1\n"
-    '        case "silver":\n'
-    "            return 2\n"
-)
-
-
 def test_d86a1f06():
     """Example: match order.kind: case "gold" if order.big: return 1 /
     case "silver": return 2, for a big gold, a small gold, a silver and a
     bronze order
     A small gold order matches gold, fails its guard, then matches nothing;
-    a bronze order matches nothing at all. The fees are unchanged."""
-    fee, evaluations = _measured(MATCH, "fee")
+    a bronze order matches nothing at all. The labels are unchanged."""
+    label, evaluations = _measured(KIND_OPENING, "label")
     orders = [("gold", True), ("gold", False), ("silver", False), ("bronze", True)]
-    assert [fee(SimpleNamespace(kind=kind, big=big)) for kind, big in orders] == [1, None, 2, None]
+    assert [label(SimpleNamespace(kind=kind, big=big)) for kind, big in orders] == [1, None, 2, None]
     assert _rebuilt(evaluations).decision_paths == {
         "k.py:2:4": {
             (True, True, None): untested(1),
@@ -146,8 +135,8 @@ def test_d86a1f07():
     """Example: the same match with case _ in place of case "silver", for a
     small gold order
     It is taken, so the path ends with its pattern matched."""
-    fee, evaluations = _measured(MATCH.replace('case "silver"', "case _"), "fee")
-    assert fee(SimpleNamespace(kind="gold", big=False)) == 2
+    label, evaluations = _measured(KIND_OPENING.replace("case 'silver'", "case _"), "label")
+    assert label(SimpleNamespace(kind="gold", big=False)) == 2
     assert _rebuilt(evaluations).decision_paths == {"k.py:2:4": {(True, False, True): untested(1)}}
 
 
@@ -156,8 +145,8 @@ def test_d86a1f08():
     "silver", for a bronze order
     A last case that names its match still matches only silver, so the
     bronze order's path, no case taken, is counted."""
-    fee, evaluations = _measured(MATCH.replace('case "silver"', 'case "silver" as kind'), "fee")
-    assert fee(SimpleNamespace(kind="bronze", big=True)) is None
+    label, evaluations = _measured(KIND_OPENING.replace("case 'silver'", "case 'silver' as kind"), "label")
+    assert label(SimpleNamespace(kind="bronze", big=True)) is None
     assert _rebuilt(evaluations).decision_paths == {"k.py:2:4": {(False, None, False): untested(1)}}
 
 
@@ -177,16 +166,6 @@ def test_d86a1f09():
     thread.join(5)
     assert answers == ["yes"]
     assert _rebuilt(evaluations).decision_paths == {"k.py:2:4": {(True,): untested(1)}, "k.py:2:9": {(True, True): untested(1)}}
-
-
-FIRST_SMALL = (
-    "def first_small(orders):\n"
-    "    for order in orders:\n"
-    "        match order.size:\n"
-    "            case 1:\n"
-    "                return order\n"
-    "    return None\n"
-)
 
 
 def test_d86a1f18():
@@ -401,16 +380,7 @@ def test_d86a1f16():
     Python copies the last case's raise to each of its alternatives, so it
     is counted at each, as is the case's match; the first case is counted
     once, its if's false branch landing back inside it."""
-    source = (
-        "def run(p0, p1, t):\n"
-        "    match p0:\n"
-        "        case True:\n"
-        "            if p1: raise ValueError\n"
-        "        case 2 | _:\n"
-        "            raise ValueError\n"
-        "    return t\n"
-    )
-    run, evaluations = _measured(source, "run")
+    run, evaluations = _measured(COPIED, "run")
     returned = []
     for p0 in (True, 5, 2):
         try:
@@ -541,23 +511,17 @@ CLOSINGS = {
 # and raises Stop when 2, its finally's statement filled in at <closing>:
 # alone; beside a handler, which catches the raise; and inside an outer try
 # whose handler does.
+WAY_TRY = (
+    "    try:\n"
+    "        if way == 1:\n"
+    "            return 1\n"
+    "        if way == 2:\n"
+    "            raise Stop\n"
+)
 FINALLY_HOLDERS = {
-    "finally": (
-        "    try:\n"
-        "        if way == 1:\n"
-        "            return 1\n"
-        "        if way == 2:\n"
-        "            raise Stop\n"
-        "    finally:\n"
-        "<closing>"
-        "    return 2\n"
-    ),
-    "handler and finally": (
-        "    try:\n"
-        "        if way == 1:\n"
-        "            return 1\n"
-        "        if way == 2:\n"
-        "            raise Stop\n"
+    "finally": WAY_TRY + "    finally:\n<closing>    return 2\n",
+    "handler and finally": WAY_TRY
+    + (
         "    except Stop:\n"
         "        way = 3\n"
         "    finally:\n"
@@ -585,18 +549,18 @@ def _counted(instrument, source):
     instrumented by instrument, monitor's or rewrite's, its run called on
     every combination of a and b, each True or False, and way, 0, 1 or 2,
     a raise of Stop out of run ending that call alone."""
-    evaluations = Evaluations()
-    code, record = instrument(source, "k.py", "k.py", evaluations, monitor.compiled, scopes.whole(source))
-    namespace = {inserted_records.NAME: record}
-    exec(code, namespace)  # noqa: S102 - running the measured code is the point
+    evaluations = measured_run(instrument, source, _every_way)
+    return evaluations.decision_paths, evaluations.reached, evaluations.ways
+
+
+def _every_way(namespace):
+    """Calls the run namespace defines on every a, b and way, a raise of
+    its Stop ending that call alone."""
     for a, b, way in itertools.product((True, False), (True, False), (0, 1, 2)):
         try:
             namespace["run"](a, b, way)
         except namespace["Stop"]:
             pass
-    evaluations.flush()
-    evaluations.close()
-    return evaluations.decision_paths, evaluations.reached, evaluations.ways
 
 
 @pytest.mark.parametrize("holder", FINALLY_HOLDERS.values(), ids=FINALLY_HOLDERS.keys())

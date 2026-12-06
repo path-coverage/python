@@ -5,16 +5,8 @@ import pytest
 
 import path_coverage
 from path_coverage import runs_report
+from sources import TOTAL
 from test_kernel import _imported
-
-TOTAL = (
-    "def total(orders):\n"
-    "    amount = 0\n"
-    "    for order in orders:\n"
-    "        if order['paid']:\n"
-    "            amount += order['amount']\n"
-    "    return amount\n"
-)
 
 
 def _saved_run(root):

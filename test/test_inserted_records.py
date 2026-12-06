@@ -20,6 +20,7 @@ from path_coverage.evaluations import (
     Unmatched,
 )
 from path_coverage.inserted_records import BlockAnswer, BlockItems, Items, Leaf, Mark
+from sources import DRAIN, FIRST_PAID_OPENING
 
 SOURCE = (
     "def f(a, b, c, p, q):\n"
@@ -35,6 +36,16 @@ FEE = (
     "        if user.member and order.paid:\n"
     "            return 5\n"
     "    return 10\n"
+)
+
+# A size match rewritten: its subject wrapped and its first case, 0,
+# recording its pattern matched before returning 'none'.
+SIZE_FIRST_CASE_REWRITTEN = (
+    "    match __path_coverage__(4, n):\n"
+    "        case 0:\n"
+    "            __path_coverage__(1)\n"
+    "            __path_coverage__(0)\n"
+    "            return 'none'\n"
 )
 
 
@@ -82,12 +93,8 @@ def test_4a8c2e12():
         "def size(n):\n"
         "    __path_coverage__(6)\n"
         "    __path_coverage__(5)\n"
-        "    match __path_coverage__(4, n):\n"
-        "        case 0:\n"
-        "            __path_coverage__(1)\n"
-        "            __path_coverage__(0)\n"
-        "            return 'none'\n"
-        "        case _:\n"
+        + SIZE_FIRST_CASE_REWRITTEN
+        + "        case _:\n"
         "            __path_coverage__(3)\n"
         "            __path_coverage__(2)\n"
         "            return 'some'"
@@ -299,12 +306,8 @@ def test_4a8c2e08():
         "def size(n, big):\n"
         "    __path_coverage__(8)\n"
         "    __path_coverage__(5)\n"
-        "    match __path_coverage__(4, n):\n"
-        "        case 0:\n"
-        "            __path_coverage__(1)\n"
-        "            __path_coverage__(0)\n"
-        "            return 'none'\n"
-        "        case 1 if __path_coverage__(2, big):\n"
+        + SIZE_FIRST_CASE_REWRITTEN
+        + "        case 1 if __path_coverage__(2, big):\n"
         "            __path_coverage__(3)\n"
         "            return 'one'\n"
         "    __path_coverage__(6)\n"
@@ -418,16 +421,7 @@ def test_4a8c2e0c():
     """Example: paid, then first_paid, in rewrite mode, measuring only paid
     Code on no kept line gets no record: first_paid runs as plain Python,
     no entry, no reach and no pass of its loop recorded."""
-    source = (
-        "def paid(order):\n"
-        "    return order.paid and not order.refunded\n"
-        "\n"
-        "def first_paid(orders):\n"
-        "    for order in orders:\n"
-        "        if paid(order):\n"
-        "            return order\n"
-        "    return None\n"
-    )
+    source = FIRST_PAID_OPENING + "    return None\n"
     found = source_map.Source(source, "k.py", scopes.lines(source, "paid"))
     recorder = inserted_records.Recorder(Evaluations())
     tree = inserted_records.rewrite(ast.parse(source), found, recorder, "rewrite")
@@ -489,16 +483,6 @@ def test_4a8c2e0e():
     tree, recorder, _ = _rewritten(FEE, "rewrite")
     plain = ast.parse(FEE)
     assert _raised_at(tree, recorder) == _raised_at(plain, recorder) == 4
-
-
-DRAIN = (
-    "def drain(queue, limit):\n"
-    "    taken = 0\n"
-    "    while queue and taken < limit:\n"
-    "        if queue.pop():\n"
-    "            taken += 1\n"
-    "    return taken\n"
-)
 
 
 def test_4a8c2e0f():

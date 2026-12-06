@@ -1,6 +1,7 @@
 from path_coverage.manifest import decisions
 from path_coverage.decision_paths import possible
 from path_coverage.decision_tree import tree_of
+from sources import FEE_ELSE, TOTAL_OF_OPENING
 from tallies import untested
 
 
@@ -78,11 +79,7 @@ def test_1a6c3e05():
     raise, not only its first: so the then arm leaves, by return. The else
     arm's one statement is an if, which leaves only when its predicate
     holds, so the else arm does not leave, its leaving None."""
-    source = (
-        "def total_of(order, total):\n"
-        "    if order.pickup:\n"
-        "        total -= 2\n"
-        "        return total\n"
+    source = TOTAL_OF_OPENING + (
         "    else:\n"
         "        if order.late:\n"
         "            raise Late\n"
@@ -97,14 +94,7 @@ def test_1a6c3e03():
     way
     An if's tree is a ternary's, its arms plain, its predicate one leaf.
     So the if's value on every path is None."""
-    source = (
-        "def fee(order):\n"
-        "    if order.big and order.new:\n"
-        "        return 5\n"
-        "    else:\n"
-        "        return 7\n"
-    )
-    tree = _tree(source, [1, 1], "k.py:2:4")
+    tree = _tree(FEE_ELSE, [1, 1], "k.py:2:4")
     assert tree["operator"] == "if"
     assert tree["cells"] == [None, None]
     _, then_arm, else_arm = tree["operands"]

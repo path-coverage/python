@@ -16,6 +16,7 @@ from path_coverage.evaluations import (
     Unmatched,
 )
 from path_coverage.tally import NO_TEST, Tally
+from sources import DRAIN, KIND, SIZE, TOTAL
 from tallies import untested
 
 
@@ -102,20 +103,6 @@ def test_3c9e5104():
     assert ran.counts[("k.py:2:17", 1)] == {"truthy": untested(0), "falsy": untested(1)}
 
 
-SIZE = (
-    "def size(order):\n"
-    "    match len(order['items']):\n"
-    "        case 0:\n"
-    "            return 'empty'\n"
-    "        case 1 | 2:\n"
-    "            return 'small'\n"
-    "        case count if count > 10:\n"
-    "            return 'large'\n"
-    "        case _:\n"
-    "            return 'medium'\n"
-)
-
-
 def test_3c9e5107():
     """Example: size's match, given 5 items: case count reached, its guard
     false, then case _
@@ -134,17 +121,6 @@ def test_3c9e5107():
     }
     assert ran.counts[("k.py:2:4", 2)] == {"truthy": untested(1), "falsy": untested(0)}
     assert ran.counts[("k.py:2:4", 1)] == {"truthy": untested(0), "falsy": untested(1)}
-
-
-KIND = (
-    "def label(order):\n"
-    "    match order.kind:\n"
-    "        case 'gold' if order.big:\n"
-    "            return 1\n"
-    "        case 'silver':\n"
-    "            return 2\n"
-    "    return 3\n"
-)
 
 
 def test_3c9e5108():
@@ -251,17 +227,17 @@ def test_3c9e510b():
     assert evaluations.decision_paths == {"k.py:2:23": {(True, True): untested(1)}}
 
 
-TOTAL = (
-    "def total(orders):\n"
-    "    amount = 0\n"
-    "    for order in orders:\n"
-    "        if order.paid:\n"
-    "            amount += order.amount\n"
-    "    return amount\n"
-)
-
 # Where each of TOTAL's rows runs: the loops holding it, outermost first.
 TOTAL_LOOPS = {"k.py:3:4": (), "k.py:4:8": ("k.py:3:4",), "k.py:6:4": ()}
+
+
+def _looped(source, decision, loops):
+    """(the Shape of decision in source, a fresh Evaluations told loops,
+    {row: the loops holding it}), for a test feeding it the events of a
+    call of a function whose rows run inside loops."""
+    evaluations = Evaluations()
+    evaluations.loops.update(loops)
+    return _shape(source, decision), evaluations
 
 
 def _paid(shape, *paid):
@@ -277,9 +253,7 @@ def test_3c9e510d():
     witnesses each of them; each pass's own way is counted on the loop.
     The ways kept never grow with the passes made, only with the body's
     distinct ways."""
-    shape = _shape(TOTAL, "k.py:4:8")
-    evaluations = Evaluations()
-    evaluations.loops.update(TOTAL_LOOPS)
+    shape, evaluations = _looped(TOTAL, "k.py:4:8", TOTAL_LOOPS)
     for orders in ((True, False, True), (True,), ()):
         evaluations.log.append((1, (Enter("k.py:1:0"),)))
         evaluations.log.extend(_paid(shape, *orders))
@@ -315,9 +289,7 @@ def test_3c9e510e():
     inside the for; then first_late of 1 prompt order
     A loop left by a return, no Exhausted seen, ends with its call: its
     last pass is counted, and the call's way holds it."""
-    shape = _shape(FIRST_LATE, "k.py:3:8")
-    evaluations = Evaluations()
-    evaluations.loops.update(FIRST_LATE_LOOPS)
+    shape, evaluations = _looped(FIRST_LATE, "k.py:3:8", FIRST_LATE_LOOPS)
     _run(
         evaluations,
         (2, (Enter("k.py:1:0"),)),
@@ -396,16 +368,6 @@ SPANS = (
 )
 
 
-DRAIN = (
-    "def drain(queue, limit):\n"
-    "    taken = 0\n"
-    "    while queue and taken < limit:\n"
-    "        if queue.pop():\n"
-    "            taken += 1\n"
-    "    return taken\n"
-)
-
-
 def test_3c9e5112():
     """Example: drain given a queue of one truthy item and a limit of 5:
     its test true, one pass, its test false, then its return
@@ -460,9 +422,7 @@ def test_3c9e510f():
     return None follows, given one late order
     A loop left by a break, no Exhausted seen, ends at the next row
     outside it, which follows it on the call's way."""
-    shape = _shape(FIRST_LATE, "k.py:3:8")
-    evaluations = Evaluations()
-    evaluations.loops.update(FIRST_LATE_LOOPS)
+    shape, evaluations = _looped(FIRST_LATE, "k.py:3:8", FIRST_LATE_LOOPS)
     _run(
         evaluations,
         (3, (Enter("k.py:1:0"),)),

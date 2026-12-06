@@ -9,6 +9,14 @@ from path_coverage import tally
 PROJECT = Path(__file__).parent / "projects" / "single_and"
 SRC = Path(__file__).parent.parent / "src"
 
+# test_trails.py's test_new, calling single_and's is_new with a new trail.
+TEST_NEW = (
+    "import single_and_trails\n"
+    "\n"
+    "def test_new():\n"
+    "    assert single_and_trails.is_new('T1', {'T1': {'new': True}})\n"
+)
+
 
 def _pytest(tmp_path, settings):
     """Runs pytest -p path_coverage.pytest_plugin on test_trails.py in
@@ -33,12 +41,7 @@ def test_b8e2f602(tmp_path):
     trail
     The plugin starts no run, so it neither marks the test nor writes any
     report: the test runs as it would without it."""
-    (tmp_path / "test_trails.py").write_text(
-        "import single_and_trails\n"
-        "\n"
-        "def test_new():\n"
-        "    assert single_and_trails.is_new('T1', {'T1': {'new': True}})\n"
-    )
+    (tmp_path / "test_trails.py").write_text(TEST_NEW)
     _pytest(tmp_path, {})
     assert list(tmp_path.rglob("path_coverage*.json")) == []
 
@@ -54,11 +57,8 @@ def test_b8e2f601(tmp_path):
     and's true-true path taken by test_new, its false path by
     test_missing, its true-false path by neither."""
     (tmp_path / "test_trails.py").write_text(
-        "import single_and_trails\n"
-        "\n"
-        "def test_new():\n"
-        "    assert single_and_trails.is_new('T1', {'T1': {'new': True}})\n"
-        "\n"
+        TEST_NEW
+        + "\n"
         "def test_missing():\n"
         "    assert not single_and_trails.is_new('T2', {})\n"
     )

@@ -486,21 +486,13 @@ class _Inserter(ast.NodeTransformer):
         it, whose value it may be; False when its value may be used."""
         while True:
             parent = self.parents.get(node)
+            if manifest.tested_by(node, parent):
+                return True
             match parent:
-                case ast.BoolOp():
-                    node = parent
-                case ast.IfExp():
-                    if node is parent.test:
-                        return True
+                case ast.BoolOp() | ast.IfExp():
                     node = parent
                 case ast.UnaryOp(op=ast.Not()):
                     return True
-                case ast.If() | ast.While():
-                    return node is parent.test
-                case ast.comprehension():
-                    return node in parent.ifs
-                case ast.match_case():
-                    return node is parent.guard
                 case _:
                     return False
 

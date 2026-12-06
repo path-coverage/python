@@ -1,6 +1,7 @@
 import pytest
 
 from path_coverage.manifest import Arm, Condition, Leaf, decisions
+from sources import FEE_ELSE, KIND_OPENING, SHIP_ASSERTED, SHIP_LOGGING, SHIP_LOGGING_DISABLED
 
 
 def test_5c1e9a09():
@@ -49,15 +50,8 @@ def test_5c1e9a0b():
     A guarded case is a `case` of its pattern and its guard, as both must
     hold.
     The cases chain as an `or` does, stopping at the first that holds."""
-    source = (
-        "def fee(order):\n"
-        "    match order.kind:\n"
-        '        case "gold" if order.big:\n'
-        "            return 1\n"
-        '        case "silver":\n'
-        "            return 2\n"
-    )
-    gold = Condition(operator="case", operands=(Leaf(3, 13, 3, 19), Leaf(3, 23, 3, 32)))
+    source = KIND_OPENING
+    gold =Condition(operator="case", operands=(Leaf(3, 13, 3, 19), Leaf(3, 23, 3, 32)))
     assert decisions(source, "k.py") == {
         "k.py:2:4": Condition(operator="match", operands=(gold, Leaf(5, 13, 5, 21))),
     }
@@ -167,17 +161,10 @@ def test_5c1e9a07():
     decision.
     Its then and else arms are plain, as they are statements, and each
     leaves the function by return."""
-    source = (
-        "def fee(order):\n"
-        "    if order.big and order.new:\n"
-        "        return 5\n"
-        "    else:\n"
-        "        return 7\n"
-    )
     both = Condition(operator="and", operands=(Leaf(2, 7, 2, 16), Leaf(2, 21, 2, 30)))
     predicate = Leaf(2, 7, 2, 30)
     arms = (Arm("then", leaving="return"), Arm("else", leaving="return"))
-    assert decisions(source, "k.py") == {
+    assert decisions(FEE_ELSE, "k.py") == {
         "k.py:2:4": Condition(operator="if", operands=(predicate, *arms)),
         "k.py:2:17": both,
     }
@@ -407,20 +394,17 @@ def test_5c1e9a03():
     }
 
 
+# ship's opening: its logging, disabled with its reason, not yet enabled.
+SHIP_DISABLED_OPENING = "def ship(order, log):\n" + SHIP_LOGGING_DISABLED
+
+
 def test_5c1e9a15():
     """Example: ship, a # path: disable comment, its reason, then an if on
     log.verbose, with no # path: enable after it
     Lines are not analysed only between the two comments, so a disable
     with no enable after it is refused, naming its line, rather than
     leave every line after it unanalysed."""
-    source = (
-        "def ship(order, log):\n"
-        "    # path: disable\n"
-        "    # reason: logging is not under test\n"
-        "    if log.verbose:\n"
-        "        log.lines.append(order['id'])\n"
-        "    return order\n"
-    )
+    source = SHIP_DISABLED_OPENING + "    return order\n"
     with pytest.raises(ValueError) as refused:
         decisions(source, "src/shipping.py")
     assert str(refused.value) == "src/shipping.py:2 # path: disable has no # path: enable after it"
@@ -449,14 +433,7 @@ def test_5c1e9a16():
     log.verbose, then # path: enable
     Every disabled block says why on a # reason: line straight after its
     # path: disable, so one without it is refused, naming its line."""
-    source = (
-        "def ship(order, log):\n"
-        "    # path: disable\n"
-        "    if log.verbose:\n"
-        "        log.lines.append(order['id'])\n"
-        "    # path: enable\n"
-        "    return order\n"
-    )
+    source = "def ship(order, log):\n    # path: disable\n" + SHIP_LOGGING + "    # path: enable\n    return order\n"
     with pytest.raises(ValueError) as refused:
         decisions(source, "src/shipping.py")
     assert str(refused.value) == "src/shipping.py:2 # path: disable needs a # reason: line straight after it"
@@ -469,12 +446,7 @@ def test_5c1e9a17():
     A statement is analysed whole or not at all, so one that starts
     between the comments and ends after the # path: enable is refused,
     naming its line."""
-    source = (
-        "def ship(order, log):\n"
-        "    # path: disable\n"
-        "    # reason: logging is not under test\n"
-        "    if log.verbose:\n"
-        "        log.lines.append(order['id'])\n"
+    source = SHIP_DISABLED_OPENING + (
         "        # path: enable\n"
         "        if order['express']:\n"
         "            order['days'] = 1\n"
@@ -491,14 +463,7 @@ def test_5c1e9a19():
     An assert states what its author holds can never be false, so no test
     can drive its false paths: it is not measured, neither its test nor
     its message holding a decision. The if after it is one."""
-    source = (
-        "def ship(order, strict):\n"
-        "    assert order.paid or not strict, 'late' if order.rush else 'unpaid'\n"
-        "    if order.rush:\n"
-        "        return 'courier'\n"
-        "    return 'post'\n"
-    )
-    assert list(decisions(source, "k.py")) == ["k.py:3:4"]
+    assert list(decisions(SHIP_ASSERTED, "k.py")) == ["k.py:3:4"]
 
 
 def test_5c1e9a1a():

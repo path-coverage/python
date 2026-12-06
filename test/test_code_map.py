@@ -4,6 +4,7 @@ import dis
 
 from path_coverage import code_map, inserted_records, scopes, source_map
 from path_coverage.evaluations import Evaluations, Shape
+from sources import COPIED, FIRST_SMALL, KIND, SIZE
 
 
 def _said(action):
@@ -161,20 +162,6 @@ def test_7b20d406():
     ]
 
 
-SIZE = (
-    "def size(order):\n"
-    "    match len(order['items']):\n"
-    "        case 0:\n"
-    "            return 'empty'\n"
-    "        case 1 | 2:\n"
-    "            return 'small'\n"
-    "        case count if count > 10:\n"
-    "            return 'large'\n"
-    "        case _:\n"
-    "            return 'medium'\n"
-)
-
-
 def test_7b20d407():
     """Example: size's match, its last case matching anything
     Its first pattern's start opens an evaluation; reaching a case's
@@ -194,15 +181,15 @@ def test_7b20d407():
     ]
 
 
-KIND = (
-    "def label(order):\n"
-    "    match order.kind:\n"
-    "        case 'gold' if order.big:\n"
-    "            return 1\n"
-    "        case 'silver':\n"
-    "            return 2\n"
-    "    return 3\n"
-)
+# The first marks of a function whose body is a match at line 2, its first
+# case guarded and returning at line 4: the match counted and opened, the
+# case's pattern matched at its guard, and its return reached.
+GUARDED_FIRST_CASE_MARKS = [
+    [("Count", "k.py:2:4")],
+    [("Opened", "k.py:2:4")],
+    [("Matched", "k.py:2:4", 0, ())],
+    [("Reach", "k.py:4:12")],
+]
 
 
 def test_7b20d408():
@@ -211,23 +198,10 @@ def test_7b20d408():
     case taken, there where the code after the match starts."""
     label = _tables(KIND)["label"]
     assert _marks(label) == [
-        [("Count", "k.py:2:4")],
-        [("Opened", "k.py:2:4")],
-        [("Matched", "k.py:2:4", 0, ())],
-        [("Reach", "k.py:4:12")],
+        *GUARDED_FIRST_CASE_MARKS,
         [("Matched", "k.py:2:4", 2, (0,)), ("Reach", "k.py:6:12")],
         [("Unmatched", "k.py:2:4", (0, 2)), ("Reach", "k.py:7:4")],
     ]
-
-
-LOOPED = (
-    "def first_small(orders):\n"
-    "    for order in orders:\n"
-    "        match order.size:\n"
-    "            case 1:\n"
-    "                return order\n"
-    "    return None\n"
-)
 
 
 def test_7b20d40f():
@@ -238,7 +212,7 @@ def test_7b20d40f():
     case is taken where the pattern's failure goes, the instruction after
     its jump, so after its first pattern starts and before the case's body:
     there only, neither at the body nor at the loop's head."""
-    first_small = _tables(LOOPED)["first_small"]
+    first_small = _tables(FIRST_SMALL)["first_small"]
     assert _marks(first_small) == [
         [("Count", "k.py:2:4")],
         [("Count", "k.py:3:8")],
@@ -341,24 +315,7 @@ def test_7b20d40d():
     every evaluation, so no mark is needed where no case is taken."""
     ready = _tables(READY)["ready"]
     assert _branches(ready) == [([("Outcome", "k.py:2:4", 1, True)], [("Outcome", "k.py:2:4", 1, False)])]
-    assert _marks(ready) == [
-        [("Count", "k.py:2:4")],
-        [("Opened", "k.py:2:4")],
-        [("Matched", "k.py:2:4", 0, ())],
-        [("Reach", "k.py:4:12")],
-        [("Reach", "k.py:5:4")],
-    ]
-
-
-COPIED = (
-    "def run(p0, p1, t):\n"
-    "    match p0:\n"
-    "        case True:\n"
-    "            if p1: raise ValueError\n"
-    "        case 2 | _:\n"
-    "            raise ValueError\n"
-    "    return t\n"
-)
+    assert _marks(ready) == [*GUARDED_FIRST_CASE_MARKS, [("Reach", "k.py:5:4")]]
 
 
 def test_7b20d40e():

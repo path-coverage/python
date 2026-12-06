@@ -1,5 +1,6 @@
 from path_coverage.manifest import decisions
 from path_coverage.result import operands, paths
+from listings import CAN_ATTEST_PATHS
 from tallies import untested
 
 SOURCE = (
@@ -54,12 +55,7 @@ def test_c3b8f403():
     decision = "src/model/flow.py:2:22"
     decision_paths = {decision: {(True, False, True): untested(2), (False, None, None): untested(1)}}
     assert paths(decisions(SOURCE, "src/model/flow.py"), decision_paths) == {
-        decision: [
-            {"path": [True, True, None], "tests": untested(0)},
-            {"path": [True, False, True], "tests": untested(2)},
-            {"path": [True, False, False], "tests": untested(0)},
-            {"path": [False, None, None], "tests": untested(1)},
-        ],
+        decision: CAN_ATTEST_PATHS,
         "src/model/flow.py:5:29": [
             {"path": [True, True], "tests": untested(0)},
             {"path": [True, False], "tests": untested(0)},
