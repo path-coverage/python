@@ -2,6 +2,8 @@ import json
 import sys
 from collections import Counter
 
+import pytest
+
 import oracle
 from function_grammar import FunctionGrammar
 
@@ -10,11 +12,11 @@ import path_coverage
 SEEDS = range(1, 121)
 
 
-def _generated(root, held=False):
-    """{seed: (FunctionGrammar, source)} for each of SEEDS, each function
+def _generated(root, seeds, held=False):
+    """{seed: (FunctionGrammar, source)} for each of seeds, each function
     held or not, each source written into root as generated_{seed}.py."""
     found = {}
-    for seed in SEEDS:
+    for seed in seeds:
         grammar = FunctionGrammar(seed, held=held)
         found[seed] = (grammar, grammar.source())
         (root / f"generated_{seed}.py").write_text(found[seed][1])
@@ -58,14 +60,15 @@ def test_b61d3f01(tmp_path):
     and logs each leaf and statement, in order, exactly as it does compiled
     plainly. Path coverage evaluates no leaf twice, skips none, runs none
     out of order, and skips no statement."""
-    _assert_runs_as_plainly(_generated(tmp_path), tmp_path)
+    _assert_runs_as_plainly(_generated(tmp_path, SEEDS), tmp_path)
 
 
-def test_b61d3f03(tmp_path):
-    """As b61d3f01, for every function FunctionGrammar generates held from
-    SEEDS: its first statement a while, a for or a try whose statements
-    start with an if or a match."""
-    _assert_runs_as_plainly(_generated(tmp_path, held=True), tmp_path)
+@pytest.mark.parametrize("seed", SEEDS)
+def test_b61d3f03(tmp_path, seed):
+    """As b61d3f01, for the function FunctionGrammar generates held from
+    seed, one case per seed of SEEDS: its first statement a while, a for or
+    a try whose statements start with an if or a match."""
+    _assert_runs_as_plainly(_generated(tmp_path, [seed], held=True), tmp_path)
 
 
 def _assert_runs_as_plainly(generated, root):
@@ -83,14 +86,16 @@ def test_b61d3f02(tmp_path):
     decision took, as the oracle derives them from each call's trace, are
     counted in path_coverage.json exactly, decision by decision, and the
     runs of each statement that the marks say ran, in reached."""
-    _assert_counted_exactly(_generated(tmp_path), tmp_path)
+    _assert_counted_exactly(_generated(tmp_path, SEEDS), tmp_path)
 
 
-def test_b61d3f04(tmp_path):
-    """As b61d3f02, for every function FunctionGrammar generates held from
-    SEEDS: statements starting where their first decision does are never
-    taken for it, so each decision's paths are still counted exactly."""
-    _assert_counted_exactly(_generated(tmp_path, held=True), tmp_path)
+@pytest.mark.parametrize("seed", SEEDS)
+def test_b61d3f04(tmp_path, seed):
+    """As b61d3f02, for the function FunctionGrammar generates held from
+    seed, one case per seed of SEEDS. Statements starting where their first
+    decision does are never taken for it, so each decision's paths are
+    still counted exactly."""
+    _assert_counted_exactly(_generated(tmp_path, [seed], held=True), tmp_path)
 
 
 def _assert_counted_exactly(generated, tmp_path):

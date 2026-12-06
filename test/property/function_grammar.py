@@ -102,6 +102,10 @@ CLOSING = {
 # literal.
 KINDS = ("spy", "spy", "spy_over_lines", "name", "literal")
 
+# The most parameters run has. Each test calls run on every combination of
+# them, 2 ** leaves calls, so this bounds every test's work: 16384 calls.
+MAX_LEAVES = 14
+
 # The literals a leaf can be, each a number, so t stays one.
 LITERALS = ("True", "False", "0", "1")
 
@@ -148,8 +152,13 @@ class FunctionGrammar:
 
     def _leaf(self):
         """A fresh leaf, its kind drawn: a call of the next parameter, the
-        next parameter, or a literal."""
-        return getattr(self, f"_{self.kinds.choice(KINDS)}")()
+        next parameter, or a literal. Once run has MAX_LEAVES parameters, a
+        leaf that would add one is a literal instead."""
+        kind = self.kinds.choice(KINDS)
+        if self.leaves == MAX_LEAVES and kind != "literal":
+            return self._literal()
+        else:
+            return getattr(self, f"_{kind}")()
 
     def _spy(self):
         """A call of the next parameter, noted as a spy."""

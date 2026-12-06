@@ -1,5 +1,7 @@
 import functools
 
+import pytest
+
 import oracle
 from function_grammar import FunctionGrammar
 from measured_runs import measured_run
@@ -24,10 +26,10 @@ def _measured(instrument, path, source, grammar):
     return measured_run(instrument, source, functools.partial(_run_all, grammar=grammar), path)
 
 
-def _generated(held=False):
+def _generated(seeds, held=False):
     """{path: (source, grammar)} of each function FunctionGrammar generates
-    from SEEDS, each held or not."""
-    grammars = {f"generated_{seed}.py": FunctionGrammar(seed, held=held) for seed in SEEDS}
+    from seeds, each held or not."""
+    grammars = {f"generated_{seed}.py": FunctionGrammar(seed, held=held) for seed in seeds}
     return {path: (grammar.source(), grammar) for path, grammar in grammars.items()}
 
 
@@ -36,15 +38,16 @@ def test_e3f1a702():
     every combination of its leaves' values, path_coverage counts the same
     in rewrite mode as in monitoring mode. It counts each path of each
     decision, each run of each statement, and each way of each call."""
-    _assert_modes_agree(_generated())
+    _assert_modes_agree(_generated(SEEDS))
 
 
-def test_e3f1a703():
-    """As e3f1a702, for every function FunctionGrammar generates held from
-    SEEDS, its first statement a while, a for, a try, or a try with a
-    finally. Every copy of it that Python compiles, for going on, returning
-    and raising, counts as its source does."""
-    _assert_modes_agree(_generated(held=True))
+@pytest.mark.parametrize("seed", SEEDS)
+def test_e3f1a703(seed):
+    """As e3f1a702, for the function FunctionGrammar generates held from
+    seed, one case per seed of SEEDS, its first statement a while, a for, a
+    try, or a try with a finally. Every copy of it that Python compiles,
+    for going on, returning and raising, counts as its source does."""
+    _assert_modes_agree(_generated([seed], held=True))
 
 
 def _assert_modes_agree(generated):
