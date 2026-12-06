@@ -4,9 +4,9 @@ from sources import DRAIN, FIRST_PAID_OPENING, PAID_OPENING
 
 def test_c4e81d01():
     """Example: first_ok, its for's iterable an or, its body an if and a
-    return, its else a raise
+    return, its else a raise.
     Only a row in a for's body is held by it, as only the body runs again
-    on each pass: its iterable and its else run once."""
+    on each pass. Its iterable and its else run once."""
     source = (
         "def first_ok(orders, fallback):\n"
         "    for order in (orders or fallback):\n"
@@ -26,7 +26,7 @@ def test_c4e81d01():
 
 def test_c4e81d02():
     """Example: paid, then first_paid, its for on lines not kept, as
-    measuring only paid
+    measuring only paid.
     A for on no kept line is no loop: nothing is held by it, nor named by
     it."""
     source = FIRST_PAID_OPENING
@@ -37,10 +37,10 @@ def test_c4e81d02():
 
 
 def test_c4e81d04():
-    """Example: drain, a while whose test is an and, its body an if
-    A while is a loop, named by its keyword: a row in its body is held by
+    """Example: drain, a while whose test is an and, its body an if.
+    A while is a loop, named by its keyword. A row in its body is held by
     it, as each pass runs it again; its test is where its passes are
-    told; and each decision in its test repeats with each pass, its first
+    told. Each decision in its test repeats with each pass, its first
     run, before any pass, held by no loop."""
     found = source_map.Source(DRAIN, "k.py", scopes.whole(DRAIN))
     assert [found.loops, found.whiles, found.repeats, found.fors] == [
@@ -53,7 +53,7 @@ def test_c4e81d04():
 
 def test_c4e81d05():
     """Example: paid, then drain_paid, its while on lines not kept, as
-    measuring only paid
+    measuring only paid.
     A while on no kept line is no loop: its test is not told, and no
     decision repeats with it."""
     source = PAID_OPENING + (
@@ -88,11 +88,10 @@ SETTLE = (
 def test_c4e81d06():
     """Example: settle, a for, a while whose test is an and, and a while
     True, then drain, its for and while on lines not kept, as measuring
-    only settle
-    Each kept for's iterable and each kept while's test is told; only a
-    while whose test is a constant is fixed; and only the decision in a
-    kept while's test repeats with it, not one in a for's body or a
-    while's."""
+    only settle.
+    Each kept for's iterable and each kept while's test is told. Only a
+    while whose test is a constant is fixed. Only the decision in a kept
+    while's test repeats with it, not one in a for's body or a while's."""
     found = source_map.Source(SETTLE, "k.py", scopes.lines(SETTLE, "settle"))
     assert [found.fors, found.whiles, found.fixed_whiles, found.repeats] == [
         {(2, 17, 2, 23): "k.py:2:4"},
@@ -104,9 +103,9 @@ def test_c4e81d06():
 
 def test_c4e81d03():
     """Example: late_refunds, a list comprehension of two generators, each
-    with a filter
-    Each generator of a comprehension run in its function's frame is a
-    loop, named by its for keyword: its filter is held by it and every
+    with a filter.
+    In a comprehension run in its function's frame, each generator is a
+    loop, named by its for keyword. Its filter is held by it and every
     generator before it, its iterable by those before it only, as each
     runs once per item of the one before."""
     source = (

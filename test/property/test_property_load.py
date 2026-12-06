@@ -86,7 +86,7 @@ def test_9d2b6a03():
     """For every function FunctionGrammar generates from SEEDS, for it broken
     so it parses but Python refuses it, and for it broken so it does not
     parse, path_coverage's records, as each mode inserts them, compile
-    exactly when the source does: they never break valid code, nor make
+    exactly when the source does. They never break valid code, nor make
     broken code valid."""
     generated = {seed: FunctionGrammar(seed).source() for seed in SEEDS}
     sources = [
@@ -101,7 +101,7 @@ def test_9d2b6a03():
 def test_9d2b6a04():
     """For every function FunctionGrammar generates from SEEDS, and every
     Python file in this repo's src/ and test/, each mode's records taken
-    back out leave the parse exactly as it was: a record only wraps a node
+    back out leave the parse exactly as it was. A record only wraps a node
     or is a statement of its own, and nothing else in the tree changes."""
     root = Path(__file__).resolve().parents[2]
     sources = [FunctionGrammar(seed).source() for seed in SEEDS]

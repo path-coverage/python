@@ -19,12 +19,13 @@ PATHS_CAP = 65536
 
 def of(files, operands, paths, counted, loops=False, max_paths=MAX_PATHS):
     """{flow decision: flow} of every flow in files, {path relative to root:
-    (source, decisions)}: each function's, by its def's decision, then each top
-    flow's, by its first line, as flow gives them; operands and paths as
-    result gives them, counted (reached, ways), each statement's Tally of
-    runs, None when not known, and each function's ways taken, as
-    Evaluations.ways has them, loops and max_paths as function_flows has
-    them. Example: {"k.py:1:0": {"name": "ship", "first": 1, "last": 3,
+    (source, decisions)}. It gives each function's, by its def's decision,
+    then each top flow's, by its first line, as flow gives them. operands
+    and paths are as result gives them, loops and max_paths as
+    function_flows has them. counted is (reached, ways), as
+    Evaluations.ways has them: reached gives each statement's Tally of
+    runs, None when not known; ways gives each function's ways taken.
+    Example: {"k.py:1:0": {"name": "ship", "first": 1, "last": 3,
     "ways": 2, "calls": Tally({"(no test)": 1}),
     "rows": [...], "taken": [...]}}."""
     listed = {}
@@ -51,9 +52,9 @@ def tree(files, operands):
 
 def function_flows(source, at, paths, counted, limits=(False, MAX_PATHS)):
     """The flows of each function in source, at being its (path, decisions), as
-    of gives them: each counting its calls, its entry's Tally of runs,
-    empty when never called, None when not known, and listing the ways its calls took, as
-    ways_report.taken gives them, none when never called. limits is
+    of gives them. Each counts its calls, its entry's Tally of runs, empty
+    when never called, None when not known, and lists the ways its calls
+    took, as ways_report.taken gives them, none when never called. limits is
     (loop_forks, max_paths): its loops forks in its ways only when
     loop_forks is True, as method_machine.ways has it; a function with
     more ways than max_paths lists none of them, covered or gaps."""
@@ -89,9 +90,9 @@ class _Titled:
         self.reached, self.ways = counted
 
     def titled_flow(self, decision, rows, count):
-        """The flow of the function decision names, its rows rows and its
-        ways count, as flow gives it, with the ways its calls took and the
-        passes each of its loops took; its calls None when not known."""
+        """The flow of the function that decision names, its rows rows and its
+        ways count, as flow gives it. It holds the ways its calls took and the
+        passes each of its loops took; its calls are None when not known."""
         calls = None if self.reached is None else self.reached.get(decision, Tally())
         title = (self.names[decision], self.lasts[decision], count, calls)
         found = flow(decision, title, rows, method_statements.taken(rows, self.paths, self.reached))
@@ -103,9 +104,9 @@ class _Titled:
 def _listed_ways(listed, taken, loop_forks):
     """{"covered", "gaps", "impossible", "impossible_taken"} of a function
     whose ways listed has, as method_machine.ways gives them, taken being
-    its ways as its calls took them: each possible way witnessed, with the
-    tests that took it, each never witnessed, each impossible one, and
-    each impossible one witnessed."""
+    its ways as its calls took them. They hold each possible way witnessed,
+    with the tests that took it, each never witnessed, each impossible one,
+    and each impossible one witnessed."""
     possible = listed["possible"]
     seen = {}
     for way, counted in taken.items():
@@ -140,9 +141,9 @@ def _seen(ways, seen):
 
 def top_flows(source, at, lines, paths):
     """The top flows of source, at being its (path, decisions), its lines as
-    source_lines.lines_of gives them: one for each span of lines holding
-    decisions outside every function, named for its first line's start, titled
-    by its scope, its calls None, as no call runs it."""
+    source_lines.lines_of gives them. There is one for each span of lines
+    holding decisions outside every function, named for its first line's
+    start, titled by its scope, its calls None, as no call runs it."""
     path, decisions = at
     scope = scopes(source)
     ways = method_machine.top_counter(source, path)
@@ -155,10 +156,10 @@ def top_flows(source, at, lines, paths):
 
 
 def spans(source, path, lines):
-    """{span: its top rows} of source, at path, each top row, as
-    method_statements.top_rows gives it, under the span its line is in, as
-    lines, from source_lines.lines_of, give it, since a span's lines share
-    one button on the page. Example: {(1, 1): [the ternary's row]}."""
+    """{span: its top rows} of source, at path. It puts each top row, as
+    method_statements.top_rows gives it, under the span that its line is in,
+    as lines, from source_lines.lines_of, give it, since a span's lines
+    share one button on the page. Example: {(1, 1): [the ternary's row]}."""
     grouped = {}
     for row in method_statements.top_rows(source, path):
         grouped.setdefault(lines[row.line - 1]["span"], []).append(row)
@@ -167,9 +168,9 @@ def spans(source, path, lines):
 
 def scopes(source):
     """A function giving the scope of a line of source: the name of the
-    innermost class whose lines hold it, a top flow's title as a def is a
-    function flow's; file for a line in none. Example: line 2, in class
-    Shop on lines 1 to 9, gives Shop."""
+    innermost class whose lines hold it; file for a line in none. A scope
+    titles a top flow as a def titles a function flow. Example: line 2, in
+    class Shop on lines 1 to 9, gives Shop."""
     classes = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ClassDef)]
 
     def scope(line):
@@ -181,12 +182,12 @@ def scopes(source):
 
 
 def flow(decision, title, rows, taken):
-    """The flow at decision, its title (name, last, ways, calls): titled name,
-    its first line from decision, ending on line last, ways the ways one call
-    can go through it, as method_machine counts them, calls the Tally of its
-    calls, None for a top flow or when not known; and a row for each
-    of rows, Statements, with its taken, as method_statements.taken gives
-    them."""
+    """The flow at decision, its title (name, last, ways, calls), and a row
+    for each of rows, Statements, with its taken, as method_statements.taken
+    gives them. The flow is titled name, its first line from decision,
+    ending on line last. ways is the ways that one call can go through it,
+    as method_machine counts them; calls is the Tally of its calls, None for
+    a top flow or when not known."""
     name, last, ways, calls = title
     first = int(decision.split(":")[-2])
     listed = [_row(statement, count) for statement, count in zip(rows, taken)]

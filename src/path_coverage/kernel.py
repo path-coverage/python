@@ -47,10 +47,10 @@ class _Config:
     """Where covered files are, what is reported, and where reports go."""
 
     def __init__(self, root, cover, coverage_dir, report, collector, skip=(), groups=None):
-        """Resolves root and coverage_dir; cover is a list of globs relative
+        """Resolves root and coverage_dir. cover is a list of globs relative
         to root, and skip of globs of files not covered though a cover glob
-        matches them; report names the reporters to run, collector the url
-        the post reporter sends to, and groups {name: [glob, ...]}, each
+        matches them. report names the reporters to run, collector the url
+        that the post reporter sends to, and groups {name: [glob, ...]}, each
         group's files, relative to root."""
         self.root = Path(root).resolve()
         self.cover = list(cover)
@@ -80,9 +80,9 @@ class _Config:
 
 
 class _Loader(importlib.machinery.SourceFileLoader):
-    """Loads a covered module from its source, each leaf no branch tells
-    wrapped, its code measured, never from (or into) the bytecode cache,
-    which holds the unwrapped code."""
+    """Loads a covered module from its source, with each leaf that no branch
+    tells wrapped and its code measured. It never loads from (or into) the
+    bytecode cache, which holds the unwrapped code."""
 
     def __init__(self, fullname, path, config, evaluations):
         """A loader for the covered file at path, logging on evaluations."""
@@ -96,7 +96,7 @@ class _Loader(importlib.machinery.SourceFileLoader):
         return monitor.compiled(tree, path)
 
     def exec_module(self, module):
-        """Runs module's measured code, with the call its wrapped operands
+        """Runs module's measured code, with the call that its wrapped operands
         make bound in it."""
         path = self.get_filename(module.__name__)
         text = importlib.util.decode_source(self.get_data(path))
@@ -140,9 +140,9 @@ def _check(setting, names, known):
 
 def _config(root, cover, coverage_dir, report, collector, skip, groups=None, events="monitoring", limits=(False, within_methods.MAX_PATHS)):
     """The settings, each checked: unknown reporters and events modes are
-    refused by name, as is the post reporter with no collector; limits
-    (loops, max_paths), whether a loop is a fork in a function flow's
-    ways, and the most paths a function may have and still be checked,
+    refused by name, as is the post reporter with no collector. limits is
+    (loops, max_paths): whether a loop is a fork in a function flow's
+    ways, and the most paths that a function may have and still be checked,
     refused above within_methods.PATHS_CAP."""
     _check("reporter", report, REPORTERS)
     _check("events mode", [events], EVENTS)
@@ -180,10 +180,9 @@ def start(
     exit, counting afresh: the paths within each decision, and within each
     method. skip lists globs of files not covered though a cover glob
     matches them. report names the reporters: "gaps" (the default) prints the
-    paths never taken, "ways" prints each function's untested paths through
-    it, as the choices a test must make, "summary" prints the totals, and
-    "post" sends the
-    JSON report to collector, a url. groups, {name: [glob, ...]}, names
+    paths never taken, and "ways" prints each function's untested paths
+    through it, as the choices a test must make. "summary" prints the
+    totals, and "post" sends the JSON report to collector, a url. groups, {name: [glob, ...]}, names
     groups of covered files: each gets its own summary lines, its own JSON
     totals, and its list of files in the source report. A run given
     a part name (eg an xdist worker's) writes only its part file; the main
@@ -207,11 +206,10 @@ def start_from_env(env, part=None, on_exit=atexit.register):
     """Starts from settings in env alone, for a run whose code cannot be
     changed: covers the comma-separated PATH_COVERAGE_COVER globs under
     PATH_COVERAGE_ROOT, skipping any matching the comma-separated
-    PATH_COVERAGE_SKIP globs, reporting into PATH_COVERAGE_DIR with the
-    comma-separated PATH_COVERAGE_REPORT reporters, and the comma-separated
-    name:glob
-    PATH_COVERAGE_GROUPS, as part when given one, in the events mode
-    PATH_COVERAGE_EVENTS, monitoring when it is not set. With
+    PATH_COVERAGE_SKIP globs. It reports into PATH_COVERAGE_DIR with the
+    comma-separated PATH_COVERAGE_REPORT reporters and the comma-separated
+    name:glob PATH_COVERAGE_GROUPS, as part when given one, in the events
+    mode PATH_COVERAGE_EVENTS, monitoring when it is not set. With
     PATH_COVERAGE_COLLECTOR, a url, the reporters default to post, sending
     there; otherwise to gaps. Returns whether it started; without
     PATH_COVERAGE_COVER it starts nothing."""
@@ -235,7 +233,7 @@ def start_from_env(env, part=None, on_exit=atexit.register):
 
 def _env_list(env, variable, absent):
     """The comma-separated entries of env's variable, absent when it is
-    not set; ValueError naming the variable and its value when an entry
+    not set. ValueError naming the variable and its value when an entry
     is empty, eg from a stray or trailing comma, or the variable set to
     '', as dropping it would quietly change what is measured."""
     if variable not in env:
@@ -379,7 +377,7 @@ def _reached(runs):
 def _same_measuring(path, events):
     """The JSON report at path, when it measured the kinds this version
     measures, was measured by the same tools at the same versions, and in
-    the events mode events; ValueError naming path and which differs when
+    the events mode events. ValueError naming path and which differs when
     not, as each can list a decision's paths differently."""
     report = json.loads(Path(path).read_text())
     if report.get("kinds") != kinds.names():
@@ -420,9 +418,9 @@ def _report(config, evaluations, part):
 def _finish(config, files, operands, paths, counted):
     """Writes the JSON report, with its totals, the source report, and the
     ways lines, each function's untested paths, into coverage_dir, then
-    runs the chosen reporters. counted is (reached,
-    ways): each statement's runs, None when not known, and each function's
-    ways taken, as Evaluations.ways has them. A cover's ::qualname keeps
+    runs the chosen reporters. counted is (reached, ways), as
+    Evaluations.ways has them: reached gives each statement's runs, None
+    when not known; ways gives each function's ways taken. A cover's ::qualname keeps
     only the decisions and flows inside its scope."""
     reached, ways = counted
     flows = method_statements.flows(files, paths, reached)
@@ -449,7 +447,7 @@ def _finish(config, files, operands, paths, counted):
 
 def _kept_known(reached, lines):
     """reached, each statement's runs, keeping only lines, as _kept keeps
-    them; None when reached is None, the runs not known."""
+    them; None, when reached is None because the runs are not known."""
     return None if reached is None else _kept(reached, lines)
 
 
@@ -475,7 +473,7 @@ def _run_reporters(config, kept, lines, text):
 
 
 def _print_gaps(config, kept, lines, text):
-    """Prints the paths never taken within each decision kept, as
+    """Prints, within each decision kept, the paths never taken, as
     _run_reporters has its arguments."""
     kept_operands, kept_paths, _ = kept
     texts, _ = lines
@@ -620,9 +618,9 @@ def _parts(config):
 def _report_json(operands, paths, files, reached, events):
     """The JSON report: {"$schema": its schema's URL, "decisions": operands,
     "paths": {decision: {"leaves": [...], "taken": [...]}}, "kinds": [name,
-    ...], "measured_by": {tool: version}, "events": events}, the kinds
-    naming what was measured, measured_by the tools that measured it and
-    events the mode its events came from, and "reached": {name: runs} when
+    ...], "measured_by": {tool: version}, "events": events}. The kinds name
+    what was measured, measured_by the tools that measured it and events
+    the mode its events came from. It holds "reached": {name: runs} when
     reached is known, even empty, as a run that reached no statement says
     so."""
     report = {

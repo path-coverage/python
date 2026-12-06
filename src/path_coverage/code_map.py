@@ -52,9 +52,9 @@ NOWHERE = ast.Constant(None, lineno=0, col_offset=0, end_lineno=0, end_col_offse
 class Table:
     """What each event in one code object means, by where it happens: left,
     {branch offset: actions}; right, {branch offset: (the offset it goes
-    to, actions)}; marks, {instruction offset: actions}; and entry, the name
-    its function's start is counted by, None for a code object that is no
-    function's. While its instructions are monitored too, Python 3.14
+    to, actions)}; marks, {instruction offset: actions}. Its entry is the
+    name its function's start is counted by, None for a code object that is
+    no function's. While its instructions are monitored too, Python 3.14
     reports a left branch from the NOT_TAKEN after its jump, and a loop's
     end from the POP_ITER after its END_FOR: left_aliases and right_aliases
     are {that offset: the branch's}."""
@@ -85,10 +85,11 @@ class _Reader:
 
     def producer(self, ins, after):
         """The node whose value instruction ins leaves for a jump to test,
-        after the instruction following it: the node where ins came from;
-        for an instruction that fuses a read into another, placed where the
-        other came from, the read name's first node in what reads first
-        after that, as _read_first gives it; NOWHERE when none is found."""
+        after the instruction following it: the node where ins came from.
+        For an instruction that fuses a read into another, placed where the
+        other came from, it is the read name's first node in what reads
+        first after that, as _read_first gives it. It is NOWHERE when none
+        is found."""
         if ins.opname in FUSED:
             regions = self._read_first(self.source.spans.get(_at(ins)), after)
             name = ins.argval[1]
@@ -96,9 +97,9 @@ class _Reader:
         return self.source.spans.get(_at(ins), NOWHERE)
 
     def _read_first(self, first, after):
-        """Where the read fused with node first is, in order to search: when
-        first is a comprehension's target, what that comprehension
-        evaluates after writing it, its filters, its later loops, then its
+        """Where the read fused with node first is, in order to search. When
+        first is a comprehension's target, it is what that comprehension
+        evaluates after writing it: its filters, its later loops, then its
         element; else where after came from, which reads it."""
         generator = self.source.parents.get(first)
         if not isinstance(generator, ast.comprehension):
@@ -115,7 +116,7 @@ class _Reader:
         it whose outcome that decides. A jump on None tests node is None. final is
         False for a chained comparison's jump before its last, which
         decides only when false, and then only when the comparison is
-        compiled as a jump: copied, a copy of its value kept for a later
+        compiled as a jump. copied, a copy of its value kept for a later
         test, says the comparison is a value that later test decides on."""
         parents = self.source.parents
         if opname in NONE_JUMPS:
@@ -132,10 +133,10 @@ class _Reader:
     def _up(self, node, truth):
         """Outcome actions of node, given truth its outcome, as a leaf of
         any decision, unless inserted_records counts it, then of each node
-        holding it whose outcome truth decides; and, of each of those that
-        is a while's test a branch tells, after its leaves', a pass of the
-        while when true, its end when false, as rewrite mode's call around
-        the test counts them."""
+        holding it whose outcome truth decides. For each of those that is a
+        while's test a branch tells, they include, after its leaves', a pass
+        of the while when true, its end when false, as rewrite mode's call
+        around the test counts them."""
         parents = self.source.parents
         while True:
             if not manifest.wrapped(node, parents.get(node)):
@@ -237,9 +238,9 @@ def _for_branches(table, instructions, index, source):
 
 def _producers(instructions, reader, handled):
     """({position: node}, {position: copied}) of each jump in instructions
-    whose offset is not in handled: the node, as reader reads it, whose
-    value it tests, found past the plumbing before it, and whether that
-    value is copied before the jump tests it."""
+    whose offset is not in handled. They give the node, as reader reads it,
+    whose value it tests, found past the plumbing before it, and whether
+    that value is copied before the jump tests it."""
     producers = {}
     copies = {}
     for at, ins in enumerate(instructions):
@@ -278,14 +279,14 @@ def _not_taken_aliases(table, instructions):
 
 def _final(instructions, index, producers, at):
     """Whether the jump at position at in instructions, index being {offset:
-    position}, is its node's last test in that evaluation of it: running on
-    from it without jumping, through forward always-jumps, it reaches no
-    other jump testing the same node, producers being {jump's position: the
-    node it tests}, before a jump testing another, a backward jump or an
-    instruction leaving the code. A chained comparison's tests but its last
-    run on to its next; each copy Python compiles of a block, eg a
-    finally's for each way out of its try, ends before another starts, so
-    each copy's test of a node is that copy's last."""
+    position}, is its node's last test in that evaluation of it. It is when,
+    running on from it without jumping, through forward always-jumps, it
+    reaches no other jump testing the same node before a jump testing
+    another, a backward jump or an instruction leaving the code. producers
+    is {jump's position: the node it tests}. A chained comparison's tests
+    but its last run on to its next. Each copy that Python compiles of a
+    block, eg a finally's for each way out of its try, ends before another
+    starts, so each copy's test of a node is that copy's last."""
     position = at + 1
     while True:
         ins = instructions[position]
@@ -299,8 +300,8 @@ def _final(instructions, index, producers, at):
 def _loop(table, instructions, index, loop, given, done):
     """Adds to table the actions of loop, a FOR_ITER among instructions,
     index being {offset: position}: given, as it gives an item, and done,
-    as it is exhausted, going to its END_FOR, then its POP_ITER, which
-    Python 3.14 reports that branch from."""
+    as it is exhausted. Exhausted, it goes to its END_FOR, then its
+    POP_ITER, which Python 3.14 reports that branch from."""
     pop_iter = instructions[index[loop.argval] + 1]
     table.left[loop.offset] = given
     table.right[loop.offset] = (pop_iter.offset + 2, done)
@@ -324,12 +325,13 @@ def _marks(instructions, handlers, source, scope):
 
 def _match_marks(actions, instructions, handlers, match, shape, cases):
     """Adds the marks of match, the decision of shape, cases its (pattern,
-    guard) leaf indexes: where each copy of its first pattern starts, as
-    _mark_each finds them, as Python compiles a copy of a match in a
-    finally for each way out of its try; where each case's guard, or its
-    body when it has none, starts, matching its pattern; and, when the
-    match can be left open, as manifest.left_open says, where each of its
-    last pattern's failures goes, as _failures finds them."""
+    guard) leaf indexes. It marks where each copy of its first pattern
+    starts, as _mark_each finds them, as Python compiles a copy of a match
+    in a finally for each way out of its try. It marks where each case's
+    guard, or its body when it has none, starts, matching its pattern.
+    When the match can be left open, as manifest.left_open says, it marks
+    where each of its last pattern's failures goes, as _failures finds
+    them."""
     patterns = tuple(pattern for pattern, _ in cases)
     first_pattern = span(match.cases[0].pattern)
     _mark_each(actions, instructions, handlers, first_pattern, first_pattern, Opened(shape))
@@ -374,7 +376,7 @@ def _fails(instructions, index, at, spans):
     """True when the code from the instruction at position at, run on
     through always-jumps, leaves match, or leaves its code, before it
     reaches the case, or another test of the pattern, as an or-pattern's
-    next alternative is; spans is (pattern, case, match), the spans of the
+    next alternative is. spans is (pattern, case, match): the spans of the
     last pattern, of its case's guard and body, and of the match. Code
     going on from a test always reaches one or the other, so this ends."""
     pattern, case, whole = spans
@@ -393,10 +395,10 @@ def _mark_each(actions, instructions, handlers, first, whole, action):
     Python copies a small block, eg a case's body or a return, to each
     place that reaches it, back to back or apart. A copy starts where code
     outside whole enters it, by going on from an instruction that ends no
-    block, or by a jump, at an instruction from the same place as the first
-    within first, the part of whole that runs first, though Python may pick
-    another form of the instruction for each copy; never where an exception
-    handler starts, which runs only on a raise."""
+    block, or by a jump. It starts at an instruction from the same place as
+    the first within first, the part of whole that runs first, though
+    Python may pick another form of the instruction for each copy. It adds
+    none where an exception handler starts, which runs only on a raise."""
     inside = [_within(_at(ins), whole) for ins in instructions]
     ended = [False, *(ins.opname in ENDS for ins in instructions)]
     went_on = {ins.offset for ins, now, before, cut in zip(instructions, inside, [False, *inside], ended) if now > before + cut}

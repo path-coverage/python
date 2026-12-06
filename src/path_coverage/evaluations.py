@@ -31,7 +31,7 @@ class Shape:
 
 def _following(possible):
     """{outcomes so far: index of the leaf reached next} for every
-    evaluation under way along one of possible's paths, leaves being
+    evaluation under way along one of possible's paths. Leaves are
     reached in index order. Example: `a and b` gives {(None, None): 0,
     (True, None): 1}."""
     following = {}
@@ -44,19 +44,19 @@ def _following(possible):
 
 
 class Evaluations:
-    """The counts the reports carry, each a Tally by the test that made
-    it, test being the one under way, NO_TEST outside every test: counts,
-    {(decision, leaf index): {"truthy": Tally, "falsy": Tally}} of every
-    leaf reached; decision_paths, {decision: {path: Tally}} of every
-    evaluation completed; reached, {name: Tally} of every statement
-    reached; and ways, {function's entry: {way: Tally}}, each way the
-    steps one call took, in order, a decision's (name, path) or a
-    statement's (name,).
+    """The counts that the reports carry, each a Tally by the test that made
+    it: test is the one under way, NO_TEST outside every test. counts,
+    {(decision, leaf index): {"truthy": Tally, "falsy": Tally}}, counts
+    every leaf reached; decision_paths, {decision: {path: Tally}}, every
+    evaluation completed; reached, {name: Tally}, every statement reached.
+    ways, {function's entry: {way: Tally}}, counts each way, the steps one
+    call took, in order, each a decision's (name, path) or a statement's
+    (name,).
     Events are logged as they happen, as (frame, actions), and rebuilt
-    into these counts by flush: a frame is the key of the code running,
-    the ids of its frame and of its code, so two runs share one only when
-    they are one call, or a new call of the same function whose frame
-    reuses a finished one's id, which enters before anything else."""
+    into these counts by flush. A frame is the key of the code running,
+    the ids of its frame and of its code. Two runs therefore share one
+    only when they are one call, or a new call of the same function whose
+    frame reuses a finished one's id, which enters before anything else."""
 
     def __init__(self, limit=LIMIT):
         """Starts with nothing counted; the log is rebuilt once it holds
@@ -104,9 +104,9 @@ class Evaluations:
         self._set(frame, shape, self._evaluation(frame, shape, index), index, outcome)
 
     def matched(self, frame, shape, pattern, earlier):
-        """Notes, on a match's evaluation in frame, its case's pattern, leaf
-        index pattern, as matched, and each of earlier, the earlier cases'
-        patterns, not yet matched, as not."""
+        """On a match's evaluation in frame, it notes its case's pattern,
+        leaf index pattern, as matched, and each of earlier, the earlier
+        cases' patterns, not yet matched, as not."""
         outcomes = self._evaluation(frame, shape, pattern)
         self._unreached(shape, outcomes, earlier)
         self._set(frame, shape, outcomes, pattern, True)
@@ -253,8 +253,8 @@ class Evaluations:
 
 @dataclass(frozen=True)
 class Outcome:
-    """The outcome of leaf index of shape's decision, as a branch, or the
-    call around an and/or's last operand, tells it."""
+    """The outcome of leaf index of shape's decision, as a branch tells it,
+    or as the call around an and/or's last operand does."""
 
     shape: Shape
     index: int

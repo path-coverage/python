@@ -78,7 +78,7 @@ def start():
     groups code and test, reporting html and JSON into REPORTS when pytest
     unconfigures, with MAX_PATHS, in the events mode PATH_COVERAGE_SELF_EVENTS names,
     monitoring when it is not set. This file and suites.py, loaded before it starts, run
-    outside the measured run, so are skipped; so are the files the suite
+    outside the measured run, so are skipped; so are the files that the suite
     leaves out, which never run. Returns the copy's kernel, which counts
     each test under its node id as the test runs."""
     into = Path(tempfile.mkdtemp(prefix="path_coverage_self."))

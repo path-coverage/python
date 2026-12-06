@@ -40,7 +40,7 @@ TRAILS = "def is_new(trail_id, trails):\n    while ok(trail_id) and new(trail_id
 
 def test_3c9e5101():
     """Example: ok(id) and new(id), evaluated twice in one frame: true then
-    false, then false
+    false, then false.
     Each evaluation's path is counted once it is complete, and each leaf's
     outcomes are counted as they happen."""
     shape = _shape(TRAILS, "k.py:2:23")
@@ -59,7 +59,7 @@ def test_3c9e5101():
 
 def test_3c9e5102():
     """Example: ok(id) and new(id), its new calling is_new again, so a
-    second frame evaluates the same decision inside the first's evaluation
+    second frame evaluates the same decision inside the first's evaluation.
     Each frame's evaluation is its own, so the paths do not mix."""
     shape = _shape(TRAILS, "k.py:2:23")
     ran = _run(
@@ -74,7 +74,7 @@ def test_3c9e5102():
 
 def test_3c9e5103():
     """Example: ok(id) true, then new(id) raises; then, in the same frame,
-    ok(id) false
+    ok(id) false.
     The evaluation that raised never completes, so its path is not
     counted, though ok's outcome is."""
     shape = _shape(TRAILS, "k.py:2:23")
@@ -89,7 +89,7 @@ def test_3c9e5103():
 
 def test_3c9e5104():
     """Example: return member and vip, member true, vip false as the call
-    around it counts it; then member false
+    around it counts it; then member false.
     The last operand's outcome, from its call, completes the evaluation
     its branch began."""
     shape = _shape("def f(member, vip):\n    while member and vip: break\n", "k.py:2:17")
@@ -105,7 +105,7 @@ def test_3c9e5104():
 
 def test_3c9e5107():
     """Example: size's match, given 5 items: case count reached, its guard
-    false, then case _
+    false, then case _.
     Reaching a case's guard or body matches its pattern, and every earlier
     pattern not yet matched did not match."""
     shape = _shape(SIZE, "k.py:2:4")
@@ -126,7 +126,7 @@ def test_3c9e5107():
 def test_3c9e5108():
     """Example: label's match, no case of which matches anything: a plain
     order, then a small gold one, then a silver one, whose body done, the
-    code after the match is reached
+    code after the match is reached.
     When no case matches, every pattern not yet matched did not, whether
     or not an earlier one matched with its guard false. The code after the
     match is reached as well when a case was taken, its evaluation
@@ -154,7 +154,7 @@ LATE = "def any_late(orders):\n    return any(o.late for o in orders)\n"
 
 def test_3c9e5109():
     """Example: any(o.late for o in orders), given a prompt order then a
-    late one, and given none
+    late one, and given none.
     The items are counted, 0, 1 or 2+, and the last answer is the path's,
     each answer and whether there were items counted as a leaf's outcomes."""
     shape = _shape(LATE, "k.py:2:11")
@@ -184,8 +184,8 @@ def test_3c9e510a():
 
 def test_3c9e5113():
     """Example: ship called once in test_ships_rush, then twice in
-    test_ships_post, each test's events still logged, not rebuilt, as it
-    ends
+    test_ships_post. Each test's events are still logged, not rebuilt, as
+    it ends.
     Switching tests rebuilds the log and ends every way under way first,
     so each reach and each way counts under the test that made it."""
     rush = "test/test_ship.py::test_ships_rush"
@@ -205,7 +205,7 @@ def test_3c9e5113():
 
 def test_3c9e510c():
     """Example: ok(id) and new(id), new's outcome seen in a frame whose ok
-    was never seen, as when measuring started inside the evaluation
+    was never seen, as when measuring started inside the evaluation.
     No possible path agrees, so the evaluation is dropped, though new's
     outcome is counted."""
     shape = _shape(TRAILS, "k.py:2:23")
@@ -215,7 +215,7 @@ def test_3c9e510c():
 
 
 def test_3c9e510b():
-    """Example: Evaluations(limit=2), noting two events
+    """Example: Evaluations(limit=2), noting two events.
     The log is rebuilt as soon as it holds limit events, so a long run
     never holds every event it saw."""
     shape = _shape(TRAILS, "k.py:2:23")
@@ -247,10 +247,10 @@ def _paid(shape, *paid):
 
 def test_3c9e510d():
     """Example: total called on 3 orders, paid, unpaid, paid; then on 1
-    paid order; then on none
+    paid order; then on none.
     A call's way holds its loop once, as 0, 1 or 2+ items, however many
     passes it made, with the set of ways its passes took, so a call
-    witnesses each of them; each pass's own way is counted on the loop.
+    witnesses each of them. Each pass's own way is counted on the loop.
     The ways kept never grow with the passes made, only with the body's
     distinct ways."""
     shape, evaluations = _looped(TOTAL, "k.py:4:8", TOTAL_LOOPS)
@@ -286,7 +286,7 @@ FIRST_LATE_LOOPS = {"k.py:2:4": (), "k.py:3:8": ("k.py:2:4",), "k.py:4:12": ("k.
 
 def test_3c9e510e():
     """Example: first_late of a prompt order then a late one, its return
-    inside the for; then first_late of 1 prompt order
+    inside the for; then first_late of 1 prompt order.
     A loop left by a return, no Exhausted seen, ends with its call: its
     last pass is counted, and the call's way holds it."""
     shape, evaluations = _looped(FIRST_LATE, "k.py:3:8", FIRST_LATE_LOOPS)
@@ -331,7 +331,7 @@ AUDIT = (
 
 def test_3c9e5110():
     """Example: audit of a late order, its first for left by a break, then
-    of a small refund
+    of a small refund.
     A pass of a loop after it closes the loop before it, though no row
     outside both ran between them: each holds its own pass's way."""
     late, big = _shape(AUDIT, "k.py:3:8"), _shape(AUDIT, "k.py:6:8")
@@ -370,7 +370,7 @@ SPANS = (
 
 def test_3c9e5112():
     """Example: drain given a queue of one truthy item and a limit of 5:
-    its test true, one pass, its test false, then its return
+    its test true, one pass, its test false, then its return.
     The while's test steps the call's way once, as first run: each later
     run repeats the loop's fork, so takes no step, though its path is
     counted. The loop steps the way as its passes end, as a for does."""
@@ -400,7 +400,7 @@ def test_3c9e5112():
 def test_3c9e5111():
     """Example: within called, then span's generator expression run in a
     frame of the id within's frame had, as CPython reuses a finished
-    frame's id, its code another
+    frame's id, its code another.
     Events are kept apart by frame and code together, so the generator
     expression's never join within's way, which holds only its own steps."""
     within, part = _shape(SPANS, "k.py:2:31"), _shape(SPANS, "k.py:5:20")
@@ -419,7 +419,7 @@ def test_3c9e5111():
 
 def test_3c9e510f():
     """Example: a loop like first_late's, its if's body a break, so its
-    return None follows, given one late order
+    return None follows, given one late order.
     A loop left by a break, no Exhausted seen, ends at the next row
     outside it, which follows it on the call's way."""
     shape, evaluations = _looped(FIRST_LATE, "k.py:3:8", FIRST_LATE_LOOPS)

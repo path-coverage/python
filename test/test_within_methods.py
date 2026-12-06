@@ -50,10 +50,11 @@ def _save_flow(**options):
 
 
 def test_d3c9a101():
-    """Example: SHOP, RATE's then taken, SIZE's never, ship's and once
+    """Example: SHOP, RATE's then taken, SIZE's never, ship's and once.
     Each flow is listed as its page draws it: its name, its first and
-    last lines, the ways one call can go through it, how many times it was
-    called, never here, none for a top flow, and a row per statement.
+    last lines, and the ways one call can go through it. It also gives how
+    many times it was called, never here, none for a top flow, and a row
+    per statement.
     A row has its line:col, its top, its paths, how many were taken,
     and its decision.
     A top flow is named for its first line, its name the class holding
@@ -97,7 +98,7 @@ def test_d3c9a101():
 
 
 def test_d3c9a103():
-    """Example: SHOP's tree
+    """Example: SHOP's tree.
     How each flow's rows nest is listed for ship's flow and for each top
     flow, RATE's and Shop's, each by its line:col; each row here at the
     top, inside no other decision."""
@@ -108,7 +109,7 @@ def test_d3c9a103():
 
 
 def test_d3c9a102():
-    """Example: ship, a write then a return, the return reached
+    """Example: ship, a write then a return, the return reached.
     The write is no row. The return is a row that has no decision, and its
     taken is 1 when reached. Without reached, its taken is None, not
     known."""
@@ -128,11 +129,11 @@ def test_d3c9a102():
 def test_d3c9a104():
     """Example: save, an if on dry_run whose arm returns, a for loop, an
     if on not dry_run, a return; called twice, dry_run false, 2+ records.
-    A function flow lists the possible paths of its machine some call
-    witnessed, covered, each with how many calls did; its gaps, those no
-    call witnessed; and its impossible paths, each giving the stable
-    dry_run both outcomes, neither with a count. The for is a fork, 0 or
-    1+ items; the calls' 2+ passes witness its 1+ items path. Its ways
+    A function flow lists the possible paths of its machine that some call
+    witnessed, covered, each with how many calls did. It lists its gaps,
+    those that no call witnessed, and its impossible paths, each giving the
+    stable dry_run both outcomes, neither with a count. The for is a fork,
+    0 or 1+ items; the calls' 2+ passes witness its 1+ items path. Its ways
     are its possible paths."""
     flow = _save_flow(loops=True)
     on = {"at": "2:04", "path": [False]}
@@ -149,7 +150,7 @@ def test_d3c9a105():
     """Example: half, an if whose condition is an or, then a return;
     called once, with a child.
     A call steps the or, decided first, before the if holding it, though
-    the flow's tree lists the if first; the machine steps in that order
+    the flow's tree lists the if first. The machine steps in that order
     too, so a taken way matches its possible path, and each gap lists its
     steps as a call would take them."""
     source = (
@@ -232,7 +233,7 @@ def test_d3c9a121():
 
 def test_d3c9a122():
     """Example: save, an if on dry_run whose arm returns, a for loop, an
-    if on not dry_run, a return; called twice, listed with max_paths 1
+    if on not dry_run, a return; called twice, listed with max_paths 1.
     A function with more paths than max_paths is not checked: its flow
     lists no covered and no gaps, so the worklist names it as too many
     to check."""

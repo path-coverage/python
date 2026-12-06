@@ -10,7 +10,7 @@ CONTINUES_ON = {"and": True, "or": False, "case": True, "match": False}
 
 class Chain:
     """A chain of one operator, each operand reached only while every one
-    before it gave the outcome its operator goes on with: an `and`, an
+    before it gave the outcome that its operator goes on with: an `and`, an
     `or`, or a match's case, its pattern then its guard."""
 
     OPERATORS = ("and", "or", "case")

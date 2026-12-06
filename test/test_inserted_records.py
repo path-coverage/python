@@ -64,7 +64,7 @@ def _here():
 
 
 def test_4a8c2e11():
-    """Example: return not (order.paid and order.packed), in rewrite mode
+    """Example: return not (order.paid and order.packed), in rewrite mode.
     A not tests only its operand's truth, so order.paid's call gives back
     its truth. The and's value is only returned, so the truth of its last
     leaf, order.packed, decides nothing, and it is not wrapped."""
@@ -84,7 +84,7 @@ def test_4a8c2e11():
 
 
 def test_4a8c2e12():
-    """Example: size, a match whose last case is case _, in rewrite mode
+    """Example: size, a match whose last case is case _, in rewrite mode.
     A match whose last pattern matches anything is never left with no case
     taken, so no record follows it to say none was."""
     source = "def size(n):\n    match n:\n        case 0:\n            return 'none'\n        case _:\n            return 'some'\n"
@@ -113,7 +113,7 @@ def test_4a8c2e12():
 
 def test_4a8c2e13():
     """Example: todo, whose body starts with ..., then with order.check(),
-    in rewrite mode
+    in rewrite mode.
     A first statement that is an expression but no string constant is no
     docstring, so the record of the call's entry goes before it: before the
     record counting order.check(); ..., running no code, is not counted."""
@@ -148,10 +148,10 @@ def test_4a8c2e13():
 
 
 def test_4a8c2e01():
-    """Example: if a and (b or c): if (x := p or q), in monitoring mode
+    """Example: if a and (b or c): if (x := p or q), in monitoring mode.
     The last operand of each and/or that is no and/or itself, c and q, is
     passed through a call that counts its outcome, keyed by the order it
-    is met, inner and/ors first; b or c, the and's last operand, is an
+    is met, inner and/ors first. b or c, the and's last operand, is an
     and/or, so it is not, and nothing else changes. c's truth is all the
     if tests, so its call gives back its truth; q's value is x's too, so
     its call gives back q itself."""
@@ -170,7 +170,7 @@ def test_4a8c2e01():
 
 
 def test_4a8c2e02():
-    """Example: q's call, given "" then "yes", from this frame
+    """Example: q's call, given "" then "yes", from this frame.
     Each returns the value it is given, unchanged, and logs its leaf's
     outcome by its truth, from the frame that called it, by that frame's
     id and its code's."""
@@ -184,11 +184,11 @@ def test_4a8c2e02():
 
 
 def test_4a8c2e03():
-    """Example: if a if b else True, then a while on (0 and a) or b
-    A leaf whose form fixes its outcome, 0, and a leaf that is a
-    conditional expression, the if's predicate, are wrapped too, as
-    Python compiles a literal, or a literal arm, to no test; a literal
-    that is no leaf, eg the arm True or the 1 returned, is not."""
+    """Example: if a if b else True, then a while on (0 and a) or b.
+    Two leaves are wrapped too: one whose form fixes its outcome, 0, and
+    one that is a conditional expression, the if's predicate, as Python
+    compiles a literal, or a literal arm, to no test. A literal that is
+    no leaf, eg the arm True or the 1 returned, is not wrapped."""
     tree, recorder, found = _rewritten("def f(a, b):\n    if a if b else True:\n        return 1\n    while (0 and a) or b: break\n")
     assert ast.unparse(tree) == (
         "def f(a, b):\n"
@@ -221,7 +221,7 @@ class _Flag:
 
 def test_4a8c2e04():
     """Example: if a and (b or c), its c a value counting truth tests, run
-    with the leaves wrapped
+    with the leaves wrapped.
     A leaf whose truth is all that is tested is tested once, as plain
     Python tests it: its call tests it, and gives back the truth for the
     if to test."""
@@ -235,12 +235,12 @@ def test_4a8c2e04():
 
 def test_4a8c2e05():
     """Example: fee, a docstring, a for, an if of an and, two returns, in
-    rewrite mode
+    rewrite mode.
     Every leaf is wrapped; the for's iterable is wrapped, so it can give
-    each pass; and a record statement goes first in the body, after the
-    docstring, giving the call's entry, and before each return, giving
-    its reach, and before the for and the if, counting them. The and is
-    the if's leaf, so its call is around theirs. Calls are keyed
+    each pass. A record statement goes first in the body, after the
+    docstring, giving the call's entry; one goes before each return,
+    giving its reach, and before the for and the if, counting them. The
+    and is the if's leaf, so its call is around theirs. Calls are keyed
     innermost first. Nothing else changes."""
     tree, recorder, found = _rewritten(FEE, "rewrite")
     assert ast.unparse(tree) == (
@@ -272,7 +272,7 @@ def test_4a8c2e05():
 
 def test_4a8c2e06():
     """Example: fee's iterable's call given two orders, then iterated, from
-    this frame
+    this frame.
     It gives each item in turn, logging a pass before each and the loop's
     end once they are all given, by the key of the frame that called it,
     where the loop runs."""
@@ -295,11 +295,11 @@ SIZE = (
 
 def test_4a8c2e08():
     """Example: size's match, a case with no guard, one with a guard, and
-    no case matching anything, in rewrite mode
+    no case matching anything, in rewrite mode.
     The subject is wrapped, so the match is opened as it starts trying
-    its cases; a record statement first in a case's body says its pattern
+    its cases. A record statement first in a case's body says its pattern
     matched; a guard's record says so before its outcome, as the guard
-    runs only once its pattern matched; and a record statement after the
+    runs only once its pattern matched. A record statement after the
     match says no case was taken, when it is reached that way."""
     tree, recorder, found = _rewritten(SIZE, "rewrite")
     assert ast.unparse(tree) == (
@@ -326,7 +326,7 @@ def test_4a8c2e08():
 
 
 def test_4a8c2e09():
-    """Example: the subject's record given 3, from this frame
+    """Example: the subject's record given 3, from this frame.
     It gives back the subject unchanged, having opened the match."""
     _, recorder, found = _rewritten(SIZE, "rewrite")
     assert recorder.record(4, 3) == 3
@@ -338,11 +338,11 @@ LATE = "def late(orders):\n    return any(o.late for o in orders)\n"
 
 def test_4a8c2e14():
     """Example: return any(overdue(o) for o in pending(orders) if
-    is_open(o)), in rewrite mode
+    is_open(o)), in rewrite mode.
     A call as the block call's element is wrapped giving each answer, and
-    a call as its first iterable beginning it and giving each item, as any
-    other element and iterable are; a call as its filter is no part of the
-    block call, so is wrapped only as a leaf."""
+    a call as its first iterable is wrapped beginning it and giving each
+    item, as any other element and iterable are. A call as its filter is
+    no part of the block call, so is wrapped only as a leaf."""
     source = "def late(orders):\n    return any(overdue(o) for o in pending(orders) if is_open(o))\n"
     tree, recorder, found = _rewritten(source, "rewrite")
     assert ast.unparse(tree) == (
@@ -359,10 +359,11 @@ def test_4a8c2e14():
 
 def test_4a8c2e15():
     """Example: pending, a generator expression of fetch(o) calls, then
-    sum(price(o) for o in pending), in rewrite mode
-    A call in a generator expression that no block call holds, whether
-    held by no call or by a call of a builtin that is no block call, eg
-    sum, is part of no block call, so takes no record of one."""
+    sum(price(o) for o in pending), in rewrite mode.
+    A call in a generator expression that no block call holds is part of
+    no block call, so takes no record of one. That holds whether the
+    generator expression is held by no call or by a call of a builtin
+    that is no block call, eg sum."""
     source = (
         "def total(orders):\n"
         "    pending = (fetch(o) for o in orders)\n"
@@ -381,9 +382,9 @@ def test_4a8c2e15():
 
 
 def test_4a8c2e0a():
-    """Example: return any(o.late for o in orders), in rewrite mode
-    The call is wrapped, ending the block call once it gives its answer;
-    its first iterable, run in the caller's frame, is wrapped so it begins
+    """Example: return any(o.late for o in orders), in rewrite mode.
+    The call is wrapped, ending the block call once it gives its answer.
+    Its first iterable, run in the caller's frame, is wrapped so it begins
     the block call and gives each item; and its element is wrapped, giving
     each answer."""
     tree, recorder, found = _rewritten(LATE, "rewrite")
@@ -400,7 +401,7 @@ def test_4a8c2e0a():
 def test_4a8c2e0b():
     """Example: late's records run from this frame as its rewrite runs
     them, on two orders, the first late: its generator is resumed from
-    here once, as any(...) would, giving its answer, which stops it
+    here once, as any(...) would, giving its answer, which stops it.
     Every action is logged by the caller's frame: the begin and each item
     by the iterable's, made there; each answer by the frame that resumed
     the generator; and the end by the call's."""
@@ -418,7 +419,7 @@ def test_4a8c2e0b():
 
 
 def test_4a8c2e0c():
-    """Example: paid, then first_paid, in rewrite mode, measuring only paid
+    """Example: paid, then first_paid, in rewrite mode, measuring only paid.
     Code on no kept line gets no record: first_paid runs as plain Python,
     no entry, no reach and no pass of its loop recorded."""
     source = FIRST_PAID_OPENING + "    return None\n"
@@ -430,7 +431,7 @@ def test_4a8c2e0c():
 
 def test_4a8c2e0d():
     """Example: a stub, ship, its body ..., and pending, which makes a
-    generator expression for later and one for tuple(...), in rewrite mode
+    generator expression for later and one for tuple(...), in rewrite mode.
     An entry's record statement goes first in a body that starts with no
     docstring; a generator expression in no block call takes no block's
     records."""
@@ -477,7 +478,7 @@ def _raised_at(tree, recorder):
 
 def test_4a8c2e0e():
     """Example: fee, in rewrite mode, called with no user, so its if
-    raises
+    raises.
     Each inserted node takes the location of the node it wraps or is
     placed by, so the traceback names the line plain Python names."""
     tree, recorder, _ = _rewritten(FEE, "rewrite")
@@ -487,11 +488,11 @@ def test_4a8c2e0e():
 
 def test_4a8c2e0f():
     """Example: drain, a while, in rewrite mode, run on a queue of two
-    truthy items, then on an empty one
+    truthy items, then on an empty one.
     A while's test is wrapped so each run of it starts a pass or ends the
     loop, and counts the while, as each run of its test runs its line;
-    every other statement's record goes before it. Each way a call takes
-    is one the method machine lists as possible."""
+    every other statement's record goes before it. Each way that a call
+    takes is one the method machine lists as possible."""
     tree, recorder, _ = _rewritten(DRAIN, "rewrite")
     assert ast.unparse(tree) == (
         "def drain(queue, limit):\n"
@@ -524,7 +525,7 @@ def test_4a8c2e0f():
 
 
 def test_4a8c2e07():
-    """Example: fee's entry's record statement, called from this frame
+    """Example: fee's entry's record statement, called from this frame.
     It logs the entry by this frame's key and gives back nothing."""
     _, recorder, _ = _rewritten(FEE, "rewrite")
     assert recorder.record(8) is None
@@ -532,7 +533,7 @@ def test_4a8c2e07():
 
 
 def test_4a8c2e10():
-    """Example: while (a or b) if c else d, in rewrite mode
+    """Example: while (a or b) if c else d, in rewrite mode.
     A leaf in a conditional expression's arm is tested as that expression
     is: the while tests only its truth, so a's and b's calls give back
     their truth, as c's does, c being the expression's own test."""

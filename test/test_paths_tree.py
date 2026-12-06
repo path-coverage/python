@@ -17,8 +17,8 @@ def _places(source):
 def test_5be7c008():
     """Example: refund, an if of not (a and b) whose then arm returns.
     The and is a row in the if's one leaf, but only part of it, as the not
-    is outside it, so what it gives the leaf is not known: it gives
-    nothing, though it names the leaf it is in."""
+    is outside it, so what it gives the leaf is not known. It gives
+    nothing, though it names the leaf that it is in."""
     source = "def refund(a, b):\n    if not (a and b):\n        return 1\n"
     assert _places(source) == {
         "2:4": TOP,
@@ -74,8 +74,8 @@ def test_5be7c002():
 def test_5be7c003():
     """Example: kept, an and of a and an any of a generator.
     A row inside a leaf of its parent is in no arm, names that leaf by its
-    index, and runs on each of its parent's paths that evaluate the leaf:
-    the any runs where a was true, not where it was false.
+    index, and runs on each of its parent's paths that evaluate the leaf.
+    The any runs where a was true, not where it was false.
     The any is the whole of that leaf, so it also names what each of its
     own possible paths gives the leaf: its value, False with 0 items, else
     its last answer."""
@@ -93,8 +93,8 @@ def test_5be7c004():
     A row inside an arm of a decision runs only on that decision's paths that take
     the arm: the any runs where b was false. The conditional expression
     itself is a row, the whole of the and's second leaf, giving it a value
-    not known on each of its paths, as neither arm's truthiness is noted;
-    the any is in an arm, in no leaf, so gives nothing."""
+    not known on each of its paths, as neither arm's truthiness is noted.
+    The any is in an arm, in no leaf, so gives nothing."""
     source = "def each_if(a, b, xs):\n    while a and (3 if b else any(x for x in xs)): break\n"
     assert _places(source) == {
         "2:12": TOP,
@@ -117,9 +117,9 @@ def test_5be7c006():
 
 def test_5be7c007():
     """Example: pick, a conditional expression whose else arm is an or of b
-    and an any
+    and an any.
     The any is in the else arm and in the or's second leaf, the
-    expression's third, so it runs only on the paths that take the else
+    expression's third. So it runs only on the paths that take the else
     arm and evaluate that leaf: where a and b were both false. It is the
     whole of its leaf, so gives the leaf its value."""
     source = "def pick(a, b, xs):\n    while 1 if a else (b or any(x for x in xs)): break\n"
@@ -156,9 +156,9 @@ def test_5be7c005():
 
 
 def _misplaced(source):
-    """Each misfit of every flow of source, as if it were k.py: a parent
-    that is no row of its flow, a row on no path, a path its parent does
-    not have, and a row that is its own ancestor."""
+    """Each misfit of every flow of source, as if it were k.py. The misfits
+    are a parent that is no row of its flow, a row on no path, a path that
+    its parent does not have, and a row that is its own ancestor."""
     decisions = manifest.decisions(source, "k.py")
     found = []
     for rows in paths_tree.of(source, "k.py").values():

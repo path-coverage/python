@@ -16,7 +16,7 @@ TOP = {"parent": None, "in": None, "on": None, "leaf": None, "gives": None}
 class Region:
     """Part of a decision's code that a row can be inside: an arm of code, or a
     leaf. owner is the key of the decision's row; begin and end its bytes, end
-    exclusive; arm its arm's kind, None for a leaf; on the indices of the
+    exclusive. arm is its arm's kind, None for a leaf; on the indices of the
     decision's possible paths that run it; leaf a leaf's index among the decision's
     leaves, None for an arm."""
 
@@ -40,12 +40,12 @@ def of(source, path, decisions=None):
 
 def nested(source, decisions, rows):
     """{"line:col": place} of each of rows, a flow's, decisions being {decision:
-    Condition}: each placed in the innermost region of another row's decision
+    Condition}. Each is placed in the innermost region of another row's decision
     holding all of its own decision's code, or, for a row that is no decision, where
     it starts. A place is {"parent": the "line:col" of that decision, "in": its
     arm's kind, "on": the indices of that decision's possible paths, as
     decision_paths.possible orders them, that run the row, "leaf": the index of
-    the leaf holding it, "gives": None}; TOP for a row in no region."""
+    the leaf holding it, "gives": None}. It is TOP for a row in no region."""
     starts = _line_starts(source)
     regions = [
         region
@@ -101,9 +101,9 @@ def _arm_kind(own):
 def _leaf_place(own, decision, span):
     """(leaf, gives) of a row, decision its Condition, None for a row that
     is no decision, its code the bytes span, own the regions of the
-    decision it is placed in: the index of the smallest leaf of own holding
-    it, and the values its decision gives when it is that whole leaf;
-    None for each it has not."""
+    decision that it is placed in. leaf is the index of the smallest leaf of
+    own holding it, and gives the values that its decision gives when it is
+    that whole leaf; None for each it has not."""
     if not decision:
         return None, None
     leaves = ((leaf.leaf, _gives(decision, leaf, span)) for leaf in sorted(own, key=_size) if leaf.arm is None)

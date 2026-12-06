@@ -61,7 +61,7 @@ SHOP_INIT = (
 
 
 def test_b47e3a02():
-    """Example: refuse, logging then raising, and first, returning
+    """Example: refuse, logging then raising, and first, returning.
     A raise is a row, raise, as it leaves the function; the log call is
     none, its one path telling the reader nothing.
     A return is a row, return."""
@@ -89,7 +89,7 @@ def test_b47e3a03():
 
 
 def test_b47e3a04():
-    """Example: ship, an if statement then a return
+    """Example: ship, an if statement then a return.
     The if is a decision, so its row is named by its operator, if.
     It is at the if keyword, as decision mode names it.
     Its then's statement, a call, is no row."""
@@ -97,7 +97,7 @@ def test_b47e3a04():
 
 
 def test_b47e3a05():
-    """Example: label, writing a conditional expression's value
+    """Example: label, writing a conditional expression's value.
     A write is looked through, so its row is the ternary's.
     It is at the ternary's if, where decision mode names it."""
     source = (
@@ -121,7 +121,7 @@ def test_b47e3a06():
 
 
 def test_b47e3a07():
-    """Example: price, returning 0 if free, else its cost
+    """Example: price, returning 0 if free, else its cost.
     A return is looked through, so its row is the ternary's."""
     source = (
         "def price(item):\n"
@@ -131,7 +131,7 @@ def test_b47e3a07():
 
 
 def test_b47e3a08():
-    """Example: ship, writing an and, an if, then a return
+    """Example: ship, writing an and, an if, then a return.
     A decision's row has as many paths as decision mode gives it.
     An and of two operands whose value is written, not tested, has 2, as
     its last operand's truth decides nothing; an if 2.
@@ -148,7 +148,7 @@ def test_b47e3a08():
 
 
 def test_b47e3a09():
-    """Example: fee, a write, four ifs, then a return
+    """Example: fee, a write, four ifs, then a return.
     Its rows are the four ifs and the return.
     Its size is the sum of its rows' paths, 2+2+2+2+1 = 9.
     Its complexity is their product, 2*2*2*2*1 = 16.
@@ -171,7 +171,7 @@ def test_b47e3a09():
 
 
 def test_b47e3a10():
-    """Example: ship, an if then a return, its then taken twice
+    """Example: ship, an if then a return, its then taken twice.
     A decision's row names its decision.
     Its taken is how many of the decision's paths were taken: 1 of 2.
     The return names no decision.
@@ -183,7 +183,7 @@ def test_b47e3a10():
 
 
 def test_b47e3a11():
-    """Example: labels, a comprehension, and tally, a for loop
+    """Example: labels, a comprehension, and tally, a for loop.
     A comprehension's element runs once for each item.
     The ternary in it is a row, though the write holding it is none.
     A for loop's body runs once for each item too.
@@ -203,7 +203,7 @@ def test_b47e3a11():
 
 
 def test_b47e3a12():
-    """Example: load, reading a file in a try, rescuing a missing one
+    """Example: load, reading a file in a try, rescuing a missing one.
     The try is no row, nor is its write, but a decision in any of its parts
     is one: its handler's too, as a raise runs them."""
     source = (
@@ -218,7 +218,7 @@ def test_b47e3a12():
 
 
 def test_b47e3a14():
-    """Example: a class with __init__ and an async ship
+    """Example: a class with __init__ and an async ship.
     Each def's name, by its decision, for its flow's title."""
     source = SHOP_INIT + "    async def ship(self, order):\n        await order.pack()\n"
     assert method_statements.names(source, "k.py") == {
@@ -237,7 +237,7 @@ def test_b47e3a15():
 
 
 def test_b47e3a19():
-    """Example: ship, a write, a ternary, then a return
+    """Example: ship, a write, a ternary, then a return.
     Each statement of ship that is not reached is counted where it starts,
     the write and the ternary's, so the tests that run any line of ship are
     known. The return is reached, so not counted too."""
@@ -245,7 +245,7 @@ def test_b47e3a19():
 
 
 def test_b47e3a16():
-    """Example: outer, defining inner, then returning it
+    """Example: outer, defining inner, then returning it.
     A nested def is no row of outer's, nor is it looked through, as its
     body runs when it is called.
     inner has its own flow, its rows its own."""
@@ -261,7 +261,7 @@ def test_b47e3a16():
 
 def test_b47e3a17():
     """Example: ship, a write, a ternary, then a return, the return
-    reached twice, the ternary's then taken
+    reached twice, the ternary's then taken.
     Each row is named by where it is.
     A row that is no decision is taken when its statement was reached.
     So the ternary's taken is 1, of 2, and the return's 1; never reached,
@@ -274,7 +274,7 @@ def test_b47e3a17():
 
 
 def test_b47e3a18():
-    """Example: ship, the ternary's then taken, the return reached
+    """Example: ship, the ternary's then taken, the return reached.
     Its flow's total is [taken, size]: [2, 3].
     Without reaches, the return is not known.
     It counts as not taken: [1, 3], never more than it ran."""
@@ -287,7 +287,7 @@ def test_b47e3a18():
 
 
 def test_b47e3a20():
-    """Example: a class with __init__, on two lines, and ship, on four
+    """Example: a class with __init__, on two lines, and ship, on four.
     Each def's last line, by its decision, where its flow ends."""
     source = SHOP_INIT + (
         "    def ship(self, order):\n"
@@ -300,7 +300,7 @@ def test_b47e3a20():
 
 def test_b47e3a21():
     """Example: drain, a while, a with, a match, an any, a class and
-    a lambda
+    a lambda.
     A while's test is looked through, so its row is the and.
     A with, a class and a pass are no rows, but each decision in a body is one.
     A match is a decision, its row at its keyword.
@@ -331,7 +331,7 @@ def test_b47e3a21():
 
 
 def test_b47e3a23():
-    """Example: fee, an if, an elif and an else, then a return
+    """Example: fee, an if, an elif and an else, then a return.
     An elif is a row of the else before it, its top elif. The if's else is
     that elif, so the if is labelled if; the elif has an else of its own,
     so it is labelled elif/else. The writes in their arms are no rows."""
@@ -349,7 +349,7 @@ def test_b47e3a23():
 
 
 def test_b47e3a24():
-    """Example: size, a match of two cases
+    """Example: size, a match of two cases.
     Each case's statements are rows after the match, case by case."""
     source = (
         "def size(box):\n"
@@ -364,7 +364,7 @@ def test_b47e3a24():
 
 def test_b47e3a25():
     """Example: ready, an and holding a ternary, and ship, an if whose
-    predicate holds one
+    predicate holds one.
     A decision inside a decision's leaf is a decision of its own.
     So it is a row too. Rows on one line are in the order they are named:
     the ternary, at its if, before the and, at its keyword."""
@@ -381,21 +381,21 @@ def test_b47e3a25():
 
 
 def test_b47e3a26():
-    """Example: ship, an if returning a paid order packed, then a return
+    """Example: ship, an if returning a paid order packed, then a return.
     A row in an arm that is no decision, the first return, is reached where it
     starts too, after ship's entry."""
     assert method_statements.reaches(SHIP_RETURNING_PACKED, "k.py") == ["k.py:1:0", "k.py:3:8", "k.py:4:4"]
 
 
 def test_b47e3a22():
-    """Example: ship, an if returning a paid order packed, then a return
+    """Example: ship, an if returning a paid order packed, then a return.
     The if is counted where it starts, so a test running only its test is
     known; the returns are reached, so not counted too."""
     assert method_statements.counted(SHIP_RETURNING_PACKED, "k.py") == ["k.py:2:4"]
 
 
 def test_b47e3a27():
-    """Example: a ternary at the top, ship, and one in class Shop
+    """Example: a ternary at the top, ship, and one in class Shop.
     A decision outside every function is on no function's flow.
     Each is a top row, for the flow of its own lines, in order.
     ship's and is on its flow, so it is no top row."""
@@ -408,14 +408,14 @@ def test_b47e3a27():
 
 
 def test_b47e3a28():
-    """Example: SHOP, RATE's then taken, SIZE's never, ship's and once
+    """Example: SHOP, RATE's then taken, SIZE's never, ship's and once.
     The top level's total is [taken, possible] of its top rows' paths.
     ship's and is on its own flow, so it is not in it: [1, 4]."""
     assert method_statements.top_level(SHOP, "k.py", SHOP_PATHS) == [1, 4]
 
 
 def test_b47e3a29():
-    """Example: SHOP's flows
+    """Example: SHOP's flows.
     Each file's top level has a total too, named for line 0.
     No function is on line 0, so every decision is in some total."""
     files = {"k.py": (SHOP, manifest.decisions(SHOP, "k.py"))}
@@ -424,7 +424,7 @@ def test_b47e3a29():
 
 
 def test_b47e3a30():
-    """Example: every file of this repo's src and test
+    """Example: every file of this repo's src and test.
     Each decision is a row of a function's flow, or a top row."""
     root = Path(__file__).parent.parent
     missed = {}
@@ -439,7 +439,7 @@ def test_b47e3a30():
 
 def test_b47e3a33():
     """Example: note, whose first statement is a call holding a ternary,
-    log(1 if a else 2)
+    log(1 if a else 2).
     A first statement that is an expression but no string is no
     docstring, so it runs, and its ternary is a row."""
     source = "def note(a):\n    log(1 if a else 2)\n"
@@ -448,7 +448,7 @@ def test_b47e3a33():
 
 def test_b47e3a31():
     """Example: ship, a write, a for over its items, a call, an if with an
-    else, a return, and a raise in the else
+    else, a return, and a raise in the else.
     A row that is no decision and has one path tells the reader nothing, so a
     flow has no row for it: the write, the for and the call are dropped,
     though the for's body still gives rows. A return or a raise stays, as it
@@ -468,16 +468,16 @@ def test_b47e3a31():
 
 def test_b47e3a32():
     """Example: ship, a write then an if returning early, and RATE outside
-    every function
-    Each row that is no decision, a return here, is reached where it starts,
-    and so is each function's entry, named by its def's decision, where its
-    body starts, so its calls can be counted."""
+    every function.
+    Each row that is no decision, a return here, is reached where it starts.
+    So is each function's entry, named by its def's decision: it is reached
+    where its body starts, so its calls can be counted."""
     assert method_statements.reaches(SHIP_RETURNING_EARLY, "k.py") == ["k.py:2:0", "k.py:6:8", "k.py:7:4"]
 
 
 def test_b47e3a35():
     """Example: ship, a write then an if returning early, and RATE outside
-    every function
+    every function.
     Each statement of a function that is not reached is counted, its
     docstring aside, as it runs no code. RATE's write, outside every
     function, is not counted."""
@@ -486,10 +486,10 @@ def test_b47e3a35():
 
 def test_b47e3a36():
     """Example: ship, a try packing order, logging a failure, and a def of
-    seal inside it
+    seal inside it.
     The try, its write and the except arm's call are counted, as ship's
-    frame runs them; the def is not, its place naming seal's entry, which
-    is reached; the write in seal's body is counted for seal, its own
+    frame runs them. The def is not, its place naming seal's entry, which
+    is reached. The write in seal's body is counted for seal, its own
     frame, after ship's."""
     source = (
         "def ship(order, log):\n"

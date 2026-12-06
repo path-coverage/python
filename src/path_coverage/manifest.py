@@ -103,11 +103,11 @@ class _DecisionFinder(ast.NodeVisitor):
 
     def __init__(self, path, columns, keywords, builtins, operators, parents):
         """Starts with no decisions found, naming decisions after path, in
-        the source's columns; keywords are where the source's if keywords
-        are, as if_keywords gives them, builtins the block calls' names the
-        module leaves as builtins, operators where its and, or and if
-        keywords are, as operator_keywords gives them, and parents {node:
-        the node holding it} of its parse."""
+        the source's columns. keywords are where the source's if keywords
+        are, as if_keywords gives them, and builtins the block calls' names
+        the module leaves as builtins. operators are where its and, or and
+        if keywords are, as operator_keywords gives them, and parents
+        {node: the node holding it} of its parse."""
         self.path = path
         self.columns = columns
         self.keywords = keywords
@@ -190,12 +190,12 @@ class _DecisionFinder(ast.NodeVisitor):
     visit_IfExp = visit_BoolOp
 
     def _decides(self, node):
-        """True when a branch forks on node's truth: it is, or its value
-        becomes, through any and/or, conditional expression's arm, walrus
-        or not holding it, the test of an if, a while or a conditional
-        expression, a filter, a guard, or the element of a
-        block call, eg any(...). False when its value is only used, eg x =
-        a or b, so the truth of its last leaf decides nothing."""
+        """True when a branch forks on node's truth: when it is the test of an
+        if, a while or a conditional expression, a filter, a guard, or the
+        element of a block call, eg any(...). It decides too when its value
+        becomes one of those through any and/or, conditional expression's
+        arm, walrus or not holding it. It is False when its value is only
+        used, eg x = a or b, so the truth of its last leaf decides nothing."""
         while True:
             parent = self.parents.get(node)
             if tested_by(node, parent):
@@ -233,7 +233,7 @@ class _DecisionFinder(ast.NodeVisitor):
         """node as a Condition, decides saying whether a branch forks on
         its truth, as _decides gives it. An `and`/`or`: ast already flattens
         a chain of one operator, so each operand is either the other
-        operator, nested, or a leaf; but when its truth decides nothing, its
+        operator, nested, or a leaf. But when its truth decides nothing, its
         last operand is no leaf, only evaluated or not, so it is left out,
         once any decision inside it is noted. A conditional expression: its
         predicate, then its then and else arms."""
@@ -256,10 +256,10 @@ class _DecisionFinder(ast.NodeVisitor):
         return Condition(operator=OPERATORS[type(node.op)], operands=tuple(operands), extent=_extent(node))
 
     def _arm(self, kind, node, decides):
-        """An Arm holding node's condition when node is one a choice folds
-        into its decision, decides saying whether a branch forks on the
-        choice's truth, else a plain Arm, once any decision inside node is
-        noted."""
+        """An Arm holding node's condition when node is one that a choice
+        folds into its decision, else a plain Arm, once any decision inside
+        node is noted. decides says whether a branch forks on the choice's
+        truth."""
         at = _extent(node)
         if isinstance(node, FOLDABLE):
             return Arm(kind, self._condition(node, decides), at, at)
@@ -303,8 +303,8 @@ def _statements_extent(statements):
 
 
 def _statement_arm(kind, statements):
-    """The plain Arm of an if statement whose code is statements, with
-    how they leave the function, as leaving.of decides it."""
+    """The plain Arm of an if statement whose code is statements. It
+    holds how they leave the function, as leaving.of decides it."""
     return Arm(kind, extent=_statements_extent(statements), leaving=leaving.of(statements))
 
 
@@ -353,9 +353,9 @@ def _leaf(node):
 
 def irrefutable(pattern):
     """True for a case's pattern that matches any subject, as Python itself
-    decides it: _ or a bare capture name, an as-pattern of an irrefutable
-    pattern, eg _ as size, or an or-pattern with an irrefutable
-    alternative, eg 2 | _."""
+    decides it. Such a pattern is _ or a bare capture name, an as-pattern
+    of an irrefutable pattern, eg _ as size, or an or-pattern with an
+    irrefutable alternative, eg 2 | _."""
     match pattern:
         case ast.MatchAs(pattern=None):
             return True
@@ -384,12 +384,12 @@ def tested_by(node, parent):
 
 def wrapped(node, parent):
     """True for node, a leaf held by parent, whose outcome a call around it
-    counts, as no branch tells it: the last operand of an and/or that is no
-    and/or itself, which no branch tests when the and/or's value is used,
-    eg x = a or b; a leaf whose form fixes its outcome, eg 0, which Python
-    compiles to no test; and a conditional expression, whose literal arm
-    Python compiles to no test, eg if a if b else True. The one place this
-    is decided, for the rewrite that wraps it and for code_map, which
+    counts, as no branch tells it. Such a leaf is the last operand of an
+    and/or that is no and/or itself, which no branch tests when the
+    and/or's value is used, eg x = a or b. So is a leaf whose form fixes
+    its outcome, eg 0, which Python compiles to no test. So is a
+    conditional expression, whose literal arm Python compiles to no test,
+    eg if a if b else True. The one place this is decided, for the rewrite that wraps it and for code_map, which
     counts no branch for it."""
     last = isinstance(parent, ast.BoolOp) and parent.values[-1] is node and not isinstance(node, ast.BoolOp)
     return last or _only(node) is not None or isinstance(node, ast.IfExp)
@@ -409,9 +409,9 @@ def fixed_test(test):
 
 def left_open(match):
     """True for a match statement that can be left with no case taken while
-    its evaluation is still open: one whose last case's pattern can fail,
-    as a failed pattern gives no outcome that ends it, while a guard's
-    false outcome does. Only such a match needs its evaluation ended where
+    its evaluation is still open. That is one whose last case's pattern can
+    fail, as a failed pattern gives no outcome that ends it, while a
+    guard's false outcome does. Only such a match needs its evaluation ended where
     it is left. The one place this is decided, for code_map's marks and the
     rewrite's records alike."""
     return not irrefutable(match.cases[-1].pattern)
@@ -466,9 +466,9 @@ def decisions(source, path):
 
 def found(source, path):
     """(tree, decisions, nodes, disabled) of source: its parse; {decision:
-    Condition}, as decisions gives it; {decision: the node of tree it is},
-    a filter's being its test, so what Python compiled from a node can be
-    traced to its decision; and the line numbers not analysed, as
+    Condition}, as decisions gives it; {decision: the node of tree it is}.
+    A filter's node is its test, so what Python compiled from a node can be
+    traced to its decision. disabled is the line numbers not analysed, as
     disabled_lines gives them, on which neither holds a decision.
     ValueError naming a statement that starts on such a line and ends on
     an analysed one."""
@@ -519,10 +519,10 @@ def _markers(lines, commented):
 
 
 def _opened_by(marker, lines, number, path):
-    """The line number of the DISABLE that marker, a DISABLE or ENABLE
-    comment on line number of lines, in the file at path, leaves open:
-    number for a DISABLE, None for an ENABLE; ValueError naming a DISABLE
-    with no REASON line straight after it."""
+    """The line number of the DISABLE that marker leaves open, marker being
+    a DISABLE or ENABLE comment on line number of lines, in the file at
+    path. It is number for a DISABLE, None for an ENABLE. ValueError naming
+    a DISABLE with no REASON line straight after it."""
     if marker == ENABLE:
         return None
     # lines[number] is the next line; the slice is empty after the last.
@@ -533,7 +533,7 @@ def _opened_by(marker, lines, number, path):
 
 def _comment_lines(source):
     """The line numbers of source holding a comment, as the tokenizer finds
-    them, so text inside a string, eg a docstring, holds none."""
+    them. So text inside a string, eg a docstring, holds none."""
     tokens = tokenize.generate_tokens(io.StringIO(source).readline)
     return {token.start[0] for token in tokens if token.type == tokenize.COMMENT}
 
@@ -568,8 +568,8 @@ INLINED = (ast.ListComp, ast.SetComp, ast.DictComp)
 
 def loop_places(source, tree):
     """{loop node: (line, col) of its for keyword} of every loop in tree,
-    source's parse, run in the frame of the code holding it: each for
-    statement, and each generator of a list, set or dict comprehension;
+    source's parse, run in the frame of the code holding it. Those are each
+    for statement, and each generator of a list, set or dict comprehension;
     none of a generator expression, which runs in a frame of its own, and
     none that is not measured."""
     fors = _keywords(source, ("for",))
@@ -585,8 +585,8 @@ def loop_places(source, tree):
 def decision_at(operators, node):
     """The (line, col) that names node's decision, an and, an or or a
     conditional expression, operators being where operator_keywords finds
-    them: an and or an or at its first keyword, after its first operand; a
-    conditional expression at its if, after its then value. So no two decisions
+    them. An and or an or is named at its first keyword, after its first
+    operand; a conditional expression at its if, after its then value. So no two decisions
     share a name, eg any(...) or b, whose any starts where the or does.
     Example: a or b at line 2, col 4 gives (2, 6)."""
     first = node.values[0] if isinstance(node, ast.BoolOp) else node.body

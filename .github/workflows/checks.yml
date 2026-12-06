@@ -1,7 +1,8 @@
-# Makes the repo's four checks on every push and pull request, each its
-# own step, as its own make target, so a failure names the check that
-# failed. Each step after the tests runs even when an earlier one fails,
-# so one push reports every check.
+# Makes the repo's checks on every push and pull request, each its own
+# step, as its own make target, so a failure names the check that failed,
+# and a check runs here exactly as it does locally. Each step after the
+# tests runs even when an earlier one fails, so one push reports every
+# check.
 name: Checks
 
 on:
@@ -11,16 +12,14 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    env:
-      PYTHON: python
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
 
-      - name: Install the tools
-        run: python -m pip install pytest pytest-cov 'coverage>=7.15,<8' uv
+      - name: Make the venv
+        run: make venv
 
       - name: Tests pass
         run: make check_tests
@@ -36,3 +35,7 @@ jobs:
       - name: No duplicate code
         if: ${{ !cancelled() }}
         run: make check_duplicate_code
+
+      - name: Every def and class has a readable docstring
+        if: ${{ !cancelled() }}
+        run: make check_docstrings

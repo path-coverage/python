@@ -48,7 +48,7 @@ def test_c3b8f402():
 
 def test_c3b8f403():
     """Example: can_attest's and/or taken twice one way and once another,
-    and is_new's and never evaluated
+    and is_new's and never evaluated.
     Every decision lists each possible path with its count.
     A path never taken has count 0.
     So is_new's decision lists its paths too, every count 0."""

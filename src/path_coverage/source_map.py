@@ -20,16 +20,16 @@ SCOPE_NAMES = {ast.Lambda: "<lambda>", ast.GeneratorExp: "<genexpr>"}
 
 
 class Source:
-    """A covered file, parsed once, with what measuring its code needs: its
-    decisions' Shapes, by name, and, by where each is written, the leaves
-    whose outcomes count, the block calls, the matches and the statements
-    whose runs are counted. loops is {row name: the names of the loops
-    holding it, outermost first}, a for's, a while's or an inlined
-    comprehension generator's; whiles {span of a while's test: its loop's
-    name}; fixed_whiles, those of whiles whose test Python compiles to no
-    branch, as manifest.fixed_test says; and repeats {decision name: the
-    name of the while whose test holds it}, as it runs again with each
-    test."""
+    """A covered file, parsed once, with what measuring its code needs. It
+    holds its decisions' Shapes, by name. By where each is written, it
+    holds the leaves whose outcomes count, the block calls, the matches and
+    the statements whose runs are counted. loops is {row name: the names of
+    the loops holding it, outermost first}, a for's, a while's or an
+    inlined comprehension generator's. whiles is {span of a while's test:
+    its loop's name}; fixed_whiles, those of whiles whose test Python
+    compiles to no branch, as manifest.fixed_test says. repeats is
+    {decision name: the name of the while whose test holds it}, as it runs
+    again with each test."""
 
     def __init__(self, source, path, kept):
         """source, the text of the file path, as decisions name it, kept
@@ -55,11 +55,11 @@ class Source:
         """Notes, of source, the text of the file path, its columns
         counted by columns: each code object's node, by (name, first
         line); each function's entry's name; each return or raise whose
-        runs are counted, with its name; and marks, each statement whose
-        runs are counted with the action counting them: a Reach for such a
-        return or raise, a step of its way, and a Count for each other
-        statement of a function, so the tests that run any of its lines are
-        known."""
+        runs are counted, with its name. It notes marks too: each statement
+        whose runs are counted, with the action counting them. That is a
+        Reach for such a return or raise, a step of its way, and a Count
+        for each other statement of a function, so the tests that run any
+        of its lines are known."""
         tree = self.tree
         reaches = set(method_statements.reaches(source, path))
         counted = set(method_statements.counted(source, path))
@@ -87,10 +87,11 @@ class Source:
 
     def _name_loops(self, source, path, columns, decisions):
         """Notes, of source, the text of the file path, its columns
-        counted by columns, and decisions, {name: node} of its kept ones:
-        each for's iterable and each while's test, by where it is written,
-        with its loop's name; the loops holding each decision, counted
-        statement and loop; and the while whose test holds each decision."""
+        counted by columns, and decisions, {name: node} of its kept ones.
+        It notes each for's iterable and each while's test, by where it is
+        written, with its loop's name; the loops holding each decision,
+        counted statement and loop; and the while whose test holds each
+        decision."""
         kept = self.kept
         self._loop_names = {
             node: columns.name(path, *place) for node, place in manifest.loop_places(source, self.tree).items() if place[0] in kept
@@ -129,10 +130,11 @@ class Source:
 
     def _holding(self, node):
         """The names of the loops each pass of which runs node again, in
-        its own scope, outermost first: a for whose body holds it, not its
-        iterable or its else, which run once; a comprehension's generators
-        up to the one whose filter or target holds it, or before the one
-        whose iterable holds it, or all of them for its element."""
+        its own scope, outermost first. They include a for whose body holds
+        it, not its iterable or its else, which run once. They include a
+        comprehension's generators up to the one whose filter or target
+        holds it, or before the one whose iterable holds it, or all of them
+        for its element."""
         holding = []
         # A generator runs again as its iterable does.
         child, parent = (node.iter, node) if isinstance(node, ast.comprehension) else (node, self.parents.get(node))

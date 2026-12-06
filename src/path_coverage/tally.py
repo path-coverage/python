@@ -89,9 +89,9 @@ def joined(maps):
 
 def jsonable(report):
     """report, a dict of dicts, lists and values, with every Tally in it
-    listed, and "tests" naming the key of each test those tallies count,
-    in id order: the one place a report's tests come from, so its tests
-    and its tallies always agree."""
+    listed, and "tests" naming the key of each test that those tallies count,
+    in id order. It is the one place that a report's tests come from, so its
+    tests and its tallies always agree."""
     ids = set()
     body = _listed_in(report, ids)
     body["tests"] = named(sorted(ids))

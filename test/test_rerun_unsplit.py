@@ -40,7 +40,7 @@ def _items_doubled(prices):
 
 def test_c41d7e01():
     """Example: a run pricing a discount, never calling total, with total
-    registered as split from _total_skipping_first
+    registered as split from _total_skipping_first.
     While any split is registered every run runs again, with its original
     live, even one reaching no split, which gives the same answer."""
     results = runs_with_each_version(lambda: [round(10 * 0.9, 2)], [(total, _total_skipping_first)])
@@ -49,16 +49,16 @@ def test_c41d7e01():
 
 def test_c41d7e02():
     """Example: a run of total([3, 4]), total registered as split from
-    _total_skipping_first
-    A run reaching a split runs again with its original live, so the
-    original's different answer, 4, follows the split's 7."""
+    _total_skipping_first.
+    When a run reaches a split, it runs again with its original live, so
+    the original's different answer, 4, follows the split's 7."""
     results = runs_with_each_version(lambda: [total([3, 4])], [(total, _total_skipping_first)])
     assert results == [7, 4]
 
 
 def test_c41d7e03():
     """Example: a run of total([3, 4]), total registered as split from
-    _total_looped
+    _total_looped.
     A split that behaves as its original did gives the same answer with
     each live."""
     results = runs_with_each_version(lambda: [total([3, 4])], [(total, _total_looped)])
@@ -67,14 +67,14 @@ def test_c41d7e03():
 
 def test_c41d7e04():
     """Example: total called after a run of total([3, 4]) that reran it with
-    _total_skipping_first live
+    _total_skipping_first live.
     The split's own code is live again once the rerun ends."""
     runs_with_each_version(lambda: [total([3, 4])], [(total, _total_skipping_first)])
     assert (total.__code__.co_name, total([3, 4])) == ("total", 7)
 
 
 def test_c41d7e05():
-    """Example: a run of total([3, 4]) with no split registered
+    """Example: a run of total([3, 4]) with no split registered.
     With no split registered, every run runs once."""
     results = runs_with_each_version(lambda: [total([3, 4])], [])
     assert results == [7]
@@ -82,7 +82,7 @@ def test_c41d7e05():
 
 def test_c41d7e06():
     """Example: a run of total([3, 4]), total registered as split from
-    _total_refusing, which raises
+    _total_refusing, which raises.
     The rerun's error propagates, and the split's own code is live again
     after it."""
     with pytest.raises(ValueError, match=r"no total of \[3, 4\]"):
@@ -92,7 +92,7 @@ def test_c41d7e06():
 
 def test_c41d7e07():
     """Example: a run of total([3, 4]) and items([3, 4]), total registered
-    as split from _total_skipping_first and items from _items_doubled
+    as split from _total_skipping_first and items from _items_doubled.
     The rerun has every original live at once, and each split's own code
     is live again after it."""
     pairs = [(total, _total_skipping_first), (items, _items_doubled)]

@@ -37,9 +37,9 @@ def combinations(leaves):
 
 def traced(run, spies, values):
     """[run's value, or "raised" for its module's Stop, the trace] of one
-    call of run with values, its parameters' in order: a parameter in
-    spies, a set of indexes, passed as a spy giving its value, any other as
-    its value; then the mark."""
+    call of run with values, its parameters' in order. A parameter in
+    spies, a set of indexes, is passed as a spy giving its value, any other
+    as its value; then the mark is passed."""
     trace = []
     args = [_spy(trace, index, value) if index in spies else value for index, value in enumerate(values)]
     try:
@@ -74,8 +74,8 @@ def _marker(trace):
 
 class Oracle:
     """What path_coverage must report of the run function of source, the
-    file path: counts, {decision: Counter of paths}, and reached, a
-    Counter of each counted statement's runs, over every call added."""
+    file path, over every call added. It holds counts, {decision: Counter
+    of paths}, and reached, a Counter of each counted statement's runs."""
 
     def __init__(self, source, path):
         """Starts with no call added."""
@@ -222,7 +222,7 @@ class Oracle:
 
     def _block(self, node):
         """The value of any or all of a generator, as its decision: each
-        item its generator gives answered in turn, until an answer stops
+        item that its generator gives answered in turn, until an answer stops
         it; its path is how many items it was given and its last answer."""
         name = self.blocks[node]
         generator = node.args[0]
@@ -284,7 +284,7 @@ class Oracle:
         return tuple(self.ev(item) for item in node.elts)
 
     def _ListComp_value(self, node):
-        """A list comprehension's value: its element for each item its
+        """A list comprehension's value: its element for each item that its
         filters keep, each filter its decision."""
         generator = node.generators[0]
         found = []

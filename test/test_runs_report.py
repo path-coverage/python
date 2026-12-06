@@ -29,7 +29,7 @@ def _saved_run(root):
 
 def test_7c2d9101(tmp_path, capsys):
     """Example: path_coverage_report --loops ROOT 'src/*.py' OUT RUN, of
-    a saved run of total, a for loop whose body holds an if
+    a saved run of total, a for loop whose body holds an if.
     The command reports the saved runs into OUT, each loop a fork with
     --loops: total's flow has 3 ways, 0 items, or 1+ items then the if
     true or false, all covered. It prints its totals, read from the JSON
@@ -44,7 +44,7 @@ def test_7c2d9101(tmp_path, capsys):
 
 def test_7c2d9103(tmp_path, capsys):
     """Example: path_coverage_report --max-paths 1 ROOT 'src/*.py' OUT RUN,
-    of a saved run of total, whose 2 ways are more than 1
+    of a saved run of total, which has 2 ways, more than 1.
     A function with more paths than --max-paths fails: it is named, with
     what to do, before the totals, and the command exits 1."""
     run = _saved_run(tmp_path)
@@ -60,7 +60,7 @@ def test_7c2d9103(tmp_path, capsys):
 
 def test_7c2d9102(monkeypatch, capsys):
     """Example: path_coverage_report -h, its entry point run in this
-    process
+    process.
     It prints its usage, with an example, and exits 0."""
     monkeypatch.setattr(sys, "argv", ["path_coverage_report", "-h"])
     with pytest.raises(SystemExit) as exited:

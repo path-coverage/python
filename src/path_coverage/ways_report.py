@@ -27,7 +27,7 @@ def way(steps):
 def ways(report):
     """{function's entry, or for loop's name: {way: Tally}} of a JSON
     report's flows, as Evaluations.ways has them, from each flow listing
-    its taken ways and its loops' passes, by the report's tests; a top
+    its taken ways and its loops' passes, by the report's tests. A top
     flow lists neither, as no call runs it."""
     found = {}
     for entry, flow in report["flows"].items():
@@ -68,8 +68,8 @@ def _read(unit, listed_ways, tests):
 
 def _step(step):
     """A step as the JSON report lists it: its row's at and, for a
-    decision's, or a loop's, its path; for a loop's, the distinct ways its
-    passes took, ordered by their JSON text, as a set has no order."""
+    decision's, or a loop's, its path. For a loop's, it also gives the distinct
+    ways that its passes took, ordered by their JSON text, as a set has no order."""
     if len(step) == 1:
         return {"at": at(step[0])}
     listed = {"at": at(step[0]), "path": list(step[1])}

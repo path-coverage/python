@@ -4,7 +4,7 @@ from tallies import untested
 
 def test_7d61a401():
     """Example: size, a match whose second case is guarded, case count if
-    count > 10, no path taken
+    count > 10, no path taken.
     The guarded case is a condition nested in the match, its pattern then
     its guard, so its fold row is placed at its code, from its pattern to
     its guard's end, as every other row of a fold is."""
@@ -22,9 +22,9 @@ def test_7d61a401():
 
 
 def test_7d61a403():
-    """Example: pick, an if whose else returns
-    The if's fold names where its else keyword is, line 4, columns 4 to 8,
-    so hovering that else can open the fold, as hovering its if does; its
+    """Example: pick, an if whose else returns.
+    The if's fold says where its else keyword is, line 4, columns 4 to 8,
+    so hovering that else can open the fold, as hovering its if does. Its
     else arm returns, so it has a return row, placed at that return."""
     source = (
         "def pick(a):\n"
@@ -40,7 +40,7 @@ def test_7d61a403():
 
 def test_7d61a404():
     """Example: size, an if whose else is an elif, and tidy, an if whose
-    else keyword has a comment after it
+    else keyword has a comment after it.
     An elif is a decision of its own, so the if names no else; nor does an if
     whose else is followed by a comment, as its arm's code does not follow
     the keyword."""
@@ -61,7 +61,7 @@ def test_7d61a404():
 
 
 def test_7d61a405():
-    """Example: 1 if a else (b or c), its else arm an or
+    """Example: 1 if a else (b or c), its else arm an or.
     Each row is placed at its code: the predicate, each arm, and the or's
     operands, under the else arm whose row stands for the or."""
     source = "def pick(a, b, c):\n    while 1 if a else (b or c): break\n"
@@ -77,7 +77,7 @@ def test_7d61a405():
 
 
 def test_7d61a406():
-    """Example: [u for u in users if u.active], its filter
+    """Example: [u for u in users if u.active], its filter.
     The filter's arms, keep and drop, have no code, so are placed nowhere;
     its fold is its predicate, placed at its code."""
     source = "def active(users):\n    return [u for u in users if u.active]\n"
@@ -86,7 +86,7 @@ def test_7d61a406():
 
 
 def test_7d61a407():
-    """Example: guard, an if with no else, returning early
+    """Example: guard, an if with no else, returning early.
     An if with no else arm has no else keyword to name."""
     source = "def guard(a):\n    if a:\n        return 0\n    return 1\n"
     assert _fold(source, "k.py:2:4", "if")[0]["else"] is None

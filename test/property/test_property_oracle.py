@@ -56,7 +56,7 @@ def test_b61d3f01(tmp_path):
     """Every function FunctionGrammar generates from SEEDS, called with
     spies on every combination of its leaves' values, returns or raises,
     and logs each leaf and statement, in order, exactly as it does compiled
-    plainly: path coverage evaluates no leaf twice, skips none, runs none
+    plainly. Path coverage evaluates no leaf twice, skips none, runs none
     out of order, and skips no statement."""
     _assert_runs_as_plainly(_generated(tmp_path), tmp_path)
 
@@ -78,11 +78,11 @@ def _assert_runs_as_plainly(generated, root):
 
 
 def test_b61d3f02(tmp_path):
-    """Every function FunctionGrammar generates from SEEDS, called with
-    spies on every combination of its leaves' values: the paths each
+    """Every function FunctionGrammar generates from SEEDS is called with
+    spies on every combination of its leaves' values. The paths that each
     decision took, as the oracle derives them from each call's trace, are
     counted in path_coverage.json exactly, decision by decision, and the
-    runs of each statement the marks say ran, in reached."""
+    runs of each statement that the marks say ran, in reached."""
     _assert_counted_exactly(_generated(tmp_path), tmp_path)
 
 

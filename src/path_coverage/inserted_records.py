@@ -66,8 +66,8 @@ def _key(frame):
 
 @dataclass(frozen=True)
 class Leaf:
-    """A leaf's record: the actions its outcome logs, falsy or truthy, and
-    whether only its truth is tested, so its call gives that back."""
+    """A leaf's record: the actions that its outcome logs, falsy or truthy;
+    and whether only its truth is tested, so that its call gives that back."""
 
     falsy: tuple
     truthy: tuple
@@ -85,8 +85,8 @@ class Leaf:
 
 @dataclass(frozen=True)
 class Mark:
-    """A record statement's record, or a call's that only says the code it
-    wraps ran: the actions it logs."""
+    """A record statement's record, or a call's that only reports a run of
+    the code that it wraps: the actions it logs."""
 
     actions: tuple
 
@@ -335,10 +335,10 @@ class _Inserter(ast.NodeTransformer):
 
     def _listed(self, items, parent, field):
         """items, the list parent holds as field, each wrapped as a child
-        is; a reach's record statement before each statement counted; a
-        match's, saying no case was taken, after it; and first in a body,
-        a function's entry's, after its docstring, or a case's, saying its
-        pattern matched, when it has no guard."""
+        is, with a reach's record statement before each statement counted
+        and a match's, saying no case was taken, after it. First in a body
+        is a function's entry's, after its docstring, or a case's, saying
+        its pattern matched, when it has no guard."""
         found = []
         for item in items:
             found.extend(self._item_records(item, parent))
@@ -360,8 +360,8 @@ class _Inserter(ast.NodeTransformer):
         return []
 
     def _unmatched_marks(self, item):
-        """[the record statement saying no case of item was taken] when
-        item is a match whose records are inserted, left open; else []."""
+        """When item is a match whose records are inserted, left open, [the
+        record statement saying no case of item was taken]; else []."""
         if isinstance(item, ast.Match) and span(item) in self.matches and manifest.left_open(item):
             shape, cases = self.matches[span(item)]
             return [self._mark(item, Unmatched(shape, tuple(pattern for pattern, _ in cases)))]
@@ -401,10 +401,10 @@ class _Inserter(ast.NodeTransformer):
 
     def _wrapped(self, child, parent):
         """child, held by parent, in each call that makes a record of it,
-        innermost first: a leaf's; a for's iterable's; a while's test's,
-        each true run a pass, a false one the loop's end; a block call's,
-        its element's or its first iterable's; or a match's subject's; else
-        child unchanged."""
+        innermost first; else child unchanged. Those calls are a leaf's; a
+        for's iterable's; a while's test's, each true run a pass, a false
+        one the loop's end; a block call's, its element's or its first
+        iterable's; or a match's subject's."""
         if not isinstance(child, ast.expr):
             return child
         wrapped = self._loop_wrapped(child, self._leaf_wrapped(child, parent))
@@ -434,8 +434,8 @@ class _Inserter(ast.NodeTransformer):
     def _loop_wrapped(self, child, wrapped):
         """wrapped, child as wrapped so far, in the call that records a
         for's items when child is its iterable, and in the one that
-        records a while's passes and end when child is its test, each
-        run of a test counted first when the while is counted. No
+        records a while's passes and end when child is its test. Each
+        run of a test is counted first when the while is counted. No
         expression is both a for's iterable and a while's test."""
         at = span(child)
         if at in self.loops:
@@ -485,7 +485,7 @@ class _Inserter(ast.NodeTransformer):
         """True when only node's truth is tested, as the test of an if, a
         while, a conditional expression, a not, a filter or a guard,
         through any and/or or conditional expression's arm holding
-        it, whose value it may be; False when its value may be used."""
+        it, whose value it may be. False when its value may be used."""
         while True:
             parent = self.parents.get(node)
             if manifest.tested_by(node, parent):
@@ -517,10 +517,10 @@ def _docstring(body):
 
 def instrumented(text, name, path, evaluations, compiler, kept, mode):
     """(code, record, source) of text, the source of the file path, named
-    name as decisions name it, kept the line numbers measured: its
-    source_map.Source; its parse with the records mode inserts, logging on
-    evaluations, compiled by compiler; and the function the inserted calls
-    call, which the module must bind as NAME."""
+    name as decisions name it, with kept the line numbers measured. They
+    are its source_map.Source; its parse with the records mode inserts,
+    logging on evaluations, compiled by compiler; and the function the
+    inserted calls call, which the module must bind as NAME."""
     source = Source(text, name, kept)
     recorder = Recorder(evaluations)
     code = compiler(rewrite(ast.parse(text), source, recorder, mode), path)

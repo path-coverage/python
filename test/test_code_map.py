@@ -31,7 +31,7 @@ def _tables(source):
 
 def _branches(table):
     """table's branches in offset order, each (its left actions, its right
-    actions), each action as _said gives it."""
+    actions). Each action is as _said gives it."""
     return [
         ([_said(a) for a in table.left[offset]], [_said(a) for a in table.right[offset][1]])
         for offset in sorted(table.left)
@@ -56,9 +56,9 @@ FEE = (
 
 
 def test_7b20d401():
-    """Example: fee, an if of an and, an if, and a return
+    """Example: fee, an if of an and, an if, and a return.
     Each branch gives its leaf's outcome, and the if's predicate's when it
-    decides it; the and's last leaf, order.paid, is counted by the call
+    decides it. The and's last leaf, order.paid, is counted by the call
     around it, so its branch gives the if's predicate's alone. The return
     is reached, and fee's entry counted; each other statement is counted
     where it starts, as no step of fee's way."""
@@ -80,7 +80,7 @@ def test_7b20d401():
 
 
 def test_7b20d402():
-    """Example: fee's first branch
+    """Example: fee's first branch.
     A right branch counts only when it goes where its jump goes, as
     Python 3.14 also reports a right branch from a loop's end it did not
     take."""
@@ -106,12 +106,12 @@ CHECK = (
 
 def test_7b20d403():
     """Example: if not items, if x is None, if 0 < t < 3 or (w := x), and
-    t = (0 < t < 3) or w
-    A not flips the outcome its branch tests; is None is tested as its own
-    jump. A chained comparison tested as a jump tells from its first jump
-    only when false, from its last both ways; one whose value is tested
-    later, as an and/or's operand whose value is used, tells nothing from
-    its first jump, as its value's own test tells the outcome once."""
+    t = (0 < t < 3) or w.
+    A not flips the outcome its branch tests. An is None is tested as its
+    own jump. A chained comparison tested as a jump tells from its first
+    jump only when false, from its last both ways. One whose value is
+    tested later, as an and/or's operand whose value is used, tells nothing
+    from its first jump, as its value's own test tells the outcome once."""
     check = _tables(CHECK)["check"]
     assert _branches(check) == [
         ([("Outcome", "k.py:2:4", 0, True)], [("Outcome", "k.py:2:4", 0, False)]),
@@ -133,11 +133,11 @@ MEMBER = (
 
 def test_7b20d404():
     """Example: ok = member and vip, either = member or vip, and return 5
-    if either and not ok else 7
-    Each and/or's first leaf is tested by a branch; its last, vip and not
-    ok, counted by the call around it, so the branch testing not ok gives
-    the ternary's predicate's outcome alone. Each statement is counted
-    where it starts, the return too, its row a decision."""
+    if either and not ok else 7.
+    Each and/or's first leaf is tested by a branch. Its last, vip and not
+    ok, is counted by the call around it, so the branch testing not ok
+    gives the ternary's predicate's outcome alone. Each statement is
+    counted where it starts, the return too, its row a decision."""
     member = _tables(MEMBER)["member"]
     assert _branches(member) == [
         ([("Outcome", "k.py:2:16", 0, True)], [("Outcome", "k.py:2:16", 0, False)]),
@@ -149,9 +149,9 @@ def test_7b20d404():
 
 
 def test_7b20d406():
-    """Example: if a if b else True, then if 0 and a
+    """Example: if a if b else True, then if 0 and a.
     The if's predicate, a conditional expression, and 0, a literal, are
-    counted by the calls around them, so their branches give only the
+    counted by the calls around them. So their branches give only the
     outcomes of the leaves holding them: the ternary's test b's, and the
     second if's predicate's when 0 is false."""
     f = _tables("def f(a, b):\n    if a if b else True:\n        return 1\n    if 0 and a:\n        return 2\n    return 3\n")["f"]
@@ -163,8 +163,8 @@ def test_7b20d406():
 
 
 def test_7b20d407():
-    """Example: size's match, its last case matching anything
-    Its first pattern's start opens an evaluation; reaching a case's
+    """Example: size's match, its last case matching anything.
+    Its first pattern's start opens an evaluation. Reaching a case's
     guard, or its body when it has none, matches its pattern; its guard's
     branch gives the guard's outcome; no pattern's own branch gives
     anything."""
@@ -193,8 +193,8 @@ GUARDED_FIRST_CASE_MARKS = [
 
 
 def test_7b20d408():
-    """Example: label's match, no case of which matches anything
-    Leaving the last case's pattern unmatched leaves the match with no
+    """Example: label's match, no case of which matches anything.
+    With the last case's pattern unmatched, the match is left with no
     case taken, there where the code after the match starts."""
     label = _tables(KIND)["label"]
     assert _marks(label) == [
@@ -206,7 +206,7 @@ def test_7b20d408():
 
 def test_7b20d40f():
     """Example: first_small, a match the last statement of its for's body,
-    its one case returning
+    its one case returning.
     Python tests the pattern by jumping into the case's body when it
     matches, and going on, back to the loop's head, when it does not. No
     case is taken where the pattern's failure goes, the instruction after
@@ -227,10 +227,10 @@ LATE = "def any_late(orders):\n    return any(o.late for o in orders)\n"
 
 
 def test_7b20d409():
-    """Example: return any(o.late for o in orders)
-    Python runs any of a generator in the caller: a check that any is the
-    builtin begins it, its loop's each item and its end, and its test of
-    each answer, which ends it when it decides."""
+    """Example: return any(o.late for o in orders).
+    Python runs any of a generator in the caller. A check that any is the
+    builtin begins it; its loop gives each item and its end; and its test
+    of each answer ends it when it decides."""
     tables = _tables(LATE)
     assert _branches(tables["any_late"]) == [
         ([("Begin", "k.py:2:11")], []),
@@ -241,10 +241,10 @@ def test_7b20d409():
 
 
 def test_7b20d40b():
-    """Example: return any(o.late for o in orders)
+    """Example: return any(o.late for o in orders).
     While its instructions are monitored too, Python 3.14 reports a left
     branch from the NOT_TAKEN after its jump, and a loop's end from the
-    POP_ITER after its END_FOR, so each is found there as well."""
+    POP_ITER after its END_FOR. Each is found there as well."""
     module = compile(LATE, "k.py", "exec")
     late = module.co_consts[0]
     table = code_map.tables(module, source_map.Source(LATE, "k.py", scopes.whole(LATE)))[late]
@@ -276,17 +276,17 @@ SHAPES = (
 
 def test_7b20d40c():
     """Example: a filter testing the item it was just given, an and over
-    each item, a class pattern, an if of a ternary, a write to no name, a
-    filter testing the item is not None, an and reading a name written
-    just before it on its line, and an and in a returned walrus
+    each item, a class pattern, an if of a ternary. Then a write to no
+    name, a filter testing the item is not None, an and reading a name
+    written just before it on its line, and an and in a returned walrus.
     Python fuses a name's write and its next read into one instruction
-    placed at the write, so the read is found by its name: in a
-    comprehension, in what reads first after the write, its filters, then
-    its element; else inside what the next instruction reads. A pattern's
-    test of None gives nothing; the if's predicate, a ternary, is counted
-    by the call around it, so only the ternary's test is a branch. Each
-    list comprehension, run in the function's frame, is a loop: its item
-    given, a pass, its items done, its end."""
+    placed at the write, so the read is found by its name. In a
+    comprehension, it is in what reads first after the write, its filters,
+    then its element; else it is inside what the next instruction reads. A
+    pattern's test of None gives nothing; the if's predicate, a ternary, is
+    counted by the call around it, so only the ternary's test is a branch.
+    Each list comprehension, run in the function's frame, is a loop: its
+    item given, a pass, its items done, its end."""
     tables = _tables(SHAPES)
     assert _branches(tables["<genexpr>"]) == [([("Outcome", "k.py:2:36", 0, False)], [("Outcome", "k.py:2:36", 0, True)])]
     assert _branches(tables["shapes"]) == [
@@ -310,7 +310,7 @@ READY = (
 
 
 def test_7b20d40d():
-    """Example: match kata: case _ if started, then a return after it
+    """Example: match kata: case _ if started, then a return after it.
     Its one case matches anything but for its guard, whose outcome ends
     every evaluation, so no mark is needed where no case is taken."""
     ready = _tables(READY)["ready"]
@@ -320,9 +320,9 @@ def test_7b20d40d():
 
 def test_7b20d40e():
     """Example: a match whose last case, 2 | _, only raises, after a case
-    whose body is an if that raises
-    Python copies the raise to each of the last pattern's alternatives, so
-    the case is reached, and its raise run, at each copy; the first case's
+    whose body is an if that raises.
+    Python copies the raise to each of the last pattern's alternatives. So
+    the case is reached, and its raise run, at each copy. The first case's
     body is reached once, though its if's false branch lands back inside
     it."""
     marks = [action for actions in _marks(_tables(COPIED)["run"]) for action in actions]
@@ -336,7 +336,7 @@ def test_7b20d40e():
 
 
 def test_7b20d40a():
-    """Example: a decorated function, f, and a lambda
+    """Example: a decorated function, f, and a lambda.
     A function's entry is counted by its def's decision, decorators or
     not; a lambda's is not counted, as it has no flow."""
     tables = _tables("import functools\n\n@functools.cache\ndef f(a):\n    return lambda: a\n")

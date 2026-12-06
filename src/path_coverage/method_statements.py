@@ -25,10 +25,11 @@ from .manifest import found as manifest_found
 @dataclass(frozen=True)
 class Statement:
     """One row of a function's flow, a top-level statement or a decision at its
-    top: where it starts, its column in UTF-8 bytes, as ast counts it, and in
-    characters, as the reports give it; its top, what it is as written, eg =
-    for a write; how many paths it has; the name of its decision, None when it
-    is no decision; and its own name, by where it is, eg "k.py:2:4"."""
+    top. It holds where it starts, its column in UTF-8 bytes, as ast counts
+    it, and in characters, as the reports give it. It holds its top, what it
+    is as written, eg = for a write, and how many paths it has. It holds the
+    name of its decision, None when it is no decision, and its own name, by
+    where it is, eg "k.py:2:4"."""
 
     line: int
     column: int
@@ -77,10 +78,10 @@ def lasts(source, path):
 
 def loops(source, path):
     """{def decision: the names of its loops} for each function in source,
-    in source order, each a for statement or a generator of a list, set or
-    dict comprehension its own calls run, named by its for keyword; none
-    inside a nested def, class, lambda or generator expression, whose code
-    runs in a frame of its own. Example: {"k.py:1:0": ["k.py:3:4"]}."""
+    in source order. Each is a for statement or a generator of a list, set
+    or dict comprehension that its own calls run, named by its for keyword.
+    There are none inside a nested def, class, lambda or generator
+    expression, whose code runs in a frame of its own. Example: {"k.py:1:0": ["k.py:3:4"]}."""
     columns = Columns(source)
     found = {}
     for decision, (node, _) in collected(source, path).items():
@@ -108,9 +109,9 @@ def _own_loops(function):
 
 def reaches(source, path):
     """The names of where runs are counted, in every function in source, in
-    source order: each function's entry, by its def's decision, so its calls are
-    counted, then each of its rows that is no decision, where its statement
-    starts, eg ["k.py:2:0", "k.py:3:4"]."""
+    source order. First comes each function's entry, by its def's decision,
+    so its calls are counted. Then comes each of its rows that is no
+    decision, named where its statement starts, eg ["k.py:2:0", "k.py:3:4"]."""
     return [
         name
         for decision, rows in of(source, path).items()
@@ -119,9 +120,9 @@ def reaches(source, path):
 
 
 def counted(source, path):
-    """The names of the statements of every function in source whose runs
-    are counted with no step of a way, as reaches does not name them, in
-    source order, function by function, eg ["k.py:3:4"]. With reaches, they
+    """The names of the statements that reaches does not name, in source order,
+    function by function, eg ["k.py:3:4"]: those of every function in source
+    whose runs are counted with no step of a way. With reaches, they
     tell the tests that run any line of a function."""
     columns = Columns(source)
     reached = set(reaches(source, path))
@@ -134,10 +135,10 @@ def counted(source, path):
 
 
 def _own_statements(function):
-    """The statements of function's body its own frame runs, in source
-    order: those in its arms, loops, withs, trys and matches too, but none
-    in the body of a def or class inside it, which runs in a frame of its
-    own."""
+    """The statements of function's body that its own frame runs, in source
+    order. Those in its arms, loops, withs, trys and matches are among them,
+    but none in the body of a def or class inside it, which runs in a frame
+    of its own."""
     found = []
     waiting = list(body_of(function))
     while waiting:
@@ -178,7 +179,7 @@ def _top_row(lines, name, condition):
 def top_level(source, path, paths):
     """[taken, possible] of the paths of the decisions in source on no
     function's flow, as top_rows gives them; paths as result.paths gives
-    them. Example: RATE = 2 if FAST else 1, its then taken, gives [1, 2]."""
+    them. Example: RATE = 2 if FAST else 1, with its then taken, gives [1, 2]."""
     names = [row.decision for row in top_rows(source, path)]
     return path_totals.alone({name: paths[name] for name in names})
 
@@ -229,10 +230,10 @@ def complexity(rows):
 
 
 def taken(rows, paths, reached=None):
-    """How many paths of each row were taken: for a decision's row, its paths
-    with a count, paths being as result.paths gives them; for any other
-    row, its 1 path when reached has a count for it, 0 when not, None, not
-    known, without reached. Example: an if row with only its then taken
+    """How many paths of each row were taken. For a decision's row it is its
+    paths with a count, paths being as result.paths gives them. For any other
+    row it is 1, its one path, when reached has a count for it, 0 when not,
+    and None, not known, without reached. Example: an if row with only its then taken
     gives 1."""
     return [
         _taken_decision(row, paths) if row.decision else None if reached is None else int(row.name in reached)
@@ -261,9 +262,9 @@ def collected(source, path):
 
 
 def body_of(node):
-    """The statements of node's body that might give a row, a function's
-    or a class's, a first statement that is a constant alone, eg its
-    docstring or ..., left out, as it runs no code."""
+    """The statements of node's body, a function's or a class's, that might
+    give a row. A first statement that is a constant alone, eg its docstring
+    or ..., is left out, as it runs no code."""
     body = node.body
     return body[1:] if runs_no_code(body[0]) else body
 
@@ -276,7 +277,7 @@ def runs_no_code(statement):
 
 def _top_of_decision(lines, line, column, condition):
     """The top of the decision named at line and column, a UTF-8 byte column,
-    in lines, its Condition condition: its operator, but for an if
+    in lines, its Condition condition. It is its operator, but for an if
     statement its keyword, if or elif, then /else when it has an else arm
     that is no elif, eg if/else."""
     if condition.operator != "if":
@@ -317,7 +318,7 @@ class _Rows:
 
     def __init__(self, path, source, found, nodes):
         """Names rows after path; found is the {decision: Condition} of source,
-        and nodes its {decision: the node it is}, a filter's being its test,
+        and nodes its {decision: the node that it is}, a filter's being its test,
         as manifest.found gives them, of the tree whose rows are found."""
         self.path = path
         self.columns = Columns(source)
@@ -329,10 +330,10 @@ class _Rows:
 
     def rows(self, function):
         """The Statement rows of function's body that shape a path, flat, in
-        the order written: each decision's, and each statement's that leaves
-        the function, as leaving decides it, as each cuts a path short; no
-        row for any other statement, whose one path tells the reader
-        nothing."""
+        the order written. There is one for each decision, and one for each
+        statement that leaves the function, as leaving decides it, as each
+        cuts a path short. There is no row for any other statement, whose
+        one path tells the reader nothing."""
         nodes = self._rows_in(body_of(function))
         return [self._row(node) for node in nodes if self._decision_of(node) or leaving.word(node)]
 
@@ -391,9 +392,9 @@ class _Rows:
     def _bodies_in(self, node):
         """(statements, None) for each body of statements in node, run 0 or
         more times or on a raise: a loop's, a with's, a class's, and a
-        try's parts; (None, node) for each lambda and comprehension; none in
-        a function, whose rows are its own flow's, nor in an arm, whose
-        rows follow its decision's."""
+        try's parts. (None, node) for each lambda and comprehension. There
+        are none in a function, whose rows are its own flow's, nor in an arm,
+        whose rows follow its decision's."""
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             return []
         if isinstance(node, UNSEEN):
@@ -411,11 +412,11 @@ class _Rows:
         return decisions_in + [row for head in heads for row in self._body_rows(head)]
 
     def _heads(self, node):
-        """node's children outside its arms and its bodies of statements:
-        an if's and a while's test, a match's subject and guards, a for's
-        target and items, a with's items, none of a try, a class's
-        decorators and bases, a comprehension's target, items and filters;
-        all of them for any other node."""
+        """node's children outside its arms and its bodies of statements.
+        They are an if's and a while's test, a match's subject and guards, a
+        for's target and items, a with's items, none of a try, a class's
+        decorators and bases, a comprehension's target, items and filters.
+        Any other node gives all of them."""
         if isinstance(node, (ast.If, ast.While)):
             return [node.test]
         elif isinstance(node, ast.Match):
@@ -443,8 +444,8 @@ class _Rows:
 
     def _decision_of(self, node):
         """The name of the decision that node is, eg "k.py:2:4" for an if
-        statement there, known by its node as the manifest found it; None
-        when node is no decision."""
+        statement there; it is known by its node, as the manifest found it.
+        It is None when node is no decision."""
         if isinstance(node, _Filter):
             return self.sited.get(("filter", node.test))
         return self.sited.get(("node", node))
@@ -464,10 +465,10 @@ class _Rows:
         )
 
     def _row(self, node):
-        """The Statement row of node, where it starts: a decision with as many
-        paths as its Condition has, its top its operator, an elif's elif; a
-        statement that leaves the function with 1, its top leaving's word
-        for it, return or raise."""
+        """The Statement row of node, where it starts. A decision has as many
+        paths as its Condition has, its top its operator, an elif's elif. A
+        statement that leaves the function has 1, its top leaving's word for
+        it, return or raise."""
         decision = self._decision_of(node)
         line, column = self._at(node)
         char_column = self.columns.char(line, column)
@@ -481,7 +482,7 @@ class _Rows:
 
 def _site(condition, node):
     """The key a decision is known by, condition its Condition and node its
-    node as manifest.found gives it: a filter's test is also the node of the
+    node as manifest.found gives it. A filter's test is also the node of the
     decision it may be, eg its and, so a filter is known by its test under a
     role of its own."""
     return ("filter", node) if condition.operator == "filter" else ("node", node)

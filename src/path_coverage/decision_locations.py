@@ -9,8 +9,8 @@ from .manifest import Arm, Condition
 def located(source, condition, tree):
     """tree with an "at" of [line, col, end_line, end_col] on it and on
     each of its operands, columns counted in characters, so the page can
-    mark them in the source: a condition's and an arm's from its extent, a
-    leaf's from where it is written."""
+    mark them in the source. A condition's and an arm's come from its
+    extent, a leaf's from where it is written."""
     operands = []
     for operand, node in zip(condition.operands, tree["operands"]):
         if isinstance(operand, Condition):
@@ -27,9 +27,9 @@ def located(source, condition, tree):
 
 def else_at(source, condition):
     """[line, col, line, col] of the else keyword of condition, an if, in
-    source, so hovering it can open its fold, as hovering its if does; None
-    for any other condition, an if with no else, or one whose else arm is an
-    elif, as an elif is a decision of its own."""
+    source, so hovering it can open its fold, as hovering its if does. It
+    is None for any other condition, for an if with no else, and for one
+    whose else arm is an elif, as an elif is a decision of its own."""
     arms = [operand for operand in condition.operands if isinstance(operand, Arm) and operand.kind == "else"]
     if condition.operator != "if" or not arms:
         return None

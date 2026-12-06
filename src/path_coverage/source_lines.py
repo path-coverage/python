@@ -26,10 +26,10 @@ def _marks(decisions, operands):
 
 
 def _spans_of(decisions, operands):
-    """[(span, status)] for each decision: from the line its code starts on,
-    which may be before the line it is named on, eg an or named at its
-    keyword on a line after its first operand's, to the line its last
-    operand ends on."""
+    """[(span, status)] for each decision. A span runs from the line its code
+    starts on to the line its last operand ends on. That first line may be
+    before the line it is named on, eg an or named at its keyword on a line
+    after its first operand's."""
     return [
         ((condition.extent[0], condition.leaves()[-1].end_line), _status_of(operands[decision]))
         for decision, condition in decisions.items()

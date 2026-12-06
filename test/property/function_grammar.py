@@ -125,10 +125,10 @@ class FunctionGrammar:
         self.held = held
 
     def source(self):
-        """The source of a module holding Stop, the error its raises raise,
-        and run, whose parameters are its leaves' then mark: two top-level
-        statements between t = 0 and its return of t, after one of HOLDERS
-        when held, each statement preceded by its mark."""
+        """The source of a module holding Stop, the error that its raises raise,
+        and run, whose parameters are its leaves' then mark. Its run holds two
+        top-level statements between t = 0 and its return of t, after one of
+        HOLDERS when held, each statement preceded by its mark."""
         top = {**FLAT, **NESTING}
         holder = [self.statement(HOLDERS)] if self.held else []
         return _marked(self.snippet("\n".join([*holder, *(self.statement(top) for _ in range(2))])))
@@ -207,7 +207,7 @@ class FunctionGrammar:
 
 def _marked(source):
     """source with each statement of run preceded by its mark, numbered in
-    the order written: on a line of its own at the statement's indent, or,
+    the order written. A mark goes on a line of its own at the statement's indent, or,
     for a statement sharing its line, eg the body of if p0(): return t,
     before it on that line. The first, t = 0, comes before t is set, so its
     mark gives no t."""

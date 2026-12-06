@@ -62,10 +62,10 @@ def _every_pass(namespace):
 
 @pytest.mark.parametrize("loop", WHILES.values(), ids=WHILES.keys())
 def test_7c4e1910(loop):
-    """Example: run, a while loop of each shape, its test a comparison, a
-    constant, an and, or, not, walrus or conditional expression, with an
-    else, a break, a continue, a return, nested loops, in a try or a
-    finally, making 0, 1 or 3 passes.
+    """Example: run, a while loop of each shape, making 0, 1 or 3 passes.
+    Its test is a comparison, a constant, an and, or, not, walrus or
+    conditional expression; it has an else, a break, a continue, a return
+    or nested loops, or sits in a try or a finally.
     Monitoring mode counts each pass and each end of a while, each
     decision's paths, each statement's runs and each call's ways exactly
     as rewrite mode does, its test's decisions stepping once per run of

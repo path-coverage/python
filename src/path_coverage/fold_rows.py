@@ -28,8 +28,8 @@ LEAVES = {True: ["", "leaves"], False: [""]}
 
 def rows(decision, colours=code_tokens.PLAIN):
     """The rows of decision's fold, a decision tree as
-    decision_locations.located gives it: its own row, naming its operator, or its label, eg if/else, each
-    path's count, and where its else keyword is, if it has one; then the
+    decision_locations.located gives it. First comes its own row, naming its operator, or its label, eg if/else, each
+    path's count, and where its else keyword is, if it has one. Then come the
     rows of its operands, the code of each coloured by colours, its file's,
     as code_tokens.colours gives them."""
     own = {
@@ -52,10 +52,10 @@ def values(cells, names=OUTCOMES):
 
 def shown(condition):
     """The operands of condition a fold shows: a ternary's arms, as its arms
-    are part of its one expression; for any other, eg an if or a filter, no
-    arm, as which arm a path takes follows from its predicate, but each
-    arm's body, and, for an arm that returns or raises, where paths leave
-    the function."""
+    are part of its one expression. For any other, eg an if or a filter, it
+    shows no arm, as the arm that a path takes follows from its predicate. It
+    shows each arm's body, and, for an arm that returns or raises, where paths
+    leave the function."""
     operands = condition["operands"]
     if condition["operator"] == "ternary":
         return operands
@@ -70,8 +70,9 @@ def shown(condition):
 
 def _leaving(arm):
     """{"leaves": return or raise, "cells", "at"} for arm when it leaves the
-    function, as its leaving says, cells marking the paths that took it, so
-    left the function, at where its code is; None for an arm that does not."""
+    function, as its leaving says; None for an arm that does not. Its cells
+    mark the paths that took it, so left the function, and its at is where
+    its code is."""
     word = arm["leaving"]
     return word and {"leaves": word, "cells": arm["cells"], "at": arm.get("at")}
 

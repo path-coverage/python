@@ -34,16 +34,16 @@ def _generated(held=False):
 def test_e3f1a702():
     """For every function FunctionGrammar generates from SEEDS, called on
     every combination of its leaves' values, path_coverage counts the same
-    in rewrite mode as in monitoring mode: each path of each decision, each
-    run of each statement, and each way of each call."""
+    in rewrite mode as in monitoring mode. It counts each path of each
+    decision, each run of each statement, and each way of each call."""
     _assert_modes_agree(_generated())
 
 
 def test_e3f1a703():
     """As e3f1a702, for every function FunctionGrammar generates held from
-    SEEDS: its first statement a while, a for, a try, or a try with a
-    finally, whose every copy Python compiles, for going on, returning and
-    raising, counts as its source does."""
+    SEEDS, its first statement a while, a for, a try, or a try with a
+    finally. Every copy of it that Python compiles, for going on, returning
+    and raising, counts as its source does."""
     _assert_modes_agree(_generated(held=True))
 
 

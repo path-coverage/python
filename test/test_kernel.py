@@ -121,7 +121,7 @@ def _taken(tt, tf, f):
 
 def test_e5a70c01(tmp_path, capsys):
     """Example: trail_id in trails and trails[trail_id]["new"], called
-    with a new trail, then with no trails
+    with a new trail, then with no trails.
     A covered module imported after start is instrumented.
     The report at exit writes every decision's counts and paths as JSON.
     Each path has its count, and each leaf its line:col span.
@@ -203,7 +203,7 @@ def test_e5a70c01(tmp_path, capsys):
 
 def test_e5a70c17(tmp_path, capsys):
     """Example: trail_id in trails and trails[trail_id]["new"], called
-    with a new trail
+    with a new trail.
     The report at exit writes the source report beside the JSON report:
     each covered file's lines, all 6 of single_and_trails.py's, and its
     decisions, and each flow row's top coloured, and here."""
@@ -240,7 +240,7 @@ def test_e5a70c02(tmp_path, capsys):
 
 def test_e5a70c04(tmp_path, capsys):
     """Example: an xdist worker taking two of the and's paths, and the
-    main run none
+    main run none.
     A part run writes only its own part file.
     The main run clears stale parts as it starts.
     At exit it adds every part's counts, paths and ways to its own.
@@ -343,7 +343,7 @@ def _member_fee_report(coverage_dir, **settings):
 
 def test_e5a70c0a(tmp_path, capsys):
     """Example: fee, a write, if member, if big and a return, called once
-    with member and not big
+    with member and not big.
     Each call of fee is counted, as its entry reached, and each run of
     each statement of fee, so the tests that run any of its lines are
     known: big's arm's write is never run, so not reached.
@@ -367,7 +367,7 @@ def test_e5a70c0a(tmp_path, capsys):
 
 
 def test_e5a70c0b(tmp_path):
-    """Example: measure=["decisions", "methods"]
+    """Example: measure=["decisions", "methods"].
     Every run measures paths alone and combined.
     So there is no measure to choose, and the setting is refused."""
     refusal = _refusal(
@@ -401,7 +401,7 @@ def _collector(runs):
 
 def test_e5a70c0c(tmp_path, capsys):
     """Example: report=["post"] to a collector, then report of the runs it
-    saved
+    saved.
     At exit the run POSTs its JSON report to the collector, printing
     nothing.
     report merges every saved run's counts and reaches, then runs the
@@ -457,7 +457,7 @@ def _rewritten_run_refusal(tmp_path, field, value):
 
 def test_e5a70c12(tmp_path, capsys):
     """Example: report of a run whose JSON names kinds chain, choice and
-    contains, as a version measuring contains would write it
+    contains, as written by a version measuring contains.
     Runs measuring other kinds list a decision's paths differently.
     So report refuses it, naming the run, and writes no report."""
     run, refusal = _rewritten_run_refusal(tmp_path, "kinds", ["chain", "choice", "contains"])
@@ -481,7 +481,7 @@ def test_e5a70c1a(tmp_path, capsys):
 
 def test_e5a70c1b(tmp_path, capsys):
     """Example: report of a run whose JSON names Python 3.12.0 under
-    "measured_by", as another Python would write it
+    "measured_by", as another Python would write it.
     Another version of a tool can find a file's decisions or paths
     differently, so report refuses it, naming the run, rather than credit
     one path's count to another, and writes no report."""
@@ -492,7 +492,7 @@ def test_e5a70c1b(tmp_path, capsys):
 
 
 def test_e5a70c35(tmp_path, capsys):
-    """Example: the JSON report of a run started with no events mode
+    """Example: the JSON report of a run started with no events mode.
     It names the mode its events came from, "monitoring", the default, as
     each mode can count a decision's paths differently."""
     report = json.loads(_unknown_trail_run(tmp_path).read_text())
@@ -502,7 +502,7 @@ def test_e5a70c35(tmp_path, capsys):
 
 def test_e5a70c36(tmp_path, capsys):
     """Example: report,in monitoring mode, of a run whose JSON names
-    "rewrite" under "events"
+    "rewrite" under "events".
     Runs measured in different modes can count a decision's paths
     differently, so report refuses it, naming the run and its mode, and
     writes no report."""
@@ -513,7 +513,7 @@ def test_e5a70c36(tmp_path, capsys):
 
 
 def test_e5a70c37(tmp_path):
-    """Example: events="trace"
+    """Example: events="trace".
     An unknown events mode is refused by name, listing the modes."""
     refusal = _refusal(ValueError, root=PROJECTS / "never_imported", cover=["src/*.py"], coverage_dir=tmp_path, events="trace")
     assert refusal == "unknown events mode 'trace'; the events modes are: monitoring, rewrite"
@@ -534,7 +534,7 @@ def _single_and_report(env, coverage_dir):
 
 def test_e5a70c38(tmp_path, capsys):
     """Example: single_and_trails.is_new called three ways, started from
-    PATH_COVERAGE_EVENTS=rewrite, then with no PATH_COVERAGE_EVENTS
+    PATH_COVERAGE_EVENTS=rewrite, then with no PATH_COVERAGE_EVENTS.
     The rewrite mode's report names its mode, and, but for that, is the
     monitoring mode's: every count, path, flow and way the same."""
     rewritten = _single_and_report({"EVENTS": "rewrite"}, tmp_path / "rewrite")
@@ -566,9 +566,9 @@ def test_e5a70c3e(tmp_path):
 
 def test_e5a70c3f(tmp_path, capsys):
     """Example: single_and_trails.is_new called once, its run reported
-    on with loops on and max_paths 8
-    The report's JSON names the loops and max_paths it was made with, so
-    a reader of the JSON alone, a person or an AI, knows them."""
+    on with loops on and max_paths 8.
+    The report's JSON names the loops and max_paths that it was made
+    with. So a reader of the JSON alone, a person or an AI, knows them."""
     run = _unknown_trail_run(tmp_path / "run", report=[])
     settings = {"root": PROJECTS / "single_and", "cover": ["src/**/*.py"], "report": []}
     path_coverage.report(**settings, coverage_dir=tmp_path / "reported", runs=[run], loops=True, max_paths=8)
@@ -579,7 +579,7 @@ def test_e5a70c3f(tmp_path, capsys):
 
 def test_e5a70c41(tmp_path):
     """Example: single_and_trails.is_new, 3 paths, called once by a run
-    started with max_paths 1
+    started with max_paths 1.
     A run's own report is made with the max_paths it was started with,
     naming it, and a function with more paths lists none of its ways."""
     reported = json.loads(_unknown_trail_run(tmp_path, report=[], max_paths=1).read_text())
@@ -591,7 +591,7 @@ def test_e5a70c41(tmp_path):
 def test_e5a70c40(tmp_path, events):
     """Example: ship, an if on express, then an if on log.verbose between
     # path: disable and # path: enable, then a return, called once,
-    express and verbose, measured in each events mode
+    express and verbose, measured in each events mode.
     Lines between the comments are not analysed, though they run: the
     report has no decision there, ship's flow no row there, and its 2
     ways are its first if's, the call covering the true one."""
@@ -619,7 +619,7 @@ def test_e5a70c40(tmp_path, events):
 
 
 def test_e5a70c0d(tmp_path):
-    """Example: report=["post"] with no collector
+    """Example: report=["post"] with no collector.
     The post reporter needs a collector to send to, so it is refused."""
     refusal = _refusal(ValueError, root=PROJECTS / "single_and", cover=["src/**/*.py"], coverage_dir=tmp_path, report=["post"])
     assert refusal == "the post reporter needs a collector url"
@@ -627,7 +627,7 @@ def test_e5a70c0d(tmp_path):
 
 def test_e5a70c0e(tmp_path, capsys):
     """Example: cover src/*.py, skip src/*_policies.py, once as skip=,
-    once as PATH_COVERAGE_SKIP
+    once as PATH_COVERAGE_SKIP.
     A file a skip glob matches is not covered, though a cover glob
     matches it too.
     So never_imported_policies.py is not reported, not even as never
@@ -645,8 +645,8 @@ def test_e5a70c0e(tmp_path, capsys):
 
 def _is_public_twice(project, start, *args, **settings):
     """A run, started by start with args and settings, that imports
-    never_imported_flows.py and calls is_public twice, taking two of its
-    three paths, then reports; never_imported_policies.py is never
+    never_imported_flows.py, calls is_public twice, taking two of its
+    three paths, and then reports. never_imported_policies.py is never
     imported."""
     with _measured(start, *args, **settings):
         flows = _imported(project, "never_imported_flows")
@@ -657,7 +657,7 @@ def _is_public_twice(project, start, *args, **settings):
 def test_e5a70c0f(tmp_path, capsys):
     """Example: report=["summary"], no groups, flows taking both of its 2
     paths and policies neither of its 2, each an and/or returned, so its
-    last operand no leaf
+    last operand no leaf.
     The summary reporter prints the paths taken of all possible alone,
     then combined, over every covered file."""
     project = PROJECTS / "never_imported"
@@ -670,7 +670,7 @@ def test_e5a70c0f(tmp_path, capsys):
 
 def test_e5a70c10(tmp_path, capsys):
     """Example: groups flows and policies, report summary, once as
-    groups=, once as PATH_COVERAGE_GROUPS
+    groups=, once as PATH_COVERAGE_GROUPS.
     The summary prints each group as a heading, its totals indented under
     it, with no total over every group.
     The JSON report's totals hold each group's own totals too.
@@ -709,7 +709,7 @@ def test_e5a70c10(tmp_path, capsys):
 
 
 def test_e5a70c11(tmp_path):
-    """Example: group shop, fee called once
+    """Example: group shop, fee called once.
     Each group's JSON totals have a combined total too."""
     report = _member_fee_report(tmp_path, report=[], groups={"shop": ["src/*_shop.py"]})
     assert report["totals"]["groups"] == {
@@ -719,11 +719,11 @@ def test_e5a70c11(tmp_path):
 
 def test_e5a70c18(tmp_path, capsys):
     """Example: return "café" if a and b else "x", é one character of two
-    bytes, called once
-    Every column the reports give counts characters, as the leaf spans
-    do: the conditional is named at its if, column 18, the and at its
-    keyword, column 23, and the return's two rows, its two decisions, are
-    at the same columns."""
+    bytes, called once.
+    Every column that the reports give counts characters, as the leaf
+    spans do. The conditional is named at its if, column 18, the and at
+    its keyword, column 23, and the return's two rows, its two decisions,
+    are at the same columns."""
     _written_src(tmp_path, "cafe_label.py", 'def label(a, b):\n    return "café" if a and b else "x"\n')
     with _measured_written(tmp_path):
         assert _imported(tmp_path, "cafe_label").label(True, True) == "café"
@@ -736,10 +736,10 @@ def test_e5a70c18(tmp_path, capsys):
 
 def test_e5a70c19(tmp_path):
     """Example: match kata: case _ if started: return "ready", then return
-    "waiting", called once started and once not
+    "waiting", called once started and once not.
     A last case of _ with a guard does not match anything: when its guard
     is false no case is taken, a path of its own. So both paths are taken
-    once, the one where nothing matched included, and there are no gaps."""
+    once, including the one where nothing matched, and there are no gaps."""
     _written_src(
         tmp_path,
         "guarded_gate.py",
@@ -803,7 +803,7 @@ def _ordered(tmp_path, report, groups={}, cover="src/orders.py::Order.ship"):
 
 def test_e5a70c1c(tmp_path):
     """Example: cover src/orders.py::Order.ship of ORDERS, an Order whose
-    ship holds a nested carrier, beside Order.total and a function refund
+    ship holds a nested carrier, beside Order.total and a function refund.
     A cover glob's ::qualname keeps only the decisions and flows inside
     that scope, a def nested in it included: ship's if and and, and
     carrier's conditional. total's and refund's are not measured, nor
@@ -831,7 +831,7 @@ def test_e5a70c1c(tmp_path):
 
 
 def test_e5a70c23(tmp_path, capsys):
-    """Example: cover src/orders.py::Order.ship of ORDERS
+    """Example: cover src/orders.py::Order.ship of ORDERS.
     The gaps printed are ship's and carrier's only."""
     _ordered(tmp_path, ["gaps"])
     assert capsys.readouterr().out == (
@@ -843,7 +843,7 @@ def test_e5a70c23(tmp_path, capsys):
 
 
 def test_e5a70c24(tmp_path, capsys):
-    """Example: cover src/orders.py::Order.ship of ORDERS
+    """Example: cover src/orders.py::Order.ship of ORDERS.
     The summary's totals count ship's and carrier's paths only."""
     _ordered(tmp_path, ["summary"])
     assert capsys.readouterr().out == ("Paths alone: 3 / 7 (42.86%)\nPaths combined: 4 / 9 (44.44%)\n")
@@ -851,7 +851,7 @@ def test_e5a70c24(tmp_path, capsys):
 
 def test_e5a70c25(tmp_path):
     """Example: cover src/orders.py::Order.ship of ORDERS, in a group
-    orders of src/orders.py
+    orders of src/orders.py.
     A group's totals count only the scope's paths: ship's and carrier's,
     3 of 7 alone, 4 of 9 combined, as the run's own totals do."""
     report = _ordered(tmp_path, [], {"orders": ["src/orders.py"]})
@@ -871,11 +871,11 @@ def test_e5a70c25(tmp_path):
     ],
 )
 def test_e5a70c28(tmp_path, cover, refusal):
-    """Example: covers mistyped beside src/orders.py of ORDERS
+    """Example: covers mistyped beside src/orders.py of ORDERS.
     A cover whose glob matches no file, or whose qualname is not names
     joined by dots, is refused at start, naming it, never measuring less
-    than asked: one colon, a stray name after a comma, a space, an empty
-    or ::-joined or dot-ended qualname."""
+    than asked. The mistyped covers hold one colon, a stray name after a
+    comma, a space, or an empty or ::-joined or dot-ended qualname."""
     _written_src(tmp_path, "orders.py", ORDERS)
     assert _refusal(ValueError, root=tmp_path, cover=["src/orders.py::Order.ship", cover], coverage_dir=tmp_path) == refusal
 
@@ -883,7 +883,7 @@ def test_e5a70c28(tmp_path, cover, refusal):
 @pytest.mark.parametrize("skip", ["src/migrations/*.py", "lib/*.py"])
 def test_e5a70c29(tmp_path, skip):
     """Example: cover src/*.py of ORDERS in src/orders.py, beside
-    lib/rates.py, with a skip of a missing dir or of an uncovered file
+    lib/rates.py, with a skip of a missing dir or of an uncovered file.
     A skip glob matching no covered file is refused at start, naming it,
     as it skips nothing, so is a mistake."""
     _written_src(tmp_path, "orders.py", ORDERS)
@@ -895,7 +895,7 @@ def test_e5a70c29(tmp_path, skip):
 
 def test_e5a70c2a(tmp_path):
     """Example: cover src/*.py of ORDERS in src/orders.py, with a group
-    billing of src/billing/*.py
+    billing of src/billing/*.py.
     A group glob matching no covered file is refused at start, naming the
     group and the glob, as the group could only ever total 0 / 0."""
     _written_src(tmp_path, "orders.py", ORDERS)
@@ -921,10 +921,11 @@ def test_e5a70c2a(tmp_path):
     ],
 )
 def test_e5a70c2b(tmp_path, variable, value, refusal):
-    """Example: PATH_COVERAGE_* lists mistyped, over never_imported
+    """Example: PATH_COVERAGE_* lists mistyped, over never_imported.
     A list variable set with an empty entry (a stray or trailing comma,
     or set to ''), or a group entry that is not a name and a glob, is
-    refused at start, naming the variable and its value; never dropped."""
+    refused at start, naming the variable and its value. It is never
+    dropped."""
     env = _env(PROJECTS / "never_imported", "src/*.py", tmp_path)
     with pytest.raises(ValueError) as refused:
         path_coverage.start_from_env({**env, variable: value}, on_exit=lambda report: None)
@@ -943,7 +944,7 @@ def test_e5a70c2b(tmp_path, variable, value, refusal):
     ],
 )
 def test_e5a70c2c(tmp_path, settings, refusal):
-    """Example: start's lists mistyped, over never_imported
+    """Example: start's lists mistyped, over never_imported.
     An empty cover, an empty entry in cover, skip or a group's globs, a
     group with no globs, or a group with no name, is refused at start,
     naming it, as each would quietly measure or total less than asked."""
@@ -951,7 +952,7 @@ def test_e5a70c2c(tmp_path, settings, refusal):
 
 
 def test_e5a70c27(tmp_path):
-    """Example: cover src/orders.py::Order.ship of ORDERS
+    """Example: cover src/orders.py::Order.ship of ORDERS.
     The source report shows all 14 of the file's lines, but only the
     scope's decisions, ship's and carrier's, so total's and refund's
     show as plain code."""
@@ -967,7 +968,7 @@ def test_e5a70c27(tmp_path):
 def test_e5a70c26(tmp_path):
     """Example: report,covering src/orders.py::Order.ship, the JSON
     report of a run that covered ORDERS whole, calling ship, total and
-    refund
+    refund.
     The merged report keeps only the scope: its decisions, totals and
     reached are ship's and carrier's, though the run counted total's and
     refund's too."""
@@ -1006,7 +1007,7 @@ SIZE_PROPERTY = (
 
 def test_e5a70c1d(tmp_path):
     """Example: cover src/orders.py::Order.size, where size is a property
-    whose getter and setter are both defs named size
+    whose getter and setter are both defs named size.
     A ::qualname naming two defs keeps both: the getter's conditional and
     the setter's and, and their two flows. total's are not measured."""
     _written_src(tmp_path, "orders.py", SIZE_PROPERTY)
@@ -1066,7 +1067,7 @@ def test_e5a70c20(tmp_path):
 
 def test_e5a70c21(tmp_path):
     """Example: cover src/text.py::newline, where newline is defined once
-    in an if and once in its else
+    in an if and once in its else.
     A ::qualname names defs inside an if as it names any other: both
     newlines' conditionals are kept, and their flows; width's are not."""
     _written_src(
@@ -1097,7 +1098,7 @@ def test_e5a70c21(tmp_path):
 
 def test_e5a70c22(tmp_path):
     """Example: cover src/orders.py::Order.carrier, carrier a @property,
-    beside Order.total
+    beside Order.total.
     Code outside a ::qualname's scope runs as plain Python: total gets no
     monitoring events and no leaf of it is wrapped. carrier, decorated,
     gets both, its scope starting at its decorator."""
@@ -1138,7 +1139,7 @@ def test_e5a70c22(tmp_path):
 
 
 def test_e5a70c2d(tmp_path, capsys):
-    """Example: save called as a dry run, then twice for real
+    """Example: save called as a dry run, then twice for real.
     Each flow lists the ways its calls took, whole: each step a decision
     row's path or a statement row reached, in the order taken, with how
     many calls took that way."""
@@ -1159,7 +1160,7 @@ def test_e5a70c2d(tmp_path, capsys):
 
 def test_e5a70c2e(tmp_path, capsys):
     """Example: a module setting MODE by a conditional, then save, called
-    as a dry run and for real; that run's JSON report reported on
+    as a dry run and for real; that run's JSON report reported on.
     The merged report lists the same ways save's calls took, read back
     from the report's flows; the top flow, which no call runs, lists none."""
     _written_src(tmp_path, "saving.py", "MODE = 'cli' if __name__ == '__main__' else 'lib'\n\n\n" + SAVE)
@@ -1180,7 +1181,7 @@ def test_e5a70c2e(tmp_path, capsys):
 
 def test_e5a70c2f(tmp_path):
     """Example: two generators of steps, one fast and one not, resumed in
-    turn, each suspended before its if
+    turn, each suspended before its if.
     A generator's call is one way however often it resumes: each lists its
     own if's path, never the other's."""
     _written_src(
@@ -1210,7 +1211,7 @@ def test_e5a70c2f(tmp_path):
 
 def test_e5a70c30(tmp_path):
     """Example: total of 3 orders, paid, unpaid, paid; then of 1 paid
-    order; then of none
+    order; then of none.
     A call's way holds its for once, as 0, 1 or 2+ items, however many
     passes it made; the flow lists each pass's own way under its for, so
     the ways kept never grow with the passes made."""
@@ -1221,7 +1222,7 @@ def test_e5a70c30(tmp_path):
 
 def test_e5a70c31(tmp_path):
     """Example: total of 3 orders, then of 1, then of none; that run's
-    JSON report reported on
+    JSON report reported on.
     The merged report lists the same passes of total's for, read back
     from the report's flows."""
     _totalled(tmp_path, tmp_path / "run")
@@ -1231,7 +1232,7 @@ def test_e5a70c31(tmp_path):
 
 def test_e5a70c32(tmp_path):
     """Example: first_late of a prompt order, a late one, then another
-    prompt one, returning inside its for; then of 1 prompt order
+    prompt one, returning inside its for; then of 1 prompt order.
     A loop left by a return still counts its passes: the call's way ends
     on it, 2+ items, its last pass ending on the return."""
     _written_src(
@@ -1266,7 +1267,7 @@ def test_e5a70c32(tmp_path):
 
 def test_e5a70c33(tmp_path):
     """Example: insides of 3 spans, each spanned, its None a -1, by a
-    generator expression, then tested within (1, 9)
+    generator expression, then tested within (1, 9).
     A finished call's frame id, reused by a generator expression's frame,
     takes none of its steps: each of span's and within's ways holds its
     own call's steps alone."""
@@ -1297,7 +1298,7 @@ def test_e5a70c33(tmp_path):
 
 def test_e5a70c34(tmp_path):
     """Example: paid_amounts, a list comprehension with a filter, of 3
-    orders, paid, unpaid, paid; then of 1 paid order; then of none
+    orders, paid, unpaid, paid; then of 1 paid order; then of none.
     A list comprehension is a loop as a for is: the call's way holds it
     once, as 0, 1 or 2+ items, and each item's own way, its filter's
     path, is counted under it."""
@@ -1356,7 +1357,7 @@ def _totalled(project, coverage_dir):
 
 
 def test_e5a70c13(tmp_path):
-    """Example: fee never called
+    """Example: fee never called.
     The JSON report says no statement was reached: reached is {}.
     So fee's rows are known, and not taken: combined [0, 5]."""
     with _measured(path_coverage.start, root=PROJECTS / "two_decisions", cover=["src/*.py"], coverage_dir=tmp_path, report=[]):
@@ -1369,7 +1370,7 @@ def test_e5a70c13(tmp_path):
 def test_e5a70c14(tmp_path):
     """Example: fee called with member and not big, its report's reached
     then dropped, as a run that counted no statement writes it, then
-    report of that report
+    report of that report.
     So report cannot say fee's return, a row that is no decision, was reached.
     It counts as not taken: combined [2, 5], never more than ran.
     Its merged report has no reached either."""
@@ -1402,11 +1403,11 @@ def test_e5a70c03():
 def test_e5a70c15(tmp_path):
     """Example: cover *.py and skip vendored.py under root, then imports of
     covered.py, vendored.py, lib/other.py, a namespace package, a module
-    outside root, and one that does not exist
-    Only covered.py is instrumented, its run recorded: the skipped one, the
-    one no cover glob matches, the one outside root and the namespace
-    package, which has no source, are loaded as they would be without path
-    coverage, and the missing one still fails to import."""
+    outside root, and one that does not exist.
+    Only covered.py is instrumented, its run recorded. The others load as
+    they would without path coverage: the skipped one, the one that no
+    cover glob matches, the one outside root and the namespace package,
+    which has no source. The missing one still fails to import."""
     root, outside = tmp_path / "root", tmp_path / "outside"
     for file in (root / "covered.py", root / "vendored.py", root / "lib" / "other.py", outside / "away.py"):
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -1429,7 +1430,7 @@ def test_e5a70c15(tmp_path):
 
 def test_e5a70c16(tmp_path, capsys):
     """Example: start_from_env with PATH_COVERAGE_COLLECTOR, a collector's
-    url, and no PATH_COVERAGE_REPORT
+    url, and no PATH_COVERAGE_REPORT.
     The reporters default to post, so the exit report is sent to that
     collector, which saves it, and nothing is printed."""
     with _collector(tmp_path / "runs") as collector:
@@ -1480,7 +1481,7 @@ def test_e5a70c3a(tmp_path, capsys):
 def test_e5a70c3d(tmp_path):
     """Example: total, a for loop whose body holds an if, then a return,
     called on no orders and on one paid order, its run reported on
-    with loops on
+    with loops on.
     A run records its loops' passes whatever its own report makes of
     them, so report with loops on makes the for a fork: 0 items, or 1+
     items then the if true or false. The calls cover the first two."""

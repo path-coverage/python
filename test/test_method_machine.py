@@ -30,7 +30,7 @@ def test_5b1f3c01():
 
 
 def test_5b1f3c02():
-    """Example: fare, an assignment of a conditional expression, then an
+    """Example: fare assigns a conditional expression, then has an
     if whose test is an or, its arm returning, then a return.
     A decision in any statement is a step. A decision in an if's test is
     decided first, so steps before the if, and the if then takes only the
@@ -61,8 +61,8 @@ def test_5b1f3c03():
     empty, its handler of ValueError raising again when strict, then a
     return.
     A raise in a try's body goes on to the handler catching it; a raise
-    no try in the method catches, as the handler's own is outside the
-    try's body, ends the method. int's call can raise too, so the handler
+    that no try in the method catches ends the method, as the handler's own
+    is outside the try's body. int's call can raise too, so the handler
     can run in its place."""
     source = (
         "def parse(text, strict):\n"
@@ -95,9 +95,9 @@ def test_5b1f3c04():
     class it is a subclass of: KeyError is a LookupError, not a
     ValueError. A class that is no builtin, ShopError, is caught by no
     handler naming another, so ends the method. The in test and the
-    subscript can raise too, so either handler can run: in the if's place,
-    as it steps once decided, and after the return's row, as it steps
-    before its value runs; the if on strict, a name, cannot raise."""
+    subscript can raise too, so either handler can run. Either runs in the
+    if's place, as it steps once decided, and after the return's row, as it
+    steps before its value runs; the if on strict, a name, cannot raise."""
     source = (
         "def find(stock, sku, strict):\n"
         "    try:\n"
@@ -367,12 +367,12 @@ def test_5b1f3c10():
 
 def test_5b1f3c11():
     """Example: one, a conditional expression whose test is an or; two, an
-    and whose last operand is a conditional expression; three, a
-    conditional expression whose else is an and; four, an or whose first
+    and whose last operand is a conditional expression. three is a
+    conditional expression whose else is an and; four an or whose first
     operand calls f on a conditional expression.
     A decision inside a leaf of another is decided first, so steps
-    before it, on each path of the other reaching that leaf; one that is
-    the whole leaf only on its paths whose value the leaf's outcome
+    before it, on each path of the other reaching that leaf. One that is
+    the whole leaf steps only on its paths whose value the leaf's outcome
     allows, any when its value is not known, as for two's arms. An and in
     a conditional expression's arm is part of its decision, so no step of
     its own."""
@@ -628,8 +628,8 @@ def test_5b1f3c1b():
 def test_5b1f3c1c():
     """Example: kept, a conditional expression whose then is a list
     comprehension with a filter, its else a name.
-    A conditional expression steps when its test is decided, then runs
-    the arm it takes: the decisions in that arm step after it."""
+    Once its test is decided, a conditional expression steps, then runs
+    the arm that it takes: the decisions in that arm step after it."""
     source = (
         "def kept(items, strict):\n"
         "    return [item for item in items if item] if strict else items\n"
@@ -669,7 +669,7 @@ def test_5b1f3c1d():
 def test_5b1f3c1e():
     """Example: sign, an if on delta whose arm returns, then a conditional
     expression on -delta.
-    Only the name, or not the name, reads a stable name: -delta is a use
+    Only the name, or not the name, reads a stable name. -delta is a use
     of delta that is no such leaf, so delta is not stable, and no path is
     impossible, though -delta read as not delta would make one so."""
     source = (
@@ -881,7 +881,7 @@ def test_5b1f3c36():
     """Example: total's ways, as calls take them, witnessed with loops
     as they are by default, off: on paid and unpaid orders its for made
     2+ passes; on none, 0.
-    With loops off a loop takes no step: each way a pass took follows
+    With loops off a loop takes no step: each way that a pass took follows
     inline, and a loop that made no pass adds nothing."""
     paid, unpaid = (("k.py:4:8", (True,)),), (("k.py:4:8", (False,)),)
     two = (("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})), ("k.py:6:4",))
@@ -1005,11 +1005,11 @@ def test_5b1f3c3f():
     two, two conditional expressions one after another; led, a while on
     an or of an any whose generator's element is an and.
     Decisions one after another multiply, and a decision adds up its
-    paths, each times the ways of what it runs on that path; one that is
+    paths, each times the ways of what it runs on that path. One that is
     the whole of a leaf counts only its paths that give the leaf the
-    outcome the path has.
+    outcome that the path has.
     fee: then 3, else 1, so 4. two: 2 times 2, so 4. led: the and runs
-    in the generator's frame, so takes no step; the or's true path takes
+    in the generator's frame, so takes no step. The or's true path takes
     the 2 any paths giving true; each of its 2 false paths takes the 3
     giving false, 0 items, 1 or 2+: 2 + 3 + 3."""
     source = (
@@ -1095,10 +1095,10 @@ def test_5b1f3c50(raised, handler, caught):
     """Example: load, a try raising when strict, else returning, its one
     handler returning.
     A class is known by its dotted name as written, so a handler catches a
-    raise of the same dotted name and no other; a raise of a class no name
-    gives, a bare raise or a raise of errors[0], only a bare except catches,
-    and a handler of a class no name gives catches nothing, not even a
-    raise written the same."""
+    raise of the same dotted name and no other. Only a bare except catches
+    a raise of a class that no name gives, a bare raise or a raise of
+    errors[0]. A handler of a class that no name gives catches nothing,
+    not even a raise written the same."""
     source = _strict_try("def load(text, strict, errors):", raised, f"    {handler}\n        return 0\n")
     handled = (("k.py:7:8",),) if caught else ()
     assert method_machine.paths(source, "k.py") == _strict_try_paths(*handled)
@@ -1317,8 +1317,8 @@ def test_5b1f3c60(body):
     raises or not, by the value passed it, called on every combination of
     its values.
     A statement can raise after some of its own steps, eg a return's row
-    or a decision in its value, so the ways the machine gives are exactly
-    those the calls take: each has the steps taken before the raise, then
+    or a decision in its value. So the ways that the machine gives are
+    exactly those that the calls take: each has the steps taken before the raise, then
     the handler's; and none is impossible."""
     source = RAISING_MODULE + body
     static = method_machine.ways(source, "k.py")[_run_entry(source)]

@@ -19,7 +19,7 @@ def _of_kind(rows, kind):
 
 def test_a91f2b01():
     """Example: user.active and user.admin, a path never taken, then two
-    taken, once and 1284 times
+    taken, once and 1284 times.
     The decision's row has each path's count, how many times it was taken.
     Each operand row shows T or F per path, blank where not reached, each
     branching from the and: a tee, then an ell to the last."""
@@ -45,7 +45,7 @@ def test_a91f2b01():
 
 
 def test_a91f2b02():
-    """Example: x and (y or z), two paths taken once each
+    """Example: x and (y or z), two paths taken once each.
     The nested or is a row of its own, with its value on each path, its
     operator coloured as the keyword it is.
     Its operands are indented under its branch: a tee to y, an ell to z."""
@@ -72,7 +72,7 @@ def test_a91f2b02():
 
 
 def test_a91f2b03():
-    """Example: if order.big: ... else: ..., one of its two paths taken
+    """Example: if order.big: ... else: ..., one of its two paths taken.
     An if's fold has no row for its arms: which arm a path takes follows
     from its predicate, and the code in an arm is a flow row of its own."""
     tree = {
@@ -91,7 +91,7 @@ def test_a91f2b03():
 
 
 def test_a91f2b04():
-    """Example: if order.free: return 0, on line 5, its then taken once
+    """Example: if order.free: return 0, on line 5, its then taken once.
     Its arm returns, so its fold has a row for it, return, placed at its
     code, so hovering return in the code opens the fold and lights that
     row, marking each path that leaves the function there."""
@@ -110,7 +110,7 @@ def test_a91f2b04():
 
 def test_a91f2b08():
     """Example: if order.pickup: total -= 2; return total, its then
-    taken once, its predicate false once
+    taken once, its predicate false once.
     Its arm returns after a first statement, so its fold still has a row
     for it, return, marking the path that left there, the true one, blank
     on the other."""
@@ -122,7 +122,7 @@ def test_a91f2b08():
 
 
 def test_a91f2b07():
-    """Example: the filter of [u for u in users if u.active], each way once
+    """Example: the filter of [u for u in users if u.active], each way once.
     A filter's arms, keep and drop, have no code of their own, so its fold
     shows its predicate alone: no arm row, and no return or raise row."""
     tree = {
@@ -141,7 +141,7 @@ def test_a91f2b07():
 
 
 def test_a91f2b05():
-    """Example: "big" if order.big else "small", its else taken
+    """Example: "big" if order.big else "small", its else taken.
     A ternary's fold keeps a row for each arm, ? and :, as its arms are
     part of its one expression, each marking the paths that took it."""
     tree = {
@@ -162,7 +162,7 @@ def test_a91f2b05():
 
 def test_a91f2b06():
     """Example: any(o.late for o in orders) with paths of 0 items, 1 item
-    and 2+ items, and a leaf written over two lines
+    and 2+ items, and a leaf written over two lines.
     The items leaf's cells show 0, 1 and * for 2+.
     A leaf written over two lines reads as one, its line break and indent
     one space."""

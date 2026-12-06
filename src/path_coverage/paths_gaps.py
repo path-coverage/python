@@ -8,7 +8,7 @@ from .gaps import steps
 def lines(flows, texts, parents):
     """The lines of flows, {function's key: flow}, as report["flows"] has
     them, each choice's leaves named by their text in texts ({decision:
-    [text, ...]}); a decision whose parent, in parents ({decision: its
+    [text, ...]}). A decision whose parent, in parents ({decision: its
     parent decision}), is stepped on the same path is named there, and the
     parent left out. A function's flow listing no gaps, its ways more
     than max paths allows, is named with what to do, so it fails and
@@ -52,10 +52,10 @@ def _paths(count, kind):
 
 
 def _choices(gap, decisions, texts, parents):
-    """The choices of gap, a path's steps, in order: each stepped decision
-    by its line and its leaves' outcomes, but for a parent of another of
+    """The choices of gap, a path's steps, in order. Each stepped decision is
+    given by its line and its leaves' outcomes, but for a parent of another of
     them; each loop, a step at no row, by its line and how many items it
-    ran; a step with no choice is left out."""
+    ran. A step with no choice is left out."""
     stepped = [step for step in gap if "path" in step]
     chosen = [decisions[step["at"]] for step in stepped if step["at"] in decisions]
     implied = {parents[decision] for decision in chosen if decision in parents}

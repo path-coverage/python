@@ -24,8 +24,9 @@ def of(function, leaves):
 
 
 def _reading(function, leaves):
-    """{leaf span: (name, flipped)} of those of leaves, spans in function,
-    its def's node, that are a name, or not a name, as _read reads them."""
+    """{leaf span: (name, flipped)} of each of leaves that is a name, or not
+    a name, as _read reads them. leaves are spans in function, its def's
+    node."""
     nodes = {_span(node): node for node in ast.walk(function) if hasattr(node, "end_col_offset")}
     reading = {span: _read(nodes.get(span)) for span in set(leaves)}
     return {span: read for span, read in reading.items() if read}

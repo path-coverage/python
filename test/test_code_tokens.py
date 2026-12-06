@@ -2,19 +2,19 @@ from path_coverage import code_tokens
 
 
 def test_c0d7e301():
-    """Example: a string over lines 1 to 3
+    """Example: a string over lines 1 to 3.
     A token over many lines is coloured on each line it reaches."""
     assert code_tokens.of('x = """a\nb\nc"""\n') == {1: [[4, 8, "s"]], 2: [[0, 1, "s"]], 3: [[0, 4, "s"]]}
 
 
 def test_c0d7e303():
-    """Example: a string over lines 1 to 3, its line 2 empty
+    """Example: a string over lines 1 to 3, its line 2 empty.
     An empty line holds none of the string's characters, so has no range."""
     assert code_tokens.of('x = """a\n\nc"""\n') == {1: [[4, 8, "s"]], 3: [[0, 4, "s"]]}
 
 
 def test_c0d7e304():
-    """Example: f"hi {n}!"
+    """Example: f"hi {n}!".
     An f-string's start and its text before {n} are tokens of their own,
     but touch and are both strings, so are coloured as one range; so are
     its text after {n} and its end."""
@@ -22,14 +22,14 @@ def test_c0d7e304():
 
 
 def test_c0d7e305():
-    """Example: x = 1#one, a comment written right after code
+    """Example: x = 1#one, a comment written right after code.
     The number and the comment touch but are of different classes, so each
     keeps a range of its own."""
     assert code_tokens.of("x = 1#one\n") == {1: [[4, 5, "n"], [5, 9, "c"]]}
 
 
 def test_c0d7e302():
-    """Example: the labels if/else and elif, and a ternary's arm, ? n > 1
+    """Example: the labels if/else and elif, and a ternary's arm, ? n > 1.
     A label is coloured word by word, each keyword a keyword, as it is no
     code of the file. A ternary's arm's ? is an operator, the code after
     it coloured as its file colours it."""
@@ -42,7 +42,7 @@ def test_c0d7e302():
 
 
 def test_c0d7e306():
-    """Example: RATE = Fee(2)
+    """Example: RATE = Fee(2).
     A name starting with a capital, as a constant's or a class's does, is
     coloured t; a name starting with a small letter is not coloured."""
     assert code_tokens.of("RATE = Fee(2)\nrate = fee(2)\n") == {

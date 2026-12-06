@@ -46,10 +46,10 @@ def compiled(tree, path):
 
 def instrument(text, name, path, evaluations, compiler, kept):
     """(code, record) of text, the source of the file path, named name as
-    decisions name it: its parse, each leaf manifest.wrapped names on a
-    kept line wrapped in a call of record, compiled by compiler, eg
-    compiled, then measured where kept, the line numbers measured, eg
-    scopes.whole(text), logging on evaluations. The module must bind
+    decisions name it. Its parse is compiled by compiler, eg compiled, with
+    each leaf that manifest.wrapped names on a kept line wrapped in a call
+    of record. The code is measured where kept, the line numbers measured,
+    eg scopes.whole(text), logging on evaluations. The module must bind
     record as inserted_records.NAME."""
     code, record, source = inserted_records.instrumented(text, name, path, evaluations, compiler, kept, "monitoring")
     measure(code, source, evaluations)
@@ -96,10 +96,11 @@ def _claim():
 
 
 def _key(code):
-    """The key an event in code is logged by, from a callback called by
-    sys.monitoring: the ids of the frame running code and of code itself,
-    so code with no flow, eg a generator expression, never logs into the
-    way of a finished call whose frame id CPython has reused."""
+    """The key that an event in code is logged by, from a callback called by
+    sys.monitoring: the ids of the frame running code and of code itself.
+    That pair keeps code with no flow, eg a generator expression, from
+    logging into the way of a finished call whose frame id CPython has
+    reused."""
     return (id(sys._getframe(2)), id(code))
 
 
@@ -133,7 +134,7 @@ def _line_started(code, _line):
 
 def _kept(code, offset):
     """None, keeping the line event, at offset in code when an instruction
-    there is marked: Python 3.14 drops an instruction event at the start of
+    there is marked. Python 3.14 drops an instruction event at the start of
     a line once another tool, eg coverage.py, disables its own line event
     there, unless a line event is still wanted. DISABLE anywhere else."""
     return None if (id(code), offset) in _marks else DISABLE
@@ -150,7 +151,7 @@ def _started(code, _offset):
 def _noted(found, key):
     """Notes found, (evaluations, actions) an event means, on evaluations
     under key, its frame's, as _key gives it in the callback: None, keeping
-    the event; DISABLE when found is None, the event meaning nothing."""
+    the event; DISABLE, the event meaning nothing, when found is None."""
     if found is None:
         return DISABLE
     evaluations, actions = found

@@ -13,7 +13,7 @@ def _only_decision(source):
 
 
 def test_7b3d9101():
-    """Example: ok(id) and new(id)
+    """Example: ok(id) and new(id).
     An `and` goes on to its next leaf only when a leaf is true.
     So its paths are [True, True], [True, False] and [False, None].
     None marks a leaf the path never reaches."""
@@ -23,18 +23,18 @@ def test_7b3d9101():
 
 def test_7b3d910b():
     """Example: return ok(id) and new(id), then return cached(id) or
-    (fetch(id) and fresh(id))
+    (fetch(id) and fresh(id)).
     An and/or whose value is only used, not tested, forks only where its
-    leaves before the last are tested: its last leaf is evaluated or not,
-    but its truth decides nothing, so it is no leaf, nested and/ors'
-    last included."""
+    leaves before the last are tested. Its last leaf is evaluated or not,
+    but its truth decides nothing, so it is no leaf, nested and/ors' last
+    included."""
     assert possible(_only_decision("def k(id):\n    return ok(id) and new(id)\n")) == [[True], [False]]
     source = "def k(id):\n    return cached(id) or (fetch(id) and fresh(id))\n"
     assert possible(_only_decision(source)) == [[True, None], [False, True], [False, False]]
 
 
 def test_7b3d9102():
-    """Example: cached(id) or fetch(id)
+    """Example: cached(id) or fetch(id).
     An `or` goes on to its next leaf only when a leaf is false.
     So its paths are [True, None], [False, True] and [False, False]."""
     condition = _only_decision("def k(id):\n    while cached(id) or fetch(id): break\n")
@@ -42,7 +42,7 @@ def test_7b3d9102():
 
 
 def test_7b3d9103():
-    """Example: ok(id) and (new(id) or len(id) == 6)
+    """Example: ok(id) and (new(id) or len(id) == 6).
     The nested `or` is walked inside the `and`.
     Its leaves follow ok(id), numbered left to right."""
     source = "def k(id):\n    while ok(id) and (new(id) or len(id) == 6): break\n"
@@ -50,7 +50,7 @@ def test_7b3d9103():
 
 
 def test_7b3d9105():
-    """Example: "admin" if user.admin else "guest"
+    """Example: "admin" if user.admin else "guest".
     Both arms are plain values.
     So the paths are just the predicate's: [True] and [False]."""
     source = 'def k(user):\n    return "admin" if user.admin else "guest"\n'
@@ -58,7 +58,7 @@ def test_7b3d9105():
 
 
 def test_7b3d9106():
-    """Example: user.admin or flow.public if user.active else False
+    """Example: user.admin or flow.public if user.active else False.
     A true predicate picks the then arm, whose `or` is walked next.
     A false predicate picks the plain else arm, so ends the path."""
     source = (
@@ -69,7 +69,7 @@ def test_7b3d9106():
 
 
 def test_7b3d9107():
-    """Example: if order.big and order.new: return 5, with no else
+    """Example: if order.big and order.new: return 5, with no else.
     An if's arms are statements, so they add no paths of their own.
     Its paths are its predicate's, one leaf, as the and is a decision of its
     own: true and false.
@@ -79,7 +79,7 @@ def test_7b3d9107():
 
 
 def test_7b3d9108():
-    """Example: [u for u in users if u.active and u.admin]
+    """Example: [u for u in users if u.active and u.admin].
     The filter keeps an item on true and drops it on false.
     Its arms hold no condition, so its paths are its predicate's, one leaf,
     as the and is a decision of its own."""
@@ -89,7 +89,7 @@ def test_7b3d9108():
 
 def test_7b3d9109():
     """Example: match order.kind: case "gold" if order.big: ... case
-    "silver": ..., then the same with case _ in place of "silver"
+    "silver": ..., then the same with case _ in place of "silver".
     A guard is reached only when its pattern matches.
     A later case is reached only when no earlier one held.
     With no case holding, nothing matched, a path of its own.
@@ -109,7 +109,7 @@ def test_7b3d9109():
 
 
 def test_7b3d910a():
-    """Example: any(o.late for o in orders)
+    """Example: any(o.late for o in orders).
     Its items leaf is how many items the generator gave: 0, 1 or 2+.
     Its answer leaf is the last answer, where any stopped.
     With 0 items there is no answer.

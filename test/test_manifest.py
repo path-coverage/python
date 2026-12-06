@@ -5,7 +5,7 @@ from sources import FEE_ELSE, KIND_OPENING, SHIP_ASSERTED, SHIP_LOGGING, SHIP_LO
 
 
 def test_5c1e9a09():
-    """Example: [u for u in users if u.active]
+    """Example: [u for u in users if u.active].
     A comprehension's filter is a decision, named at its if keyword.
     Its test is its predicate.
     Its then arm keeps the item, its else arm drops it."""
@@ -19,7 +19,7 @@ def test_5c1e9a09():
 
 def test_5c1e9a0a():
     """Example: a filter (u.active and u.admin) on a line of its own, after
-    a comment, then a second filter u.new
+    a comment, then a second filter u.new.
     The filter is named at its if keyword, not at its test.
     Its predicate, the whole `and`, is one leaf of it, and the `and` is a
     decision of its own.
@@ -76,7 +76,7 @@ def test_5c1e9a0c():
 
 
 def test_5c1e9a0d():
-    """Example: any(o.late for o in orders)
+    """Example: any(o.late for o in orders).
     An any() of a generator is a decision, named where the call starts.
     Its first leaf is the items it was given: orders.
     Its second is the generator's answer for an item: o.late."""
@@ -88,7 +88,7 @@ def test_5c1e9a0d():
 
 def test_5c1e9a0e():
     """Example: any(o.late for o in orders) or all(o.paid for o in orders),
-    in a module that imports its own any
+    in a module that imports its own any.
     That any may not be the builtin, so its call is a leaf only.
     The all is the builtin, so its call is a decision of its own.
     The or is named at its keyword, col 38."""
@@ -107,7 +107,7 @@ def test_5c1e9a0e():
 def test_5c1e9a10():
     """Example: any(o.late for o in orders) in modules that bind any by
     def, class, assignment, parameter, except as, match captures, import
-    as and star import
+    as and star import.
     Each binding may hide the builtin.
     So in each module the call is no decision, though a match binding it is."""
     call = "any(o.late for o in orders)"
@@ -130,7 +130,7 @@ def test_5c1e9a10():
 
 
 def test_5c1e9a0f():
-    """Example: any(flags)
+    """Example: any(flags).
     Its argument is no generator, so there is no answer to note.
     So the call is no decision."""
     assert decisions("def k(flags):\n    return any(flags)\n", "k.py") == {}
@@ -138,10 +138,11 @@ def test_5c1e9a0f():
 
 def test_5c1e9a13():
     """Example: a match whose last case is case 2 | _:, case _ as size:,
-    case (n as size): or case [n]:
-    An or-pattern with an irrefutable alternative, and an as-pattern of an
-    irrefutable pattern, match anything, as Python itself decides, so each
-    such case's pattern leaf can only be true; [n] can fail to match."""
+    case (n as size): or case [n]:.
+    An or-pattern with an irrefutable alternative matches anything. So
+    does an as-pattern of an irrefutable pattern, as Python itself decides,
+    so each such case's pattern leaf can only be true; [n] can fail to
+    match."""
 
     def last_pattern(case):
         """The only of the last case's pattern leaf of a match whose last
@@ -193,7 +194,7 @@ def test_5c1e9a08():
 
 
 def test_5c1e9a05():
-    """Example: "admin" if user.admin else "guest"
+    """Example: "admin" if user.admin else "guest".
     A conditional expression is a decision, even with a one-leaf predicate.
     It is named at its if keyword, col 19, so it never shares a name with a
     decision starting where it does, eg a call in its then arm.
@@ -212,7 +213,7 @@ def test_5c1e9a05():
 
 
 def test_5c1e9a06():
-    """Example: user.admin or flow.public if user.active else False
+    """Example: user.admin or flow.public if user.active else False.
     The then arm holds an `or`.
     It is part of the conditional expression's decision, not a decision of its own.
     Its leaves are numbered after the predicate's."""
@@ -247,7 +248,7 @@ def test_5c1e9a01():
 
 def test_5c1e9a02():
     """An `or` inside an `and` (parenthesised or not) nests as a Condition
-    within the one decision, and a chain of one operator stays flat."""
+    within the one decision. A chain of one operator stays flat."""
     source = (
         "def can_attest(user, flow):\n"
         "    while user.active and (user.admin or flow.public or flow.owner == user): break\n"
@@ -303,7 +304,7 @@ def test_5c1e9a04():
 
 def test_5c1e9a11():
     """Example: name or f'', name or f'x', name or f'{n}', name or
-    f'{a}{b}', name or f'{n} items'
+    f'{a}{b}', name or f'{n} items'.
     An f-string with literal text anywhere is truthy, whatever its
     expressions give. One that is only expressions may be either, and so
     may an empty one, as nothing is known of its parts."""
@@ -321,15 +322,15 @@ def test_5c1e9a11():
 def test_5c1e9a14():
     """Example: ship, a or b written, walrused into an if's test, under a
     not, as a conditional expression's test, as a while's test, as an
-    assert's message, as a comprehension's iterable and its filter, as a
-    guard, as any's element and sum's; then conditional expressions in an
-    or and in another's arm
+    assert's message. Then as a comprehension's iterable and its filter, as
+    a guard, as any's element and sum's; then conditional expressions in an
+    or and in another's arm.
     An or's last operand is a leaf only when a branch forks on the or's
-    truth: as, or through a walrus, a not or an arm, the test of an if,
-    a conditional expression, a while, a filter, a guard or a block
-    call's element. Where its value is only used, it is evaluated or
-    not, and no leaf. In an assert's message it is no decision at all,
-    as no assert is measured."""
+    truth. The or must be the test of an if, a conditional expression, a
+    while, a filter, a guard or a block call's element, as itself or
+    through a walrus, a not or an arm. Where its value is only used, it is
+    evaluated or not, and no leaf. In an assert's message it is no decision
+    at all, as no assert is measured."""
     source = (
         "def ship(a, b, xs, m):\n"
         "    x = a or b\n"
@@ -400,8 +401,8 @@ SHIP_DISABLED_OPENING = "def ship(order, log):\n" + SHIP_LOGGING_DISABLED
 
 def test_5c1e9a15():
     """Example: ship, a # path: disable comment, its reason, then an if on
-    log.verbose, with no # path: enable after it
-    Lines are not analysed only between the two comments, so a disable
+    log.verbose, with no # path: enable after it.
+    Lines are not analysed only between the two comments. So a disable
     with no enable after it is refused, naming its line, rather than
     leave every line after it unanalysed."""
     source = SHIP_DISABLED_OPENING + "    return order\n"
@@ -412,8 +413,8 @@ def test_5c1e9a15():
 
 def test_5c1e9a18():
     """Example: a module whose help string holds the text # path: disable on
-    a line of its own, then fee, an if on member
-    Only a comment is a marker: the same text inside a string is not, so
+    a line of its own, then fee, an if on member.
+    Only a comment is a marker: the same text inside a string is not. So
     the file is analysed as if the string held any other text."""
     source = (
         'HELP = """\n'
@@ -430,9 +431,9 @@ def test_5c1e9a18():
 
 def test_5c1e9a16():
     """Example: ship, a # path: disable comment straight before an if on
-    log.verbose, then # path: enable
+    log.verbose, then # path: enable.
     Every disabled block says why on a # reason: line straight after its
-    # path: disable, so one without it is refused, naming its line."""
+    # path: disable. So one without it is refused, naming its line."""
     source = "def ship(order, log):\n    # path: disable\n" + SHIP_LOGGING + "    # path: enable\n    return order\n"
     with pytest.raises(ValueError) as refused:
         decisions(source, "src/shipping.py")
@@ -442,8 +443,8 @@ def test_5c1e9a16():
 def test_5c1e9a17():
     """Example: ship, # path: disable and its reason, then an if on
     log.verbose whose body holds # path: enable before an if on
-    order['express']
-    A statement is analysed whole or not at all, so one that starts
+    order['express'].
+    A statement is analysed whole or not at all. So one that starts
     between the comments and ends after the # path: enable is refused,
     naming its line."""
     source = SHIP_DISABLED_OPENING + (

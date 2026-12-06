@@ -58,7 +58,7 @@ def _exchange(port, request):
 
 
 def test_6c2b8e01(tmp_path):
-    """Example: two reports POSTed one after the other
+    """Example: two reports POSTed one after the other.
     The collector saves each as a file of its own, numbered in the order
     they arrive, ready to be merged once every run is done."""
     server, port, stop, thread = _serving(tmp_path)
@@ -70,7 +70,7 @@ def test_6c2b8e01(tmp_path):
 
 
 def test_6c2b8e02(tmp_path):
-    """Example: a collector saving into a dir that does not exist
+    """Example: a collector saving into a dir that does not exist.
     A report it cannot save is not acknowledged: the reply is 500.
     A 200 means the report is already saved."""
     server, port, stop, thread = _serving(tmp_path / "missing")
@@ -80,7 +80,7 @@ def test_6c2b8e02(tmp_path):
 
 def test_6c2b8e03(tmp_path):
     """Example: a POST with Content-Length 120 whose sender stops after
-    10 bytes, as when it dies mid-send
+    10 bytes, as when it dies mid-send.
     The body is not a whole report, so nothing is saved.
     The reply is 400."""
     server, port, stop, thread = _serving(tmp_path)
@@ -112,7 +112,7 @@ def test_6c2b8e04(tmp_path):
 
 def test_6c2b8e08(tmp_path):
     """Example: a connection closed without a request, as a TCP liveness
-    check makes, then a POST
+    check makes, then a POST.
     The empty connection is closed unanswered and saves nothing, so the
     POST's report is still run 1."""
     server, port, stop, thread = _serving(tmp_path)
@@ -124,7 +124,7 @@ def test_6c2b8e08(tmp_path):
 
 def test_6c2b8e0c(tmp_path):
     """Example: a report delivered to http://127.0.0.1:PORT, a url with no
-    path
+    path.
     It is POSTed to /, and the collector saves it."""
     server, port, stop, thread = _serving(tmp_path)
     status = deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}")
@@ -134,7 +134,7 @@ def test_6c2b8e0c(tmp_path):
 
 
 def test_6c2b8e09(tmp_path):
-    """Example: GET /ready to a collector whose dir exists but is read-only
+    """Example: GET /ready to a collector whose dir exists but is read-only.
     A report sent now could not be saved, so it is answered 503."""
     runs = tmp_path / "runs"
     runs.mkdir()
@@ -148,7 +148,7 @@ def test_6c2b8e09(tmp_path):
 
 def test_6c2b8e0a(monkeypatch, capsys):
     """Example: path_coverage_collector -h, its entry point run in this
-    process
+    process.
     It prints its usage and exits 0."""
     monkeypatch.setattr(sys, "argv", ["path_coverage_collector", "-h"])
     with pytest.raises(SystemExit) as exited:
@@ -159,7 +159,7 @@ def test_6c2b8e0a(monkeypatch, capsys):
 
 def test_6c2b8e0b(tmp_path):
     """Example: the collector's main, run in this process, sent a report,
-    then TERM
+    then TERM.
     It creates DIR, saves the report, and on TERM stops serving and
     returns 0."""
     port = _free_port()
@@ -194,7 +194,7 @@ def test_6c2b8e05():
 
 def test_6c2b8e0d():
     """Example: a collector that is not running, its url with no path; and
-    a collector url whose host holds a space, with a path and without
+    a collector url whose host holds a space, with a path and without.
     deliver passes over each in silence, returning None: one it cannot
     connect to, and one whose host no connection can even be made for."""
     port = _free_port()
@@ -204,7 +204,7 @@ def test_6c2b8e0d():
 
 def test_6c2b8e06(tmp_path):
     """Example: python -m path_coverage.collector PORT DIR, sent half a
-    report, then TERM, then the rest
+    report, then TERM, then the rest.
     It creates DIR, finishes the report in hand, saves it, answers 200,
     and exits 0, printing nothing."""
     port = _free_port()
@@ -237,7 +237,7 @@ def test_6c2b8e06(tmp_path):
 
 
 def test_6c2b8e07():
-    """Example: python -m path_coverage.collector -h
+    """Example: python -m path_coverage.collector -h.
     It prints its usage, with an example, and exits 0."""
     done = subprocess.run(
         [sys.executable, "-m", "path_coverage.collector", "-h"],

@@ -30,8 +30,8 @@ def pytest_runtest_protocol(item, nextitem):
 
 
 def runs_with_each_version(run, pairs):
-    """The list run returns, then, when pairs, (split, original) pairs,
-    holds any, the list it returns run again with every original live."""
+    """The list that run returns, then, when pairs, (split, original) pairs,
+    holds any, the list that it returns run again with every original live."""
     results = run()
     if pairs:
         with _originals_live(pairs):

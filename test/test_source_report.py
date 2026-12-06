@@ -11,7 +11,7 @@ PATHS = [
 
 
 def test_5e2a9110():
-    """Example: def kata(id): while ok(id) and new(id): break
+    """Example: def kata(id): while ok(id) and new(id): break.
     Each line of a file's source, as the source report has it: its text and
     its coloured tokens, so a renderer can draw the code without parsing it.
     A line with no decision has its line too."""
@@ -22,10 +22,10 @@ def test_5e2a9110():
 
 
 def test_5e2a9120():
-    """Example: ok(id) and new(id)
-    A decision, as the source report has it: the lines it spans and its fold's
-    rows, headed by its row's top, a column per path in the order the JSON
-    report lists them, and no counts, which the JSON report has."""
+    """Example: ok(id) and new(id).
+    A decision, as the source report has it: the lines that it spans and its fold's
+    rows, headed by its row's top, a column per path in the order that the JSON
+    report lists them. It has no counts, which the JSON report has."""
     decisions = manifest.decisions(KATA, "k.py")
     assert source_report.decision(KATA, decisions, "k.py:2:17", PATHS, "and") == {
         "span": [2, 2],
@@ -41,7 +41,7 @@ def test_5e2a9120():
 
 
 def test_5e2a9130():
-    """Example: k.py's kata, in groups Katas, k*.py, and Other, x.py
+    """Example: k.py's kata, in groups Katas, k*.py, and Other, x.py.
     The source report of a run: no operators ignored, the covered files of
     each group, each flow row's top coloured, a return's too, and each
     covered file's lines and decisions, each decision's fold headed by its flow
@@ -71,7 +71,7 @@ def test_5e2a9130():
 
 
 def test_5e2a9140():
-    """Example: no groups given
+    """Example: no groups given.
     The source report of a run with no groups has none."""
     assert source_report.of({}, {}, {}, None)["groups"] == {}
 
@@ -87,7 +87,7 @@ def _labels(source, kind):
 
 
 def test_5e2a9150():
-    """Example: return f(a,  # first, then b) and c on the next line
+    """Example: return f(a,  # first, then b) and c on the next line.
     The operand reads as one line, its line break and the indent after it
     one space, coloured as the file colours it: its comment, which alone
     would leave its bracket unclosed, is still a comment."""
@@ -96,7 +96,7 @@ def test_5e2a9150():
 
 
 def test_5e2a9160():
-    """Example: return f(1, then 2) and c on the next line
+    """Example: return f(1, then 2) and c on the next line.
     Each number of the operand is coloured where the one line it reads as
     puts it."""
     labels = _labels("def ok(c):\n    return f(1,\n             2) and c\n", "operand")
@@ -104,7 +104,7 @@ def test_5e2a9160():
 
 
 def test_5e2a9170():
-    """Example: return c if a else f(1, then 2) on the next line
+    """Example: return c if a else f(1, then 2) on the next line.
     The else arm reads as one line, as an operand does, its numbers on
     both lines coloured, after its : coloured as an operator."""
     labels = _labels("def ok(a, c):\n    return c if a else f(1,\n                         2)\n", "arm")

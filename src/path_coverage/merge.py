@@ -6,8 +6,10 @@ from .tally import Tally
 
 
 def merge(runs):
-    """The operands of runs (each as result.operands gives them) with each
-    operand's truthy and falsy Tallies added across them, keeping only."""
+    """The operands of runs, each as result.operands gives them. It adds each
+    operand's truthy and falsy Tallies across them, so a gap shows only when
+    every run left it. An operand's "only", the one outcome its form allows,
+    is kept as the first run to list it has it."""
     merged = {}
     for run in runs:
         for decision, operands in run.items():
@@ -21,8 +23,8 @@ def merge(runs):
 
 
 def merge_paths(runs):
-    """The paths of runs (each as result.paths gives them) with each path's
-    Tally added across them, in the order the paths first appear."""
+    """The paths of runs, each as result.paths gives them. It adds each path's
+    Tally across them, in the order that the paths first appear."""
     merged = {}
     for run in runs:
         for decision, paths in run.items():

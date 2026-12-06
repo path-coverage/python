@@ -33,7 +33,7 @@ Example:
 
 def main(argv):
     """Reports the runs argv names, [--loops] [--max-paths N] SOURCE_ROOT
-    GLOBS REPORT_DIR RUN_JSON..., as HELP says, printing the untested
+    GLOBS REPORT_DIR RUN_JSON..., as HELP says. It prints the untested
     paths, then the totals, read from the JSON it wrote, so a run with no
     untested path still prints them; -h prints HELP. Returns the exit
     status: 1 when the report fails, as ways_totals.failed says, else 0."""

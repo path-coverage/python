@@ -14,7 +14,7 @@ KATA_PATHS = {
 
 
 def test_7c3d9101():
-    """Example: src/kata.py's decision taking 2 of its 3 paths, no groups
+    """Example: src/kata.py's decision taking 2 of its 3 paths, no groups.
     The summary is one line of the paths taken alone.
     Methods are not measured, so there is no combined line."""
     assert lines(KATA_PATHS) == ["Paths alone: 2 / 3 (66.67%)"]
@@ -22,7 +22,7 @@ def test_7c3d9101():
 
 def test_7c3d9102():
     """Example: src/kata.py's decision taking 2 of its 3 paths, and
-    test/test_kata.py's taking 1 of its 2, with groups code and test
+    test/test_kata.py's taking 1 of its 2, with groups code and test.
     Each group is a heading, its own totals indented under it.
     There is no total over every group."""
     paths = {
@@ -42,7 +42,7 @@ def test_7c3d9102():
 
 def test_7c3d9103():
     """Example: fee's flow in src/fee.py, 1 of its 4 paths taken, and
-    groups code and test
+    groups code and test.
     Each group has a combined line too: code has fee's 1 / 4.
     test, with no function, has 0 / 0, shown as -."""
     flows = {"src/fee.py:1:0": [1, 4]}
@@ -68,7 +68,7 @@ def test_7c3d9104():
 
 
 def test_7c3d9105():
-    """Example: a JSON report's totals.groups for code and test
+    """Example: a JSON report's totals.groups for code and test.
     Each group is a heading, its totals indented under it, as the
     summary reporter prints them."""
     assert grouped_lines(

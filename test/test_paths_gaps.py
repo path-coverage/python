@@ -16,8 +16,8 @@ PARENTS = {"source/fee.py:8:19": "source/fee.py:8:4"}
 
 
 def test_a3c95e01():
-    """Example: fee, an if on an and, then an if on order.big, its flow
-    with 4 of its 6 paths untested
+    """Example: fee, which has an if on an and, then an if on order.big; its flow
+    has 4 of its 6 paths untested.
     One heading for the function, then each untested path as a numbered
     line of its choices, in order, each leaf by its text. An if whose
     test is an and repeats the and's choice, so only the and is named;
@@ -40,7 +40,7 @@ def test_a3c95e01():
 
 
 def test_a3c95e02():
-    """Example: fee with every path tested, beside a flow with one gap
+    """Example: fee with every path tested, beside a flow with one gap.
     A function with no untested path gets no lines at all; one with a
     single untested path says path, not paths."""
     tested = {"name": "fee", "rows": ROWS, "taken": [], "gaps": [], "impossible_taken": []}
@@ -60,7 +60,7 @@ def test_a3c95e02():
 
 
 def test_a3c95e03():
-    """Example: left_in, a list comprehension whose loop ran no items
+    """Example: left_in, a list comprehension whose loop ran no items.
     A loop has no row, so its step is named by its line, and how many
     items it ran."""
     rows = [{"at": "6:04", "top": "return", "paths": 1, "taken": 1, "decision": None}]
@@ -82,8 +82,8 @@ def test_a3c95e03():
 
 def test_a3c95e10():
     """Example: retry, every possible path tested, whose for loop's line
-    declares # path: impossible 0 items, yet a call gave it no items
-    One heading for the function, then each impossible path a call took,
+    declares # path: impossible 0 items, yet a call gave it no items.
+    One heading for the function, then each impossible path that a call took,
     numbered, as the choices it made: the comment is wrong."""
     rows = [{"at": "5:04", "top": "return", "paths": 1, "taken": 1, "decision": None}]
     flows = {
@@ -104,7 +104,7 @@ def test_a3c95e10():
 
 def test_a3c95e11():
     """Example: price, a function with 6912 paths, more than max paths, so
-    its flow has taken ways but no gaps, beside a top flow
+    its flow has taken ways but no gaps, beside a top flow.
     A function with more paths than --max-paths allows fails: it is
     named, with how many it has, and what to do, never left out as if
     every path were tested. A top flow, which no call runs, still gets

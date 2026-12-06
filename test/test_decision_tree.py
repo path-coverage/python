@@ -7,7 +7,7 @@ from tallies import untested
 
 def _tree(source, counts, decision=None):
     """The tree of the decision named decision in source, or of its one decision when
-    none is named, its possible paths taken counts times each, in possible
+    none is named. Its possible paths are taken counts times each, in possible
     order."""
     found = decisions(source, "k.py")
     [condition] = [found[decision]] if decision else found.values()
@@ -17,7 +17,7 @@ def _tree(source, counts, decision=None):
 
 def test_1a6c3e04():
     """Example: any(o.late for o in orders), its 1 item true and 2+ items
-    true paths never taken
+    true paths never taken.
     The items leaf shows how many items each path's generator gave.
     The answer leaf shows the last answer, None with no items.
     The value follows from both: any of no items is False."""
@@ -35,7 +35,7 @@ def test_1a6c3e04():
 
 def test_1a6c3e01():
     """Example: ok(id) and id.startswith('N'), taken once each way but
-    true then false
+    true then false.
     The tree names its operator, with one column per path.
     Paths never taken (count 0) come first, each with its count.
     Each leaf has its source text and its outcome on each path, None
@@ -53,7 +53,7 @@ def test_1a6c3e01():
 
 
 def test_1a6c3e02():
-    """Example: new(id) or len(id) == 6 if ok(id) else "no"
+    """Example: new(id) or len(id) == 6 if ok(id) else "no".
     The predicate ok(id) decides which arm each path took.
     The then arm holds an `or`, so it has its tree; the else arm ("no")
     is plain, so its tree is None.
@@ -74,7 +74,7 @@ def test_1a6c3e02():
 
 def test_1a6c3e05():
     """Example: if order.pickup: total -= 2; return total, else: if
-    order.late: raise Late, each a statement of its own line
+    order.late: raise Late, each a statement of its own line.
     An arm leaves the function when any of its statements is a return or a
     raise, not only its first: so the then arm leaves, by return. The else
     arm's one statement is an if, which leaves only when its predicate
@@ -91,7 +91,7 @@ def test_1a6c3e05():
 
 def test_1a6c3e03():
     """Example: if order.big and order.new: ... else: ..., taken once each
-    way
+    way.
     An if's tree is a ternary's, its arms plain, its predicate one leaf.
     So the if's value on every path is None."""
     tree = _tree(FEE_ELSE, [1, 1], "k.py:2:4")

@@ -10,9 +10,9 @@ from .paths_report import segment
 def tree_of(source, condition, paths):
     """{"operator", "counts", "cells", "operands"} for one decision, from its
     paths, [{"path", "tests"}, ...]. counts are the columns' totals. Every
-    node has cells, one per column: a leaf {"text", "cells"} its outcome,
+    node has cells, one per column. A leaf {"text", "cells"} has its outcome,
     None where unreached; a condition {"operator", "cells", "operands"} its
-    value; an arm {"arm", "text", "cells", "body"} whether the column took
+    value. An arm {"arm", "text", "cells", "body"} has whether the column took
     it, body being its condition's tree, None for a plain arm."""
     columns = [
         taken
@@ -26,7 +26,7 @@ def tree_of(source, condition, paths):
 
 
 def node(source, condition, outcomes):
-    """The tree of condition, as tree_of builds it, over the paths of
+    """The tree of condition, as tree_of builds it. It covers the paths of
     outcomes, each a path's leaf outcomes, eg decision_paths.possible's."""
     return _node(source, condition, outcomes, iter(range(len(condition.leaves()))))
 
@@ -66,9 +66,9 @@ def _node(source, condition, outcomes, leaves):
 
 def _arm(source, arm, decided, then_on, outcomes, leaves):
     """One arm of a choice: its text, an if's arm's its statements, None for
-    an arm of no code, whether each column took it, from the predicate's
-    cells and the outcome on which its choice takes its then arm, and the
-    tree of its condition."""
+    an arm of no code, and the tree of its condition. It also gives whether
+    each column took it, from the predicate's cells and the outcome on which
+    its choice takes its then arm."""
     picked = then_on if arm.kind == "then" else not then_on
     body = _node(source, arm.body, outcomes, leaves) if arm.body else None
     written = arm.at or arm.extent

@@ -7,7 +7,7 @@ from path_coverage.kinds.choice import Choice
 
 def test_4b7a2e01():
     """Example: the operators and, or, case, ternary, if, filter, match,
-    any and all
+    any and all.
     Each names the kind that knows its paths and values.
     and, or and a match's case are chains.
     ternary, if and filter are choices.
@@ -19,7 +19,7 @@ def test_4b7a2e01():
 
 
 def test_4b7a2e03():
-    """Example: the arms of the filter in [u for u in users if u.active]
+    """Example: the arms of the filter in [u for u in users if u.active].
     Its arms hold no text of their own.
     So they are named for what they do to the item: keep and drop."""
     choice = kinds.of("filter")
@@ -28,7 +28,7 @@ def test_4b7a2e03():
 
 
 def test_4b7a2e02():
-    """Example: the kinds measured
+    """Example: the kinds measured.
     Their names, in order, are a report's fingerprint.
     Runs measuring different kinds list a decision's paths differently."""
     assert kinds.names() == ["block", "case", "chain", "choice"]

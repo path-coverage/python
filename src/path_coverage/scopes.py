@@ -13,10 +13,10 @@ DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 def parse(cover):
     """(glob, kept) of a cover entry: its file glob, and kept(source,
-    path), the lines measured in the file at path, of source: all of
-    them, as whole gives them, for a cover with no ::; those of the defs
-    and classes its qualname names for one with, ValueError naming cover,
-    path and the first name missing for a file holding none. A qualname
+    path), the lines measured in the file at path, of source. For a cover
+    with no :: they are all of them, as whole gives them. For one with,
+    they are those of the defs and classes its qualname names; ValueError
+    naming cover, path and the first name missing for a file holding none. A qualname
     that is not names joined by dots is refused, naming it. Example:
     "src/orders.py::Order.ship" gives "src/orders.py" and ship's lines."""
     glob, separator, qualname = cover.partition(SEPARATOR)
@@ -53,8 +53,8 @@ def _named(cover, qualname, source, path):
 
 
 def whole(source):
-    """The line numbers of all of source, 0 among them for its top level,
-    as a file covered whole keeps them."""
+    """The line numbers of all of source, 0 among them for its top level.
+    A file covered whole keeps these."""
     return frozenset(range(len(source.splitlines()) + 1))
 
 

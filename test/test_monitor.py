@@ -36,7 +36,7 @@ CAN_ATTEST = "def can_attest(user, flow):\n    return user.active and (user.admi
 
 def test_d86a1f01():
     """Example: user.active and (user.admin or flow.public), with active,
-    not admin, and a public flow
+    not admin, and a public flow.
     Each leaf a branch tests gives its outcome. flow.public, the last
     operand, is returned, its truth tested by no branch, so it is no
     leaf. The value is unchanged."""
@@ -46,7 +46,7 @@ def test_d86a1f01():
 
 
 def test_d86a1f02():
-    """Example: the same condition with an inactive user
+    """Example: the same condition with an inactive user.
     The condition short-circuits after its first leaf, so the leaves it
     skips are never counted, and stay None on its path."""
     can_attest, evaluations = _measured(CAN_ATTEST, "can_attest", "src/model/flow.py")
@@ -57,10 +57,10 @@ def test_d86a1f02():
 
 def test_d86a1f03():
     """Example: user.admin or flow.public if user.active else False, called
-    twice
+    twice.
     The conditional expression is one decision: its predicate leaf 0, the
     then arm's `or` leaf 1, its last operand being returned, so no leaf.
-    The values it returns are unchanged."""
+    The values that it returns are unchanged."""
     source = "def can_see(user, flow):\n    return user.admin or flow.public if user.active else False\n"
     can_see, evaluations = _measured(source, "can_see", "src/model/flow.py")
     flow = SimpleNamespace(public="yes")
@@ -73,7 +73,7 @@ def test_d86a1f03():
 
 def test_d86a1f04():
     """Example: if order.big and order.new: return 5 / elif order.vip:
-    return 6 / return 7, called three ways
+    return 6 / return 7, called three ways.
     The if's predicate, the whole and, is one leaf, and the and is a
     decision of its own. The elif is a decision of its own. An arm that
     returns still has its path counted."""
@@ -94,9 +94,9 @@ def test_d86a1f04():
 
 def test_d86a1f05():
     """Example: [u.name for u in users if u.active and u.admin], over an
-    admin, an inactive user and an active non-admin
+    admin, an inactive user and an active non-admin.
     Each item's path is counted under the filter's if keyword, its test
-    one leaf, the and a decision of its own. The names it keeps are
+    one leaf, the and a decision of its own. The names that it keeps are
     unchanged."""
     source = "def admins(users):\n    return [u.name for u in users if u.active and u.admin]\n"
     admins, evaluations = _measured(source, "admins")
@@ -115,7 +115,7 @@ def test_d86a1f05():
 def test_d86a1f06():
     """Example: match order.kind: case "gold" if order.big: return 1 /
     case "silver": return 2, for a big gold, a small gold, a silver and a
-    bronze order
+    bronze order.
     A small gold order matches gold, fails its guard, then matches nothing;
     a bronze order matches nothing at all. The labels are unchanged."""
     label, evaluations = _measured(KIND_OPENING, "label")
@@ -133,7 +133,7 @@ def test_d86a1f06():
 
 def test_d86a1f07():
     """Example: the same match with case _ in place of case "silver", for a
-    small gold order
+    small gold order.
     It is taken, so the path ends with its pattern matched."""
     label, evaluations = _measured(KIND_OPENING.replace("case 'silver'", "case _"), "label")
     assert label(SimpleNamespace(kind="gold", big=False)) == 2
@@ -142,7 +142,7 @@ def test_d86a1f07():
 
 def test_d86a1f08():
     """Example: the same match with case "silver" as kind in place of case
-    "silver", for a bronze order
+    "silver", for a bronze order.
     A last case that names its match still matches only silver, so the
     bronze order's path, no case taken, is counted."""
     label, evaluations = _measured(KIND_OPENING.replace("case 'silver'", "case 'silver' as kind"), "label")
@@ -152,7 +152,7 @@ def test_d86a1f08():
 
 def test_d86a1f09():
     """Example: a generator suspended inside an if's and, at its yield,
-    then resumed in another thread
+    then resumed in another thread.
     The evaluation is kept by the generator's frame, wherever it resumes,
     so its path is counted: a true, and the value sent, 5, true.
     The generator gives what it would unmeasured."""
@@ -170,7 +170,7 @@ def test_d86a1f09():
 
 def test_d86a1f18():
     """Example: first_small, a match the last statement of its for's body,
-    for orders of size 2 then 1
+    for orders of size 2 then 1.
     The size 2 order takes no case, going on round the loop; the size 1
     order takes the case. Each path is counted. The result is unchanged."""
     first_small, evaluations = _measured(FIRST_SMALL, "first_small")
@@ -190,7 +190,7 @@ SMALL = (
 
 def test_d86a1f19():
     """Example: small, a match whose one case is an or-pattern, 1 | 2, for
-    orders of size 1, 2 and 3
+    orders of size 1, 2 and 3.
     The first alternative failing goes on to the second, so only size 3,
     failing both, takes no case. Each path is counted."""
     small, evaluations = _measured(SMALL, "small")
@@ -211,7 +211,7 @@ LABEL = (
 
 def test_d86a1f1a():
     """Example: label, a match whose last case has a pattern and a guard,
-    for a gold order, a big silver, a small silver and a bronze
+    for a gold order, a big silver, a small silver and a bronze.
     The small silver order fails the last guard, the bronze order its
     pattern, so each takes no case. Each path is counted."""
     label, evaluations = _measured(LABEL, "label")
@@ -232,9 +232,9 @@ LATE = "def late(orders):\n    return any(o.late for o in orders)\n"
 
 def test_d86a1f0a():
     """Example: any(o.late for o in orders), for no orders, two on time,
-    then one late
+    then one late.
     Its items are counted, and each answer noted, the last one where any
-    stopped. The values it returns are unchanged."""
+    stopped. The values that it returns are unchanged."""
     late, evaluations = _measured(LATE, "late")
     on_time, overdue = SimpleNamespace(late=False), SimpleNamespace(late=True)
     assert [late([]), late([on_time, on_time]), late([overdue])] == [False, False, True]
@@ -245,7 +245,7 @@ def test_d86a1f0a():
 
 def test_d86a1f0b():
     """Example: any(o.late for o in orders) in a module defining its own
-    any, which counts late orders
+    any, which counts late orders.
     That any is not the builtin, so its call is no decision; only its own
     filter's paths are counted. It returns the module's own answer."""
     source = (
@@ -262,7 +262,7 @@ def test_d86a1f0b():
 
 def test_d86a1f0c():
     """Example: fee with a docstring, then if not rates: return 0, a
-    write, if member: total -= 5 and a return, called three ways
+    write, if member: total -= 5 and a return, called three ways.
     fee's entry is reached on each call, by its def's decision, and each
     other statement each time it runs, by its name, an arm's too. The early
     return skips the statements after it."""
@@ -292,7 +292,7 @@ def test_d86a1f0c():
 
 def test_d86a1f0d():
     """Example: depth(1), whose and's second leaf calls depth(0), whose
-    first leaf raises, caught back in the outer leaf
+    first leaf raises, caught back in the outer leaf.
     The inner evaluation raised, so is never counted; the outer one, kept
     by its own frame, completes with the value attempt gives, so its path
     is, as is the conditional expression testing it. The if in check is
@@ -321,7 +321,7 @@ def test_d86a1f0d():
 
 def test_d86a1f0e():
     """Example: describe, a function whose body is its docstring alone,
-    called once, and stub, whose body is ... alone
+    called once, and stub, whose body is ... alone.
     Each call is counted at the function's entry."""
     source = 'def describe():\n    """Describes nothing."""\ndef stub():\n    ...\n'
     describe, evaluations = _measured(source, "describe")
@@ -332,7 +332,7 @@ def test_d86a1f0e():
 
 def test_d86a1f0f():
     """Example: 1 if a and b else (2 if c else 3), called with a and b
-    true, then with a false and c true
+    true, then with a false and c true.
     The and that is the outer conditional expression's whole predicate is
     a decision of its own, as is the conditional expression in its else
     arm, each as the manifest names it."""
@@ -359,7 +359,7 @@ def test_d86a1f10():
 
 def test_d86a1f15():
     """Example: t += len(f"{a or b}") and t += (0 < t < 3) or b, called
-    twice
+    twice.
     An and/or's last operand, inside an f-string or a write, is no leaf,
     its truth tested by no branch; a chained comparison whose value is an
     and/or's operand is counted once, by that and/or's test of it."""
@@ -376,7 +376,7 @@ def test_d86a1f15():
 def test_d86a1f16():
     """Example: a match whose last case, 2 | _, only raises, after a case
     whose body is an if that raises, then a return; called with True, 5
-    and 2
+    and 2.
     Python copies the last case's raise to each of its alternatives, so it
     is counted at each, as is the case's match; the first case is counted
     once, its if's false branch landing back inside it."""
@@ -420,7 +420,7 @@ def _codes(source):
 
 def test_d86a1f11():
     """Example: member and fee measured, then each branch and mark
-    callback called as sys.monitoring calls it, from this frame
+    callback called as sys.monitoring calls it, from this frame.
     An event that means something is logged by this frame's id and its
     code's; one that means nothing is disabled where it happens; a right
     branch that goes where its jump does not is ignored."""
@@ -447,7 +447,7 @@ def test_d86a1f11():
 
 def test_d86a1f14():
     """Example: the line callback, called for a line of member's code at an
-    instruction a mark is on, and at one none is on
+    instruction a mark is on, and at one none is on.
     The line event is kept where a mark is, as Python 3.14 drops an
     instruction event at the start of a line once another tool, eg
     coverage.py, disables its own line event there; it is disabled
@@ -461,7 +461,7 @@ def test_d86a1f14():
 
 def test_d86a1f13():
     """Example: the start callback, for member's code, for the module's,
-    and for code never measured
+    and for code never measured.
     member's start logs its entry, counted once the log is rebuilt; the
     module's, no function's, has no flow, so it is disabled, as is the
     start of code never measured: never seen again."""
@@ -477,7 +477,7 @@ def test_d86a1f13():
 
 
 def test_d86a1f17():
-    """Example: the start callback for span's generator expression
+    """Example: the start callback for span's generator expression.
     A generator expression has no flow, so its start is disabled. Its
     events are logged by its own code's id as well as its frame's, so,
     though CPython gives its frame a finished call's frame id, they never
@@ -546,9 +546,9 @@ FINALLY_HOLDERS = {
 
 def _counted(instrument, source):
     """(decision_paths, reached, ways) of the Evaluations measuring source,
-    instrumented by instrument, monitor's or rewrite's, its run called on
-    every combination of a and b, each True or False, and way, 0, 1 or 2,
-    a raise of Stop out of run ending that call alone."""
+    instrumented by instrument, monitor's or rewrite's. Its run is called
+    on every combination of a and b, each True or False, and way, 0, 1 or
+    2; a raise of Stop out of run ends that call alone."""
     evaluations = measured_run(instrument, source, _every_way)
     return evaluations.decision_paths, evaluations.reached, evaluations.ways
 
@@ -569,7 +569,7 @@ def test_d86a1f20(holder, closing):
     """Example: run, a try going on, returning or raising, by way, whose
     finally decides on a and b, called on every combination of them.
     Python compiles a copy of a finally for each way out of its try, so
-    each copy's decisions are counted as its source's: monitoring mode
+    each copy's decisions are counted as its source's. Monitoring mode
     counts each decision's paths, each statement's runs and each call's
     ways exactly as rewrite mode does."""
     filled = holder.replace("<closing>", textwrap.indent(closing, " " * 8))

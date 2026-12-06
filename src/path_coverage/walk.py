@@ -16,7 +16,7 @@ from . import tally
 @dataclass
 class _Unit:
     """A function's call, or a loop under way, named by its entry or its
-    for, with the steps of its way so far, or of its latest pass, how
+    for. It holds the steps of its way so far, or of its latest pass, how
     many passes it has made, and the distinct ways of those ended."""
 
     name: str
@@ -27,8 +27,8 @@ class _Unit:
 
 class Walk:
     """The way under way of one call of the function whose entry is
-    named entry, made by the test named test, counting each way it ends
-    on ways, {unit's name: {way: Tally}}, under that test, loops being
+    named entry, made by the test named test. It counts each way it ends
+    on ways, {unit's name: {way: Tally}}, under that test. loops is
     {row's name: the names of the loops holding it, outermost first}, and
     repeats {decision's name: the name of the while whose test holds
     it}."""
@@ -43,8 +43,8 @@ class Walk:
 
     def step(self, step):
         """Adds step, a row's (name, ...), to the way of the innermost
-        loop under way holding its row, or the call's own; but no step of
-        a decision in the test of a while under way, as each test after
+        loop under way holding its row, or the call's own. It adds no step
+        of a decision in the test of a while under way, as each test after
         its first repeats the while's fork."""
         if self.repeats.get(step[0]) in [unit.name for unit in self.units[1:]]:
             return
@@ -89,9 +89,9 @@ class Walk:
 
     def _close(self):
         """Ends the innermost loop under way: counts its last pass, if it
-        made one, and adds it to the way holding it as one step: how many
-        passes it made, and the set of ways they took, so the way holding
-        it witnesses each."""
+        made one, and adds it to the way holding it as one step. That step
+        is how many passes it made, and the set of ways they took, so the
+        way holding it witnesses each."""
         unit = self.units.pop()
         if unit.passes:
             self._count(unit)

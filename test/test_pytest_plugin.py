@@ -38,7 +38,7 @@ def _pytest(tmp_path, settings):
 def test_b8e2f602(tmp_path):
     """Example: pytest -p path_coverage.pytest_plugin with no
     PATH_COVERAGE_* settings, running test_new, calling is_new with a new
-    trail
+    trail.
     The plugin starts no run, so it neither marks the test nor writes any
     report: the test runs as it would without it."""
     (tmp_path / "test_trails.py").write_text(TEST_NEW)
@@ -49,12 +49,12 @@ def test_b8e2f602(tmp_path):
 def test_b8e2f601(tmp_path):
     """Example: pytest -p path_coverage.pytest_plugin, with PATH_COVERAGE_*
     covering single_and's src/, running test_new, calling is_new with a
-    new trail, then test_missing, calling it with no trails
+    new trail, then test_missing, calling it with no trails.
     The plugin starts path coverage before the tests import is_new, so it
     is instrumented, and writes the report as pytest ends. Each count is
     tallied by the test that made it, by its node id's key, and the
-    report's tests name each key's test: is_new called once by each, its
-    and's true-true path taken by test_new, its false path by
+    report's tests name each key's test. is_new is called once by each;
+    its and's true-true path is taken by test_new, its false path by
     test_missing, its true-false path by neither."""
     (tmp_path / "test_trails.py").write_text(
         TEST_NEW

@@ -23,7 +23,7 @@ class Choice:
 
     def ways(self, node):
         """The ways node can be evaluated: each way of its predicate, then
-        each way of the condition the arm it picks holds, if it holds one;
+        each way of the condition held by the arm that it picks, if that arm holds one;
         an if with no else arm picks none. Its value is that of no choice,
         so is None."""
         predicate, then_arm, *rest = node.operands
@@ -57,9 +57,9 @@ class Choice:
 
 
 def _taken_value(arms, column):
-    """The value in column of the arm of arms that column took: its body's,
-    None for a plain arm, or when column took no arm, as an if with no else
-    arm does on its false path."""
+    """The value in column of the arm of arms that column took: its body's.
+    It is None for a plain arm, or when column took no arm, as an if with no
+    else arm does on its false path."""
     arm = next((arm for arm in arms if arm["cells"][column]), None)
     if arm is None or arm["body"] is None:
         return None

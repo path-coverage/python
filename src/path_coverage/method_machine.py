@@ -41,17 +41,18 @@ class Fork:
 
 @dataclass(frozen=True)
 class _Exits:
-    """Where the ways out of a block go: raised giving the state a raise
-    of a class, by its name, goes on to; returned the state a return goes
-    on to, each the end of the method unless a try in the method holds the
-    block; broke the state a break goes on to, after the innermost loop
-    holding the block, and continued the state a continue goes on to, the
-    loop's end, each None in no loop, where Python allows neither;
-    implicit the state a raise no statement writes, eg a call's, goes on
-    to, from wherever in a statement the code raising runs, after the steps
-    that statement took before it: a fork into each handler of the
-    innermost try with handlers whose body holds the block, through the
-    finally of any try between, None in no such try's body."""
+    """Where the ways out of a block go. raised gives the state that a raise
+    of a class, by its name, goes on to. returned is the state that a
+    return goes on to. Each is the end of the method unless a try in the
+    method holds the block. broke is the state that a break goes on to,
+    after the innermost loop holding the block. continued is the state
+    that a continue goes on to, the loop's end. Each of the two is None in
+    no loop, where Python allows neither. implicit is the state that a
+    raise no statement writes, eg a call's, goes on to, from wherever in a
+    statement the code raising runs, after the steps that statement took
+    before it. It is a fork into each handler of the innermost try with
+    handlers whose body holds the block, through the finally of any try
+    between, None in no such try's body."""
 
     raised: object
     returned: object
@@ -77,8 +78,8 @@ def counts(source, path, loops=False):
 
 def ways(source, path, skipping=frozenset(), loops=False):
     """{def decision: {"possible": paths, "impossible": paths}} of each
-    function in source, at path, but those whose decision is in skipping,
-    its paths as paths gives them, loops as there: impossible those
+    function in source, at path, but those whose decision is in skipping.
+    Its paths are as paths gives them, loops as there: impossible those
     giving a stable name, as stable_names finds it, both outcomes."""
     conditions, machines = _machines(source, path, loop_forks=loops)
     leaves = {name: _spans(condition) for name, condition in conditions.items()}
@@ -130,10 +131,10 @@ def _machines(source, path, loop_forks=False):
 
 
 def top_counter(source, path):
-    """A function giving how many ways one run can go through rows, a top
-    flow's decision rows in source, at path, counted as a function's are:
-    its outermost decisions one after another, each deciding those inside
-    it. source is built once, for all its top flows."""
+    """A function that gives how many ways one run can go through rows, a top
+    flow's decision rows in source, at path. It counts them as a function's
+    are counted: its outermost decisions one after another, each deciding
+    those inside it. source is built once, for all its top flows."""
     _, _, built = _build(source, path, False)
 
     def count(rows):
@@ -211,12 +212,12 @@ class _Built:
     """The states of a file's methods, built from their statements."""
 
     def __init__(self, found, tree, rows, named, settings):
-        """found ({decision: Condition}, {decision: its node}, {id of a
+        """found is ({decision: Condition}, {decision: its node}, {id of a
         comprehension's generator: its loop's name}) in tree, the file's
-        parse; rows the names of the rows that are no decision, eg a
-        return's, named giving a statement's name, where it starts;
-        settings (loop_forks, disabled): whether a loop statement is a
-        fork, as _loop says, and the line numbers not analysed, as
+        parse. rows is the names of the rows that are no decision, eg a
+        return's; named gives a statement's name, where it starts. settings
+        is (loop_forks, disabled): whether a loop statement is a fork, as
+        _loop says, and the line numbers not analysed, as
         manifest.disabled_lines gives them."""
         self.conditions, self.nodes, self.loops = found
         self.loop_forks, self.disabled = settings
@@ -231,9 +232,9 @@ class _Built:
 
     def decision(self, name, then):
         """The state of the decision named name taking one of its paths,
-        then going on to then: an expression's as expression runs it, the
-        decisions in its arms too; a statement's, eg an if's or a match's,
-        or a filter's, as _decided does, its body not run."""
+        then going on to then. An expression's is as expression runs it, the
+        decisions in its arms too. A statement's, eg an if's or a match's,
+        or a filter's, is as _decided does, its body not run."""
         node = self.nodes[name]
         if isinstance(node, ast.expr) and self.names.get(id(node)) == name:
             return self.expression(node, then)
@@ -257,12 +258,12 @@ class _Built:
         return state
 
     def statement(self, statement, then, exits):
-        """The state running statement, then going on to then: an if takes
-        its body on a path whose test is true, else its else; a return
-        steps where it starts, when it is a row, runs its value's
-        decisions, then goes on to exits.returned; a raise likewise, as
-        _raise says, then goes on to the state exits.raised gives its
-        class; a with runs its items' decisions, then its body. Code that
+        """The state running statement, then going on to then. An if takes
+        its body on a path whose test is true, else its else. A return takes
+        a step where it starts, when it is a row, runs its value's
+        decisions, then goes on to exits.returned. A raise does likewise, as
+        _raise says, then goes on to the state that exits.raised gives its
+        class. A with runs its items' decisions, then its body. Code that
         can raise with no raise written goes out by exits.implicit where it
         runs, after the steps before it, as expression says. A statement
         on a line not analysed takes no step, so can raise only before
@@ -299,7 +300,7 @@ class _Built:
         """The state running the raise statement's exception and cause,
         each's decisions, then going on to then, the raise. Making and
         raising its exception is the raise's own way out, so only the
-        arguments its exception's call passes, and its cause, go out by
+        arguments that its exception's call passes, and its cause, go out by
         raising, as expression says, where they can raise with no raise
         written."""
         exc = statement.exc
@@ -312,11 +313,12 @@ class _Built:
 
     def _loop(self, statement, first, onward, forks):
         """The state running the for, async for or while statement, then
-        going on as onward, (then, exits), says: the decisions of first, a
-        for's iterable or a while's test, as first run, then, when forks,
-        a fork, walked without iterating: no pass, its body in no step, or
-        at least one, its body walked once, a continue ending the pass.
-        Either way, ending without a break, it runs its else. The loop
+        going on as onward, (then, exits), says. It runs the decisions of
+        first, a for's iterable or a while's test, as first run. Then, when
+        forks, it runs a fork, walked without iterating. One way is no pass,
+        its body in no step. The other is at least one pass, its body walked
+        once, a continue ending the pass. Either way, ending without a
+        break, it runs its else. The loop
         steps first, by its keyword; its later tests repeat its fork, so
         take no step. Without forks there is no fork and no step: its body
         is walked once, inline."""
@@ -327,8 +329,8 @@ class _Built:
 
     def _passes(self, first, loop, onward, raising):
         """The state running first, a loop's iterable or test, code in it
-        able to raise going out by raising, as expression says, then the
-        fork of the loop, loop being (its name, forks), onward being (none,
+        able to raise going out by raising, as expression says. It then runs
+        the fork of the loop, loop being (its name, forks), onward being (none,
         some): going on to none, its step 0 items, or to some, its step 1+
         items. Without forks, no fork and no step: first, then some."""
         name, forks = loop
@@ -354,11 +356,10 @@ class _Built:
         return _raising(decided, exits.implicit) if _loud(statement.subject) else decided
 
     def _try(self, statement, then, exits):
-        """The state running the try statement, then going on to then: its
-        body raises to the first handler catching the raise, a raise no
-        statement writes to any handler, and, raising nothing, goes on to
-        its else, which its handlers do not guard. Its
-        finally runs on each way out of the rest, then goes on out that
+        """The state running the try statement, then going on to then. Its
+        body raises to the first handler catching the raise; a raise that no
+        statement writes goes to any handler. Raising nothing, the body goes
+        on to its else, which its handlers do not guard. Its finally runs on each way out of the rest, then goes on out that
         way; a raise or return in the finally itself goes out by exits."""
 
         def finally_then(onward):
@@ -406,17 +407,17 @@ class _Built:
         return self._decided(self.names[id(statement)], lambda each: arms[each[0]], raising=exits.implicit)
 
     def expression(self, node, then, gives=None, raising=None):
-        """The state running node, then going on to then: a decision takes
+        """The state running node, then going on to then. A decision takes
         one of its paths, as _decided says, only those whose value is
-        gives, unless gives or its value is None; a nested def, class or
+        gives, unless gives or its value is None. A nested def, class or
         lambda runs in a frame of its own, so takes no step here, as does
-        a generator expression, but for its first iterable; a not runs its
-        operand, which gives the opposite of what the not gives; any other
+        a generator expression, but for its first iterable. A not runs its
+        operand, which gives the opposite of what the not gives. Any other
         node runs the decisions in its children, in the order Python runs
-        them, as _evaluated gives it, then its own code. Code that can
-        raise with no raise written, a node that is not quiet, as _QUIET
-        says, goes out by raising where it runs: a def's, class's or
-        lambda's making, any other's own code after its children's, so
+        them, as _evaluated gives it, then its own code. A node that is not
+        quiet, as _QUIET says, holds code that can raise with no raise
+        written. That code goes out by raising where it runs: a def's,
+        class's or lambda's making, any other's own code after its children's, so
         after the steps they take, and a decision's in its leaves, before
         it steps. raising is None outside a try's body."""
         if isinstance(node, _OWN_FRAMES):
@@ -445,9 +446,10 @@ class _Built:
 
     def _unnamed(self, node, then, gives, raising):
         """The state running node, no decision, then going on to then, as
-        expression has them: a not's operand, giving the opposite of what
-        the not gives; else the decisions in its children, in order, then
-        its own code, which goes out by raising unless it is quiet."""
+        expression has them. A not runs its operand, giving the opposite of
+        what the not gives. Any other node runs the decisions in its
+        children, in order, then its own code, which goes out by raising
+        unless it is quiet."""
         if _is_not(node):
             return self.expression(node.operand, then, None if gives is None else not gives, raising)
         own = then if isinstance(node, _QUIET) else _raising(then, raising)
@@ -455,9 +457,9 @@ class _Built:
 
     def _arm(self, node, condition, tested, onward):
         """The state running the arm of node, a conditional expression of
-        condition, its test giving tested, then going on as onward, (then,
-        raising), says, as expression has them: a plain arm's decisions,
-        after the expression steps; an arm that is part of condition has
+        condition, as expression has them. Its test gives tested; it then
+        goes on as onward, (then, raising), says. A plain arm's decisions
+        run after the expression steps; an arm that is part of condition has
         its decisions among condition's leaves."""
         then, raising = onward
         arm, written = (condition.operands[1], node.body) if tested else (condition.operands[2], node.orelse)
@@ -465,12 +467,12 @@ class _Built:
 
     def _decided(self, name, onward, gives=None, raising=None):
         """The state of the decision named name taking one of its paths,
-        then going on to the state onward gives for that path: first the
-        decisions in each leaf the path reaches step, in order, as each is
-        decided before the decision is, one that is the whole leaf only on
-        its paths giving the leaf the path's outcome, code in it able to
-        raise going out by raising, as expression says; then the decision
-        steps. Only its paths whose value is gives, unless gives or that
+        then going on to the state that onward gives for that path. First
+        the decisions in each leaf that the path reaches step, in order, as
+        each is decided before the decision is. One that is the whole leaf
+        steps only on its paths giving the leaf the path's outcome. Code in
+        it able to raise goes out by raising, as expression says. Then the
+        decision steps. Only its paths whose value is gives, unless gives or that
         value is None."""
         condition = self.conditions[name]
         branches = []
@@ -499,9 +501,9 @@ class _Built:
 
     def _comprehension(self, node, generators, then, raising):
         """The state running generators, the rest of node's, a list, set or
-        dict comprehension's, then going on to then: each a loop, as a for
-        statement is, its iterable's decisions, then a fork by its for
-        keyword: no pass, or one, its filters stepping in order, a false
+        dict comprehension's, then going on to then. Each is a loop, as a
+        for statement is: its iterable's decisions, then a fork by its for
+        keyword. The fork is no pass, or one, its filters stepping in order, a false
         one ending the pass, then the next generator; with none left, the
         element's decisions. Without loop_forks no generator is a fork or
         takes a step: each pass is walked once, inline. Code in any of
@@ -519,8 +521,8 @@ class _Built:
 
     def _in_order(self, nodes, then, raising=None):
         """The state running the decisions of each of nodes, one after
-        another, then going on to then, code in them able to raise going
-        out by raising, as expression says."""
+        another, then going on to then. Code in them able to raise goes out
+        by raising, as expression says."""
         state = then
         for node in reversed(nodes):
             state = self.expression(node, state, raising=raising)
@@ -572,9 +574,9 @@ def _is_not(node):
 
 def _raising(then, raising):
     """The state going on to then, or, raising with no raise written, to
-    raising: then itself when raising is None, in no try's body, or when
-    then already goes on, or out to raising, as a raise there, with no step
-    between, takes the same way."""
+    raising. It is then itself when raising is None, in no try's body. It
+    is then itself too when then already goes on, or out to raising, with
+    no step between, as a raise there takes the same way."""
     if raising is None or (isinstance(then, _OrRaise) and then.states[1] is raising):
         return then
     return _OrRaise((then, raising))
@@ -582,10 +584,10 @@ def _raising(then, raising):
 
 def _evaluated(node):
     """node's children in the order Python runs them, so their steps and
-    raises are in that order: an assignment's value before its targets, an
-    annotation never, as a function's annotations are not run; a dict's
-    each key just before its value, a ** item's key None; any other node's
-    as ast lists them."""
+    raises are in that order. An assignment's value comes before its
+    targets, an annotation never, as a function's annotations are not run.
+    A dict's each key comes just before its value, a ** item's key None;
+    any other node's are as ast lists them."""
     if isinstance(node, ast.Assign):
         parts = [node.value, *node.targets]
     elif isinstance(node, ast.AnnAssign):
@@ -614,8 +616,8 @@ def _raised_class(statement):
 
 def _class_name(node):
     """The dotted name node writes, eg yaml.YAMLError for an attribute of a
-    name; None for a node that is no name or attribute of one, eg
-    errors[0], or no node, as a bare raise has."""
+    name. It is None for a node that is no name or attribute of one, eg
+    errors[0], or for no node, as a bare raise has."""
     if isinstance(node, ast.Name):
         return node.id
     elif isinstance(node, ast.Attribute):
@@ -627,10 +629,10 @@ def _class_name(node):
 
 def _catches(named, raised_class):
     """Whether a handler of named, its type's node, catches a raise of the
-    class named raised_class: always for a bare except, its named None;
-    for a tuple, when any of its classes does; never when either class has
-    no name; else when it names that class, or both are builtin classes and
-    that class is a subclass of the handler's."""
+    class named raised_class. It always does for a bare except, its named
+    None; for a tuple, when any of its classes does. It never does when
+    either class has no name. Else it does when it names that class, or
+    both are builtin classes and that class is a subclass of the handler's."""
     if named is None:
         return True
     if isinstance(named, ast.Tuple):
@@ -659,9 +661,9 @@ def _count(state, known):
 
 def _distinct(entry):
     """Every path from entry, as _walked gives them, each once, in the
-    order first walked: two forks that send nothing, eg a raise no
-    statement writes going to a handler before either of two statements
-    with no step between them, can end in the same steps."""
+    order first walked. Two forks that send nothing can end in the same
+    steps, eg a raise that no statement writes going to a handler before
+    either of two statements with no step between them."""
     return list(dict.fromkeys(_walked(entry)))
 
 

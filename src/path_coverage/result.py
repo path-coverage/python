@@ -24,8 +24,8 @@ def paths(decisions, decision_paths):
 def operands(decisions, counts):
     """{decision: [counts of operand 0, counts of operand 1, ...]} for decisions
     ({decision: Condition}, from the manifest) and counts ({(decision, index): counts},
-    from Evaluations), with empty Tallies for an operand that never ran, and
-    only naming the one outcome a fixed leaf can have."""
+    from Evaluations). It gives empty Tallies for an operand that never ran,
+    and names only the one outcome that a fixed leaf can have."""
     return {
         decision: [_leaf(counts, decision, index, leaf) for index, leaf in enumerate(condition.leaves())]
         for decision, condition in decisions.items()

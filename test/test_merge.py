@@ -9,7 +9,7 @@ LATE = "test/test_orders.py::test_late_order_waits"
 def test_f2c67d03():
     """Example: two xdist workers, one running test_prompt_order_ships,
     the other test_late_order_waits, each taking flow.py's and's
-    [True, True] path, and calling ship the same way
+    [True, True] path, and calling ship the same way.
     Counts add test by test, so the merged run still tells which test
     took which path, and which way."""
     decision = "src/model/flow.py:2:23"
@@ -26,7 +26,7 @@ def test_f2c67d03():
 
 def test_f2c67d02():
     """Example: two workers' paths for flow.py's and, one taking
-    [True, True] once, the other twice and [False, None] once
+    [True, True] once, the other twice and [False, None] once.
     Each path's counts are added across the runs.
     A path in one run only keeps its count."""
     decision = "src/model/flow.py:2:11"
@@ -39,7 +39,7 @@ def test_f2c67d02():
 
 def test_f2c67d01():
     """Runs' operands are merged by adding their counts, operand by operand,
-    keeping only, so a gap shows only when every run left it."""
+    so a gap shows only when every run left it. An operand's "only" is kept."""
     worker_0 = {
         "src/model/tags.py:1:7": [
             {"truthy": untested(2), "falsy": untested(0)},

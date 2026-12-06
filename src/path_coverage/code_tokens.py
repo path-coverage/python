@@ -70,9 +70,10 @@ class Colours:
 
     def span(self, at, _text):
         """The fragment of the file at at, [line, col, end_line, end_col],
-        columns in characters, as page data holds it: read as one line,
-        each line break and the space around it one space, and the tokens
-        of the file within it, moved to where that line puts them."""
+        columns in characters, as page data holds it. It is read as one
+        line, with each line break and the space around it made one space,
+        and the tokens of the file within it moved to where that line puts
+        them."""
         line, col, end_line, end_col = at
         pieces = self.lines[line - 1 : end_line]
         pieces[-1] = pieces[-1][:end_col]
@@ -91,8 +92,9 @@ class Colours:
 
 
 class _Plain:
-    """The colours of a fragment given as text alone, with no file to take
-    tokens from, as a tree a test builds has: none."""
+    """The colours of a fragment given as text alone: none. Such a
+    fragment, as a tree that a test builds has, has no file to take tokens
+    from."""
 
     def span(self, _at, text):
         """text read as one line, as Colours.span reads it, uncoloured."""
@@ -126,8 +128,8 @@ def marked_code(mark, other):
 
 
 def joined_code(one, between, other):
-    """The code of one, then between, uncoloured, then other, other's
-    ranges moved on past one and between. Example: if, / and else give
+    """The code of one, then between, uncoloured, then other: other's
+    ranges are moved on past one and between. Example: if, / and else give
     if/else, else's range moved on by 3."""
     shift = len(one["text"]) + len(between)
     moved = [[first + shift, last + shift, css] for first, last, css in other["tokens"]]
@@ -161,9 +163,9 @@ def _classed(source):
 
 
 def _class_of(token):
-    """The class of token: k for a keyword, t for a name starting with a
-    capital, as a class's or a constant's does, else as CLASSES has its
-    type; None for a token left uncoloured."""
+    """The class of token: k for a keyword. A name starting with a capital,
+    as a class's or a constant's does, gets t; any other token gets the
+    class CLASSES has for its type, or None when left uncoloured."""
     name = tokenize.tok_name[token.type]
     if name == "NAME":
         if keyword.iskeyword(token.string):

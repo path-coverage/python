@@ -12,12 +12,12 @@ SCHEMA_URL = "https://path-coverage.github.io/schemas/v3/path_coverage.source.sc
 
 
 def of(files, paths, flows, groups):
-    """The source report of a run, headed by its schema's URL and version:
-    no operators ignored, the covered files of each of groups, {name: [glob,
-    ...]} or None, each top of the rows of flows, {flow decision: flow},
-    coloured, and each of files', {path: (source, decisions)}, lines and
-    decisions, each decision's paths as paths has them, its fold headed by
-    its row's top."""
+    """The source report of a run, headed by its schema's URL and version. It
+    holds no operators ignored, the covered files of each of groups, {name:
+    [glob, ...]} or None, and each top of the rows of flows, {flow decision:
+    flow}, coloured. It holds each of files', {path: (source, decisions)},
+    lines and decisions, each decision's paths as paths has them, its fold
+    headed by its row's top."""
     rows = [row for flow in flows.values() for row in flow["rows"]]
     tops = {row["decision"]: row["top"] for row in rows}
     shown = {path: _file(source, decisions, paths, tops) for path, (source, decisions) in files.items()}
@@ -47,8 +47,8 @@ def decision(source, decisions, name, paths, top):
     """Example: ok(id) and new(id) on line 2 gives span [2, 2].
     The decision named name, of decisions, {name: Condition}, in source: the
     [first, last] lines it spans, from the line its code starts on, and its
-    fold's rows, headed by top, its row's top, a column for each of paths,
-    [{"path", "tests"}], in their order, with no counts."""
+    fold's rows. The rows are headed by top, its row's top, with a column for
+    each of paths, [{"path", "tests"}], in their order, with no counts."""
     condition = decisions[name]
     span = [condition.extent[0], condition.leaves()[-1].end_line]
     return {"span": span, "fold": _fold(source, condition, paths, top)}

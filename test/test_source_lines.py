@@ -14,9 +14,9 @@ SOURCE = (
 
 
 def test_0d9b5501():
-    """Each line has its number and text; a line a decision spans has the
-    decision's status and its span, from the line the decision's code starts on to
-    the line its last operand ends on, so a multi-line condition is one
+    """Each line has its number and text. A line that a decision spans has the
+    decision's status and its span, from the line that the decision's code starts on to
+    the line that its last operand ends on. So a multi-line condition is one
     span, even an or named at its keyword on its second line."""
     operands = {
         "src/model/flow.py:2:4": [{"truthy": untested(1), "falsy": untested(1)}],
@@ -37,7 +37,7 @@ def test_0d9b5501():
 
 def test_0d9b5502():
     """Decisions whose spans overlap share one merged span, which has gaps when
-    any of them has, so a covered decision never hides another's gaps."""
+    any of them has: a covered decision never hides another's gaps."""
     source = (
         "def visible(flows, user):\n"
         "    return [f for f in flows if f.public or f.owner == user] or (\n"

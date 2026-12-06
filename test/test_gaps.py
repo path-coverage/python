@@ -8,7 +8,7 @@ TEXTS = {DECISION: ["user.active", "user.admin", "flow.public"]}
 
 def test_d40e6a01():
     """Example: user.active and (user.admin or flow.public), with two of
-    its four paths taken
+    its four paths taken.
     One line per path never taken, in possible-path order.
     Each names the outcome of every leaf the path reaches, by its text.
     A leaf the path never reaches is left out."""
@@ -21,7 +21,7 @@ def test_d40e6a01():
 
 
 def test_d40e6a02():
-    """Example: a decision none of whose leaves ever ran
+    """Example: a decision none of whose leaves ever ran.
     It gets one line, `never reached`, not a line per path."""
     operands = {DECISION: [{"truthy": untested(0), "falsy": untested(0)}] * 3}
     paths = {DECISION: [{"path": [True, True, None], "tests": untested(0)}]}
@@ -38,7 +38,7 @@ def test_d40e6a04():
 
 
 def test_d40e6a03():
-    """Example: leaf texts holding backticks, or spread over lines
+    """Example: leaf texts holding backticks, or spread over lines.
     Each is quoted as a Markdown code span on one line.
     Its fence is one backtick longer than any run inside it."""
     assert code("tags\n    or []") == "`tags or []`"
