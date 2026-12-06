@@ -73,7 +73,7 @@ These are pure refactors, and the tests stay green throughout.
      owned by another def ends a stale walk (picked);
    - b. compare `sys._getframe(1).f_code` with the walk's code;
    - c. keep Unwalked, and have the rewrite emit it too.
-3. `notes/event-interface.md` says what each action means in source
+3. `docs/notes/event-interface.md` says what each action means in source
    terms, and which source emits it where.
 
 ## 3. The switch
@@ -114,8 +114,8 @@ The two modes are compared on decision_paths, reached and ways. A
 difference can only come from a cell of the table where monitoring is
 native, as a borrowed cell runs the same instrumenter in both. They
 are compared
-over the 120 property seeds, the spy oracle, self-coverage and the
-demo. Each difference is either fixed or pinned by a test as a known
+over the 120 property seeds, the spy oracle and self-coverage. Each
+difference is either fixed or pinned by a test as a known
 gap.
 
 ## 6. What only the rewrite can give

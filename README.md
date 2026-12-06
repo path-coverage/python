@@ -7,8 +7,7 @@
 [![duplication](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/path-coverage/python/badges/duplication.json)](https://github.com/path-coverage/python/actions/workflows/checks.yml)
 [![ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/path-coverage/python/badges/ruff.json)](https://github.com/path-coverage/python/actions/workflows/checks.yml)
 
-`path_coverage` is a Python package that measures path coverage, to run
-alongside [coverage.py](https://coverage.readthedocs.io/)'s line and branch coverage.  
+`path_coverage` runs alongside [coverage.py](https://coverage.readthedocs.io/)'s line and branch coverage.  
 It was started by the engineers at
 [Kosli](https://www.kosli.com/blog/when_ai_writes_the_code_the_quality_bar_has_to_rise/).
 

@@ -6,14 +6,14 @@ A direction, from 2026-11-09. Not built yet.
 
 Path explosion is the usual case against path coverage: decisions in
 sequence multiply, so a modest method, eg `price()` in
-demo/source/shop.py, has 865 paths (notes/price-865-paths.md). The
+demo/source/shop.py (`git show cbe18ae:demo/source/shop.py`), has 865 paths (docs/notes/price-865-paths.md). The
 direction here is to let the multiplication show, as the metric, and
 use it to force smaller, simpler methods.
 
 ## Extracting a method turns a product into a sum
 
 Each method's paths are counted on its own flow, and paths from
-different calls never mix (notes/witness-principle.md). So moving a
+different calls never mix (docs/notes/witness-principle.md). So moving a
 run of decisions into a method of its own, even one called from only
 one place, replaces their product in the caller by their sum across
 flows. A rough split of price:
@@ -46,7 +46,7 @@ hard to set up, eg it needs a failing dependency. Either way the fix
 is a rewrite:
 
 - impossible: usually duplication, eg a repeated query
-  (notes/price-865-paths.md); removing it removes the path.
+  (docs/notes/price-865-paths.md); removing it removes the path.
 - hard to reach: a missing seam; extract or inject so a test can
   reach it.
 
@@ -65,4 +65,4 @@ counted path to be witnessed by a test, not only capping the count.
 An impossible path can never be witnessed, so while the tool lists
 one as missed, 100% is out of reach and the budget cannot be met
 honestly. Finding impossible paths, and reporting them apart
-(notes/combined-is-path-coverage.md), is what makes the ratchet fair.
+(docs/notes/combined-is-path-coverage.md), is what makes the ratchet fair.

@@ -1,7 +1,7 @@
 # price(): 865 paths, and how many can run
 
 A worked count, from 2026-11-09, of `price()` in demo/source/shop.py
-(lines 32 to 55), and what it shows about impossible paths. Not built
+(lines 32 to 55; `git show cbe18ae:demo/source/shop.py`), and what it shows about impossible paths. Not built
 yet beyond what the machine already does.
 
 ## The count
@@ -97,9 +97,9 @@ apart from the proven ones, never silently dropped.
 
 ## See also
 
-- notes/combined-is-path-coverage.md: impossible paths are dropped
+- docs/notes/combined-is-path-coverage.md: impossible paths are dropped
   from path coverage and reported as their own diagnostic.
-- notes/path-budget-ratchet.md: the multiplied count as a metric.
+- docs/notes/path-budget-ratchet.md: the multiplied count as a metric.
 - ../ruby/notes/impossible-combined-paths.md: stable leaves, and the
   oracle that checks the listed ways against the ways taken.
 - ../ruby/notes/unreachable-facts.md: developer-stated facts, checked,
