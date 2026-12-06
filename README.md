@@ -56,7 +56,7 @@ path_coverage needs CPython 3.14 or later. Install the wheel of a
 [release](https://github.com/path-coverage/python/releases), eg:
 
 ```sh
-pip install https://github.com/path-coverage/python/releases/download/v0.0.15/path_coverage-0.0.15-py3-none-any.whl
+pip install https://github.com/path-coverage/python/releases/download/v0.0.16/path_coverage-0.0.16-py3-none-any.whl
 ```
 
 [Installation](docs/installation.md) covers pinning the wheel by its
@@ -87,6 +87,13 @@ path_coverage.start(
 [Configuration](docs/configuration.md) covers each setting, covering one
 def or class, running under pytest, and the tallies by test.
 
+As the run exits it writes its reports into `coverage_dir`:
+- `path_coverage.json`, for AIs and other tools,
+- `path_coverage.source.json`, what drawing each file's code needs. 
+
+Each has a JSON Schema, with examples, in
+[path-coverage/schemas](https://github.com/path-coverage/schemas#path_coveragejson).
+
 ## Use when you cannot edit the code!
 
 A run whose own files are thrown away, such as one in a `docker build`
@@ -102,6 +109,9 @@ Then point each run at it:
 ```sh
 export PATH_COVERAGE_COLLECTOR=http://host.docker.internal:4570/runs
 ```
+
+[The collector](docs/collector.md#the-collector) covers how it answers
+each report it is sent, and how it stops.
 
 ## Reporting saved runs
 
@@ -121,8 +131,8 @@ Paths: 1 / 2 (50.00%)
 Functions over --max-paths=8: 1
 ```
 
-[The collector and path_coverage_report](docs/collector.md) covers the
-collector's answers and each of the report's arguments.
+[path_coverage_report](docs/collector.md#path_coverage_report) covers
+each of its arguments and options.
 
 ## Not analysing a block
 

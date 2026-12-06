@@ -14,21 +14,22 @@ CPython 3.14 or later. path_coverage has no dependencies of its own.
 
 Each release on
 [GitHub](https://github.com/path-coverage/python/releases) has a wheel,
-eg for v0.0.15:
+eg for v0.0.16:
 
 ```sh
-pip install https://github.com/path-coverage/python/releases/download/v0.0.15/path_coverage-0.0.15-py3-none-any.whl
+pip install https://github.com/path-coverage/python/releases/download/v0.0.16/path_coverage-0.0.16-py3-none-any.whl
 ```
 
 ## Pinned by hash
 
 Each release's notes give its wheel's sha256, so a project whose installs
 check hashes (eg `pip install --require-hashes`, `uv pip install
---require-hashes`) can pin path_coverage in its requirements file:
+--require-hashes`) can pin path_coverage in its requirements file, with
+the sha256 copied from the notes of the release it names:
 
 ```text
-path_coverage @ https://github.com/path-coverage/python/releases/download/v0.0.15/path_coverage-0.0.15-py3-none-any.whl \
-    --hash=sha256:b0b9f76d532cab39a7afe2816c8a7f127753b14ecd3a29390e519f71381cefd5
+path_coverage @ https://github.com/path-coverage/python/releases/download/v0.0.16/path_coverage-0.0.16-py3-none-any.whl \
+    --hash=sha256:<the sha256 in the v0.0.16 release notes>
 ```
 
 ## From git
@@ -37,7 +38,7 @@ A git URL installs any tag, branch or commit, but has no hash, so an
 install that checks hashes refuses it:
 
 ```sh
-pip install git+https://github.com/path-coverage/python.git@v0.0.15
+pip install git+https://github.com/path-coverage/python.git@v0.0.16
 ```
 
 ## What it installs
