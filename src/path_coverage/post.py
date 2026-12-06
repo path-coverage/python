@@ -13,14 +13,19 @@ def deliver(body, url):
     over in silence, returning None: the run's own output and exit status
     must stay as they are."""
     parts = urlsplit(url)
+    path = parts.path or "/"
     try:
         connection = http.client.HTTPConnection(parts.hostname, parts.port, timeout=1)
         try:
-            connection.request(
-                "POST", parts.path or "/", body.encode(), {"Content-Type": "application/json"}
-            )
-            return connection.getresponse().status
+            return _status(connection, path, body)
         finally:
             connection.close()
     except (OSError, http.client.HTTPException):
         return None
+
+
+def _status(connection, path, body):
+    """The status of the reply to POSTing body, JSON text, to path over
+    connection."""
+    connection.request("POST", path, body.encode(), {"Content-Type": "application/json"})
+    return connection.getresponse().status

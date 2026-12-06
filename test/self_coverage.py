@@ -32,6 +32,9 @@ REPORTS = Path(os.environ.get("PATH_COVERAGE_SELF_DIR", ROOT / "reports" / "path
 # name in the copy.
 RENAMES = {"__path_coverage__": "__path_coverage_self__"}
 SELF_IMPORT = re.compile(r"^(\s*)(from|import) path_coverage\b", re.MULTILINE)
+# The most paths a function of src/ or test/ may have: the report lists no
+# way of one with more, and bin/print_path_totals.py fails naming it.
+MAX_PATHS = 16
 
 _reports = []
 
@@ -73,7 +76,7 @@ def _asserting_loader(kernel):
 def start():
     """Copies the package, then starts the copy covering src/ and test/,
     groups code and test, reporting html and JSON into REPORTS when pytest
-    unconfigures, in the events mode PATH_COVERAGE_SELF_EVENTS names,
+    unconfigures, with MAX_PATHS, in the events mode PATH_COVERAGE_SELF_EVENTS names,
     monitoring when it is not set. This file and suites.py, loaded before it starts, run
     outside the measured run, so are skipped; so are the files the suite
     leaves out, which never run. Returns the copy's kernel, which counts
@@ -93,6 +96,7 @@ def start():
         report=[],
         groups={"code": ["src/**/*.py"], "test": ["test/**/*.py"]},
         events=os.environ.get("PATH_COVERAGE_SELF_EVENTS", "monitoring"),
+        max_paths=MAX_PATHS,
         on_exit=_reports.append,
     )
     _reports.append(lambda: shutil.rmtree(into))

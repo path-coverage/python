@@ -491,22 +491,37 @@ def disabled_lines(source, path):
     with no ENABLE after it. A marker is a comment that is the whole of its
     line: the same text inside a string is no marker."""
     lines = source.splitlines()
-    commented = _comment_lines(source)
+    markers = _markers(lines, _comment_lines(source))
     disabled, opened = set(), None
-    for number, line in enumerate(lines, 1):
-        marker = line.strip() if number in commented else None
-        if marker == DISABLE:
-            # lines[number] is the next line; the slice is empty after the last.
-            if not "".join(lines[number:number + 1]).strip().startswith(REASON):
-                raise ValueError(f"{path}:{number} {DISABLE} needs a {REASON} line straight after it")
-            opened = number
-        elif marker == ENABLE:
-            opened = None
+    for number in range(1, len(lines) + 1):
+        marker = markers.get(number)
+        if marker in (DISABLE, ENABLE):
+            opened = _opened_by(marker, lines, number, path)
         elif opened is not None:
             disabled.add(number)
     if opened is not None:
         raise ValueError(f"{path}:{opened} {DISABLE} has no {ENABLE} after it")
     return disabled
+
+
+def _markers(lines, commented):
+    """{line number: its text stripped} of each of lines, numbered from 1,
+    whose number is in commented, a line holding a comment, so a marker
+    can be the whole of it."""
+    return {number: line.strip() for number, line in enumerate(lines, 1) if number in commented}
+
+
+def _opened_by(marker, lines, number, path):
+    """The line number of the DISABLE that marker, a DISABLE or ENABLE
+    comment on line number of lines, in the file at path, leaves open:
+    number for a DISABLE, None for an ENABLE; ValueError naming a DISABLE
+    with no REASON line straight after it."""
+    if marker == ENABLE:
+        return None
+    # lines[number] is the next line; the slice is empty after the last.
+    if not "".join(lines[number:number + 1]).strip().startswith(REASON):
+        raise ValueError(f"{path}:{number} {DISABLE} needs a {REASON} line straight after it")
+    return number
 
 
 def _comment_lines(source):

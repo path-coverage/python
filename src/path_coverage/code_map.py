@@ -194,9 +194,21 @@ def _branches(table, instructions, reader):
     call's, then each jump's that tests a value whose outcome tells a
     leaf's, as reader reads it."""
     source = reader.source
+    index = {ins.offset: at for at, ins in enumerate(instructions)}
+    handled = _block_branches(table, instructions, index, source)
+    _for_branches(table, instructions, index, source)
+    producers, copies = _producers(instructions, reader, handled)
+    _jump_branches(table, instructions, index, reader, (producers, copies))
+    _not_taken_aliases(table, instructions)
+
+
+def _block_branches(table, instructions, index, source):
+    """Adds to table the actions of each block call's branches in
+    instructions, index being {offset: position}, source its
+    source_map.Source: its begin, each item of its loop and its test's
+    answer; returns the offsets of the jumps it handled."""
     handled = set()
     blocks = {}
-    index = {ins.offset: at for at, ins in enumerate(instructions)}
     for ins in instructions:
         if _at(ins) in source.blocks and ins.opname in (*JUMPS, "FOR_ITER"):
             blocks.setdefault(_at(ins), []).append(ins)
@@ -209,10 +221,25 @@ def _branches(table, instructions, reader):
             _loop(table, instructions, index, loop, (Item(shape),), (End(shape),))
             table.left[test.offset] = (Answer(shape, not stops_on),)
             table.right[test.offset] = (test.argval, (Answer(shape, stops_on), End(shape)))
+    return handled
+
+
+def _for_branches(table, instructions, index, source):
+    """Adds to table the actions of each for loop's FOR_ITER in
+    instructions, index being {offset: position}, source its
+    source_map.Source: a pass as it gives an item, the loop's end as it
+    is exhausted."""
     for ins in instructions:
         if ins.opname == "FOR_ITER" and _at(ins) in source.fors:
             name = source.fors[_at(ins)]
             _loop(table, instructions, index, ins, (Pass(name),), (Exhausted(name),))
+
+
+def _producers(instructions, reader, handled):
+    """({position: node}, {position: copied}) of each jump in instructions
+    whose offset is not in handled: the node, as reader reads it, whose
+    value it tests, found past the plumbing before it, and whether that
+    value is copied before the jump tests it."""
     producers = {}
     copies = {}
     for at, ins in enumerate(instructions):
@@ -222,6 +249,15 @@ def _branches(table, instructions, reader):
                 back -= 1
             producers[at] = reader.producer(instructions[back], instructions[back + 1])
             copies[at] = "COPY" in [each.opname for each in instructions[back + 1 : at]]
+    return producers, copies
+
+
+def _jump_branches(table, instructions, index, reader, produced):
+    """Adds to table the actions of each jump of produced, (producers,
+    copies) as _producers gives them, in instructions, index being
+    {offset: position}: the outcomes, as reader reads them, of its node
+    either way, when it tells any."""
+    producers, copies = produced
     for at, node in producers.items():
         ins = instructions[at]
         final = _final(instructions, index, producers, at)
@@ -229,6 +265,12 @@ def _branches(table, instructions, reader):
         right = reader.outcomes(node, ins.opname, True, final, copies[at])
         if left or right:
             table.left[ins.offset], table.right[ins.offset] = left, (ins.argval, right)
+
+
+def _not_taken_aliases(table, instructions):
+    """Adds to table's left aliases each NOT_TAKEN in instructions that
+    follows a jump table has a left action for, as the event a left
+    branch fires at."""
     for at, ins in enumerate(instructions):
         if ins.opname == "NOT_TAKEN" and instructions[at - 1].offset in table.left:
             table.left_aliases[ins.offset] = instructions[at - 1].offset

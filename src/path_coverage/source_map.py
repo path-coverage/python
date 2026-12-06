@@ -95,8 +95,7 @@ class Source:
         self._loop_names = {
             node: columns.name(path, *place) for node, place in manifest.loop_places(source, self.tree).items() if place[0] in kept
         }
-        whiles = {node: columns.name(path, node.lineno, node.col_offset) for node in ast.walk(self.tree) if isinstance(node, ast.While)}
-        whiles = {node: name for node, name in whiles.items() if node.lineno in kept}
+        whiles = self._kept_whiles(path, columns)
         self.fors = {span(node.iter): name for node, name in self._loop_names.items()}
         self.whiles = {span(node.test): name for node, name in whiles.items()}
         self.fixed_whiles = {span(node.test): name for node, name in whiles.items() if manifest.fixed_test(node.test)}
@@ -105,6 +104,12 @@ class Source:
         self.loops = {name: self._holding(node) for node, name in held}
         tested = {name: self._tested_by(node) for name, node in decisions.items()}
         self.repeats = {name: whiles[loop] for name, loop in tested.items() if loop is not None}
+
+    def _kept_whiles(self, path, columns):
+        """{node: name} of each while on a kept line of the file path, named
+        by where it is written, its columns counted by columns."""
+        whiles = {node: columns.name(path, node.lineno, node.col_offset) for node in ast.walk(self.tree) if isinstance(node, ast.While)}
+        return {node: name for node, name in whiles.items() if node.lineno in self.kept}
 
     def _note(self, shape, condition, node):
         """Notes the decision of shape, its Condition condition and its node

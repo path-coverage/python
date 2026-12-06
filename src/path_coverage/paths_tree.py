@@ -66,31 +66,65 @@ def _placed(key, span, regions, decision):
     """The place of the row keyed key, its code the bytes span, decision its
     Condition, None for a row that is no decision: in the decision owning the
     smallest region of another row holding span; TOP for none."""
-    holding = [
-        region
-        for region in regions
-        if region.owner != key and region.begin <= span[0] and span[1] <= region.end
-    ]
+    holding = _holding(key, span, regions)
     if not holding:
         return dict(TOP)
-    owner = _smallest(holding).owner
-    own = [region for region in holding if region.owner == owner]
-    arm = _smallest([region for region in own if region.arm])
-    on = sorted(set.intersection(*(set(region.on) for region in own)))
-    leaf = _smallest([region for region in own if region.arm is None]) if decision else None
-    whole = leaf is not None and (leaf.begin, leaf.end) == span
+    own = _owned(holding)
+    leaf, gives = _leaf_place(own, decision, span)
     return {
-        "parent": owner,
-        "in": arm.arm if arm else None,
-        "on": on,
-        "leaf": leaf.leaf if leaf else None,
-        "gives": decision_paths.values(decision) if whole else None,
+        "parent": own[0].owner,
+        "in": _arm_kind(own),
+        "on": sorted(set.intersection(*(set(region.on) for region in own))),
+        "leaf": leaf,
+        "gives": gives,
     }
+
+
+def _holding(key, span, regions):
+    """The regions of regions holding the bytes span, but those of the row
+    keyed key."""
+    return [region for region in regions if region.owner != key and region.begin <= span[0] and span[1] <= region.end]
+
+
+def _owned(holding):
+    """The regions of holding owned by the owner of the smallest of them."""
+    owner = _smallest(holding).owner
+    return [region for region in holding if region.owner == owner]
+
+
+def _arm_kind(own):
+    """The kind of the smallest arm among own, one decision's regions; None
+    when none of them is an arm."""
+    return next((region.arm for region in sorted(own, key=_size) if region.arm), None)
+
+
+def _leaf_place(own, decision, span):
+    """(leaf, gives) of a row, decision its Condition, None for a row that
+    is no decision, its code the bytes span, own the regions of the
+    decision it is placed in: the index of the smallest leaf of own holding
+    it, and the values its decision gives when it is that whole leaf;
+    None for each it has not."""
+    if not decision:
+        return None, None
+    leaves = ((leaf.leaf, _gives(decision, leaf, span)) for leaf in sorted(own, key=_size) if leaf.arm is None)
+    return next(leaves, (None, None))
+
+
+def _gives(decision, leaf, span):
+    """The values decision, a row's Condition, gives when leaf, the region
+    holding it, is exactly the bytes span, the decision being the whole
+    leaf; else None."""
+    return decision_paths.values(decision) if (leaf.begin, leaf.end) == span else None
 
 
 def _smallest(regions):
     """The region of regions with the fewest bytes; None for none."""
-    return min(regions, key=lambda region: region.end - region.begin, default=None)
+    return min(regions, key=_size, default=None)
+
+
+def _size(region):
+    """The number of bytes region spans."""
+    return region.end - region.begin
 
 
 def _regions(source, starts, owner, condition):

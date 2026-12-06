@@ -282,10 +282,18 @@ def _top_of_decision(lines, line, column, condition):
     if condition.operator != "if":
         return condition.operator
     own = "elif" if _written_at(lines, line, column).startswith(b"elif") else "if"
-    arms = [operand for operand in condition.operands if isinstance(operand, Arm) and operand.kind == "else"]
-    if arms and not _written_at(lines, *arms[0].extent[:2]).startswith(b"elif"):
+    if _has_else(lines, condition):
         return f"{own}/else"
     return own
+
+
+def _has_else(lines, condition):
+    """True when condition, an if statement's, written in lines, has an
+    else arm that is no elif."""
+    arms = {operand.kind: operand for operand in condition.operands if isinstance(operand, Arm)}
+    if "else" not in arms:
+        return False
+    return not _written_at(lines, *arms["else"].extent[:2]).startswith(b"elif")
 
 
 def _written_at(lines, line, column):

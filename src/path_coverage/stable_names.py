@@ -12,17 +12,28 @@ def of(function, leaves):
     (line, col, end_line, end_col) in function, its def's node, that read
     a stable name, flipped for a not. Example: in def f(a): if not a: ...,
     the span of not a gives ("a", True)."""
-    nodes = {_span(node): node for node in ast.walk(function) if hasattr(node, "end_col_offset")}
-    reading = {span: _read(nodes.get(span)) for span in set(leaves)}
-    reading = {span: read for span, read in reading.items() if read}
+    reading = _reading(function, leaves)
     uses = [node.id for node in ast.walk(function) if isinstance(node, ast.Name)]
     read_by_leaves = [name for name, _ in reading.values()]
-    parameters = {each.arg for each in ast.walk(function.args) if isinstance(each, ast.arg)}
+    parameters = _parameters(function)
     return {
         span: read
         for span, read in reading.items()
         if read[0] in parameters and uses.count(read[0]) == read_by_leaves.count(read[0])
     }
+
+
+def _reading(function, leaves):
+    """{leaf span: (name, flipped)} of those of leaves, spans in function,
+    its def's node, that are a name, or not a name, as _read reads them."""
+    nodes = {_span(node): node for node in ast.walk(function) if hasattr(node, "end_col_offset")}
+    reading = {span: _read(nodes.get(span)) for span in set(leaves)}
+    return {span: read for span, read in reading.items() if read}
+
+
+def _parameters(function):
+    """The names of the parameters of function, a def's node."""
+    return {each.arg for each in ast.walk(function.args) if isinstance(each, ast.arg)}
 
 
 def _read(node):

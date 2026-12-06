@@ -85,6 +85,43 @@ def test_c4e81d05():
     assert [found.whiles, found.repeats, found.loops] == [{}, {}, {"k.py:2:22": ()}]
 
 
+SETTLE = (
+    "def settle(queue, ledger):\n"
+    "    for entry in ledger:\n"
+    "        if entry.void:\n"
+    "            continue\n"
+    "    while queue and queue[0].due:\n"
+    "        queue.pop(0)\n"
+    "    while True:\n"
+    "        if not queue:\n"
+    "            return ledger\n"
+    "        queue.pop()\n"
+    "\n"
+    "def drain(queue):\n"
+    "    for item in list(queue):\n"
+    "        queue.remove(item)\n"
+    "    while queue:\n"
+    "        queue.pop()\n"
+)
+
+
+def test_c4e81d06():
+    """Example: settle, a for, a while whose test is an and, and a while
+    True, then drain, its for and while on lines not kept, as measuring
+    only settle
+    Each kept for's iterable and each kept while's test is told; only a
+    while whose test is a constant is fixed; and only the decision in a
+    kept while's test repeats with it, not one in a for's body or a
+    while's."""
+    found = source_map.Source(SETTLE, "k.py", scopes.lines(SETTLE, "settle"))
+    assert [found.fors, found.whiles, found.fixed_whiles, found.repeats] == [
+        {(2, 17, 2, 23): "k.py:2:4"},
+        {(5, 10, 5, 32): "k.py:5:4", (7, 10, 7, 14): "k.py:7:4"},
+        {(7, 10, 7, 14): "k.py:7:4"},
+        {"k.py:5:16": "k.py:5:4"},
+    ]
+
+
 def test_c4e81d03():
     """Example: late_refunds, a list comprehension of two generators, each
     with a filter

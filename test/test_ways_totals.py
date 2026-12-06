@@ -1,4 +1,4 @@
-from path_coverage.ways_totals import failed, lines
+from path_coverage.ways_totals import failed, lines, over
 from tallies import untested
 
 WAY = [{"at": "4:08", "path": [True]}, {"at": "6:04"}]
@@ -47,3 +47,18 @@ def test_b81f4a03():
     declaration is wrong, and the worklist says to remove it."""
     retry = {"name": "retry", "ways": 1, "taken": [], "covered": [{"way": WAY, "tests": untested(1)}], "gaps": [], "impossible_taken": [WAY]}
     assert failed({"max_paths": 8, "flows": {"src/retry.py:2:0": retry}}) is True
+
+
+def test_b81f4a04():
+    """Example: a report of total, 3 ways, all covered, and price, more
+    paths than max_paths 8 allows, beside a top flow, reported with
+    max_paths 8
+    The functions over max_paths are price alone, by where it is: total
+    lists its ways, and a top flow, which no call runs, is no function."""
+    total = {
+        "name": "total", "ways": 3, "taken": [], "covered": [{"way": WAY, "tests": untested(1)}] * 3, "gaps": [], "impossible_taken": [],
+    }
+    price = {"name": "price", "ways": 27, "taken": []}
+    top = {"name": "<module>", "ways": 2}
+    report = {"max_paths": 8, "flows": {"src/a.py:1:0": total, "src/b.py:3:0": price, "src/b.py:1:0": top}}
+    assert over(report) == {"src/b.py:3:0": price}

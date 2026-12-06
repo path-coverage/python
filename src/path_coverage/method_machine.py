@@ -423,12 +423,27 @@ class _Built:
         if isinstance(node, manifest.INLINED):
             return self._comprehension(node, node.generators, then, raising)
         name = self.names.get(id(node))
-        if name is not None and isinstance(node, ast.IfExp):
+        if name is not None:
+            return self._named(node, name, (then, raising), gives)
+        return self._unnamed(node, then, gives, raising)
+
+    def _named(self, node, name, onward, gives):
+        """The state running node, the decision named name, then going on
+        as onward, (then, raising), says, as expression has them: a
+        conditional expression's arm after its test decides, any other's
+        paths deciding alone."""
+        then, raising = onward
+        if isinstance(node, ast.IfExp):
             condition = self.conditions[name]
             return self._decided(name, lambda each: self._arm(node, condition, each[0], (then, raising)), gives, raising)
-        if name is not None:
-            return self._decided(name, lambda _each: then, gives, raising)
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return self._decided(name, lambda _each: then, gives, raising)
+
+    def _unnamed(self, node, then, gives, raising):
+        """The state running node, no decision, then going on to then, as
+        expression has them: a not's operand, giving the opposite of what
+        the not gives; else the decisions in its children, in order, then
+        its own code, which goes out by raising unless it is quiet."""
+        if _is_not(node):
             return self.expression(node.operand, then, None if gives is None else not gives, raising)
         own = then if isinstance(node, _QUIET) else _raising(then, raising)
         return self._in_order(_evaluated(node), own, raising)
@@ -543,6 +558,11 @@ class _OrRaise(Fork):
     """A fork whose states are (onward, raising): going on, or raising with
     no raise written, out by raising, the implicit way out of a try's
     body."""
+
+
+def _is_not(node):
+    """True when node is a not, a unary op whose operator is not."""
+    return isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not)
 
 
 def _raising(then, raising):

@@ -33,8 +33,6 @@ from .evaluations import Evaluations
 from .tally import Tally
 from .merge import merge, merge_paths, merge_ways
 
-REPORTERS = ("gaps", "post", "summary", "ways")
-
 # The modes a run's events can come from, each by what instruments a
 # covered module: sys.monitoring's events, plus a call around each leaf no
 # branch tells; or records inserted for every event.
@@ -175,6 +173,7 @@ def start(
     groups=None,
     part=None,
     events="monitoring",
+    max_paths=within_methods.MAX_PATHS,
     on_exit=atexit.register,
 ):
     """Measures every covered module imported from now on and reports at
@@ -190,10 +189,11 @@ def start(
     a part name (eg an xdist worker's) writes only its part file; the main
     run clears stale parts now and adds every part to its own report at
     exit. events names the mode the events come from, one of EVENTS, and
-    the report names it. on_exit is atexit.register except in tests, which
+    the report names it. A function with more paths than max_paths lists
+    none of its ways. on_exit is atexit.register except in tests, which
     must not print a report as their own process exits."""
     global _finder
-    config = _config(root, cover, coverage_dir, report, collector, skip, groups, events)
+    config = _config(root, cover, coverage_dir, report, collector, skip, groups, events, (False, max_paths))
     evaluations = Evaluations()
     if part is None:
         for stale in _parts(config):
@@ -430,12 +430,9 @@ def _finish(config, files, operands, paths, counted):
     kept_operands = _kept(operands, config.lines)
     kept_paths = _kept(paths, config.lines)
     kept_flows = _kept(flows, config.lines)
-    kept_reached = None if reached is None else _kept(reached, config.lines)
-    report = _report_json(kept_operands, kept_paths, files, kept_reached, config.events)
+    report = _report_json(kept_operands, kept_paths, files, _kept_known(reached, config.lines), config.events)
     report["loops"], report["max_paths"] = config.loops, config.max_paths
-    report["totals"] = console_summary.totals(kept_paths, kept_flows)
-    if config.groups:
-        report["totals"]["groups"] = console_summary.group_totals(kept_paths, kept_flows, config.groups)
+    report["totals"] = _totals(kept_paths, kept_flows, config.groups)
     report["flows"] = _kept(listed, config.lines)
     report["tree"] = _in_flows(within_methods.tree(files, operands), report["flows"])
     text = json.dumps(tally.jsonable(report), indent=2)
@@ -447,17 +444,71 @@ def _finish(config, files, operands, paths, counted):
     texts = paths_report.texts(files)
     ways = paths_gaps.lines(report["flows"], texts, _parents(report["tree"]))
     (config.coverage_dir / "path_coverage.ways.txt").write_text("".join(f"{line}\n" for line in ways))
-    if "gaps" in config.report:
-        for line in gaps.lines(kept_operands, kept_paths, texts):
-            print(line)
-    if "ways" in config.report:
-        for line in ways:
-            print(line)
-    if "summary" in config.report:
-        for line in console_summary.lines(kept_paths, kept_flows, config.groups):
-            print(line)
-    if "post" in config.report:
-        post.deliver(text, config.collector)
+    _run_reporters(config, (kept_operands, kept_paths, kept_flows), (texts, ways), text)
+
+
+def _kept_known(reached, lines):
+    """reached, each statement's runs, keeping only lines, as _kept keeps
+    them; None when reached is None, the runs not known."""
+    return None if reached is None else _kept(reached, lines)
+
+
+def _totals(kept_paths, kept_flows, groups):
+    """The report's totals of kept_paths and kept_flows, as
+    console_summary.totals gives them, with each of groups' own under
+    "groups" when there are groups."""
+    totals = console_summary.totals(kept_paths, kept_flows)
+    if groups:
+        totals["groups"] = console_summary.group_totals(kept_paths, kept_flows, groups)
+    return totals
+
+
+def _run_reporters(config, kept, lines, text):
+    """Runs the reporters config chooses: gaps prints the paths never
+    taken, ways the untested paths of each function, summary the totals,
+    and post sends text, the JSON report, to the collector. kept is the
+    (operands, paths, flows) a cover keeps, lines (texts, ways), each
+    file's text and the ways lines."""
+    for name, run in _REPORTER_RUNS:
+        if name in config.report:
+            run(config, kept, lines, text)
+
+
+def _print_gaps(config, kept, lines, text):
+    """Prints the paths never taken within each decision kept, as
+    _run_reporters has its arguments."""
+    kept_operands, kept_paths, _ = kept
+    texts, _ = lines
+    for line in gaps.lines(kept_operands, kept_paths, texts):
+        print(line)
+
+
+def _print_ways(config, kept, lines, text):
+    """Prints the ways lines, each function's untested paths, as
+    _run_reporters has its arguments."""
+    _, ways = lines
+    for line in ways:
+        print(line)
+
+
+def _print_summary(config, kept, lines, text):
+    """Prints the totals of the paths and flows kept, in config's groups,
+    as _run_reporters has its arguments."""
+    _, kept_paths, kept_flows = kept
+    for line in console_summary.lines(kept_paths, kept_flows, config.groups):
+        print(line)
+
+
+def _post(config, kept, lines, text):
+    """Sends text, the JSON report, to config's collector, as
+    _run_reporters has its arguments."""
+    post.deliver(text, config.collector)
+
+
+# Each reporter by name, with what it does, in the order a run runs them.
+_REPORTER_RUNS = (("gaps", _print_gaps), ("ways", _print_ways), ("summary", _print_summary), ("post", _post))
+
+REPORTERS = tuple(sorted(name for name, _ in _REPORTER_RUNS))
 
 
 def _parents(tree):

@@ -652,6 +652,26 @@ def test_e5a70c3f(tmp_path, capsys):
     assert (reported["loops"], reported["max_paths"]) == (True, 8)
 
 
+def test_e5a70c41(tmp_path):
+    """Example: single_and_trails.is_new, 3 paths, called once by a run
+    started with max_paths 1
+    A run's own report is made with the max_paths it was started with,
+    naming it, and a function with more paths lists none of its ways."""
+    project = PROJECTS / "single_and"
+    exits = []
+    path_coverage.start(
+        root=project, cover=["src/**/*.py"], coverage_dir=tmp_path, report=[], max_paths=1, on_exit=exits.append
+    )
+    try:
+        _imported(project, "single_and_trails").is_new("T2", {})
+    finally:
+        path_coverage.stop()
+    exits[0]()
+    reported = json.loads((tmp_path / "path_coverage.json").read_text())
+    flow = reported["flows"]["src/single_and_trails.py:4:0"]
+    assert (reported["max_paths"], flow["ways"], "covered" in flow) == (1, 3, False)
+
+
 @pytest.mark.parametrize("events", ["monitoring", "rewrite"])
 def test_e5a70c40(tmp_path, events):
     """Example: ship, an if on express, then an if on log.verbose between

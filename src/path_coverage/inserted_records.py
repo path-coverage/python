@@ -189,6 +189,116 @@ class Recorder:
         return self.records[key].logged(self.evaluations, sys._getframe(1), value)
 
 
+def _kept_marks(source):
+    """[(node, action), ...] of source's marks, a source_map.Source's, on
+    the lines it keeps."""
+    kept = source.kept
+    return [(node, action) for node, action in source.marks if scopes.line(action.name) in kept]
+
+
+def _reaches(marks):
+    """{span: action} of marks, [(node, action), ...], for every node but
+    a while, which counts its test instead."""
+    return {span(node): action for node, action in marks if not isinstance(node, ast.While)}
+
+
+def _tests_counted(marks):
+    """{span of its test: action} of each while among marks, [(node,
+    action), ...], whose test counts the while's runs."""
+    return {span(node.test): action for node, action in marks if isinstance(node, ast.While)}
+
+
+def _kept_entries(tree, source):
+    """{span: entry} of each def in tree, a parse of source, a
+    source_map.Source, on a line source keeps: its entry as source names
+    it by the def's name and first line."""
+    kept = source.kept
+    defs = [node for node in ast.walk(tree) if isinstance(node, _DEFS)]
+    return {span(node): source.entries[(node.name, first_line(node))] for node in defs if first_line(node) in kept}
+
+
+def _unrecorded(source):
+    """{field: value} of an _Inserter of source, a source_map.Source,
+    inserting no kind of record: nothing to record but each while whose
+    test is fixed, which no branch can tell."""
+    return {
+        "reaches": {},
+        "tests_counted": {},
+        "entries": {},
+        "loops": {},
+        "whiles": source.fixed_whiles,
+        "matches": {},
+        "blocks": {},
+    }
+
+
+def _leaf_records(tree, source):
+    """No field: the leaves of tree, a parse of source, are wrapped by
+    what source holds, every leaf when LEAVES is inserted."""
+    return {}
+
+
+def _entry_records(tree, source):
+    """{"entries"} of tree, a parse of source, a source_map.Source: each
+    kept def's entry."""
+    return {"entries": _kept_entries(tree, source)}
+
+
+def _reach_records(tree, source):
+    """{"reaches", "tests_counted"} of source, a source_map.Source, tree
+    its parse: the kept marks of statements counted, and of whiles whose
+    tests count their runs."""
+    marks = _kept_marks(source)
+    return {"reaches": _reaches(marks), "tests_counted": _tests_counted(marks)}
+
+
+def _loop_records(tree, source):
+    """{"loops", "whiles"} of source, a source_map.Source, tree its parse:
+    each for's iterable and each while's test."""
+    return {"loops": source.fors, "whiles": source.whiles}
+
+
+def _match_records(tree, source):
+    """{"matches"} of source, a source_map.Source, tree its parse: each
+    match's shape and cases."""
+    return {"matches": _match_shapes(source)}
+
+
+def _block_records(tree, source):
+    """{"blocks"} of source, a source_map.Source, tree its parse: each
+    block call's shape, by where its builtin is written."""
+    return {"blocks": source.blocks}
+
+
+def _generator_record(child, parent, expression, shape):
+    """The record of child, held by parent, in expression, the generator
+    expression of a block call of shape: its element's, giving an answer;
+    or its first iterable's, beginning it and giving each item. None for
+    any other child."""
+    if child is expression.elt:
+        return BlockAnswer(shape)
+    if parent is expression.generators[0] and child is parent.iter:
+        return BlockItems(shape)
+    return None
+
+
+def _match_shapes(source):
+    """{span: (shape, cases)} of each match in source, a
+    source_map.Source."""
+    return {span(node): (shape, cases) for node, shape, cases in source.matches}
+
+
+# The fields of an _Inserter each kind of record it inserts sets, by kind.
+_RECORDS_OF = {
+    LEAVES: _leaf_records,
+    ENTRIES: _entry_records,
+    REACHES: _reach_records,
+    LOOPS: _loop_records,
+    MATCHES: _match_records,
+    BLOCKS: _block_records,
+}
+
+
 class _Inserter(ast.NodeTransformer):
     """Inserts the records of the kinds given into a parse of a file."""
 
@@ -199,20 +309,16 @@ class _Inserter(ast.NodeTransformer):
         self.recorder = recorder
         self.inserts = inserts
         self.parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
-        kept = source.kept
-        marks = [(node, action) for node, action in source.marks if scopes.line(action.name) in kept] if REACHES in inserts else []
-        self.reaches = {span(node): action for node, action in marks if not isinstance(node, ast.While)}
-        self.tests_counted = {span(node.test): action for node, action in marks if isinstance(node, ast.While)}
-        defs = [node for node in ast.walk(tree) if isinstance(node, _DEFS)]
-        self.entries = (
-            {span(node): source.entries[(node.name, first_line(node))] for node in defs if first_line(node) in kept}
-            if ENTRIES in inserts
-            else {}
-        )
-        self.loops = source.fors if LOOPS in inserts else {}
-        self.whiles = source.whiles if LOOPS in inserts else source.fixed_whiles
-        self.matches = {span(node): (shape, cases) for node, shape, cases in source.matches} if MATCHES in inserts else {}
-        self.blocks = source.blocks if BLOCKS in inserts else {}
+        found = _unrecorded(source)
+        for kind in inserts:
+            found.update(_RECORDS_OF[kind](tree, source))
+        self.reaches = found["reaches"]
+        self.tests_counted = found["tests_counted"]
+        self.entries = found["entries"]
+        self.loops = found["loops"]
+        self.whiles = found["whiles"]
+        self.matches = found["matches"]
+        self.blocks = found["blocks"]
 
     def generic_visit(self, node):
         """node, what is inside its children inserted first, then each
@@ -234,17 +340,47 @@ class _Inserter(ast.NodeTransformer):
         pattern matched, when it has no guard."""
         found = []
         for item in items:
-            if isinstance(item, ast.stmt) and span(item) in self.reaches:
-                found.append(self._mark(item, self.reaches[span(item)]))
-            found.append(self._wrapped(item, parent))
-            if isinstance(item, ast.Match) and span(item) in self.matches and manifest.left_open(item):
-                shape, cases = self.matches[span(item)]
-                found.append(self._mark(item, Unmatched(shape, tuple(pattern for pattern, _ in cases))))
-        if field == "body" and isinstance(parent, _DEFS) and span(parent) in self.entries:
-            found.insert(_docstring(found), self._mark(parent, Enter(self.entries[span(parent)])))
-        if field == "body" and isinstance(parent, ast.match_case) and parent.guard is None:
-            found[:0] = [self._mark(found[0], action) for action in self._matched(parent)]
+            found.extend(self._item_records(item, parent))
+        if field == "body":
+            self._body_marked(found, parent)
         return found
+
+    def _item_records(self, item, parent):
+        """item, held by parent, wrapped as a child is: after a reach's
+        record statement when it is a statement counted, and before a
+        match's, saying no case was taken, when it is a match left open."""
+        return [*self._reach_marks(item), self._wrapped(item, parent), *self._unmatched_marks(item)]
+
+    def _reach_marks(self, item):
+        """[the record statement of item's reach] when item is a statement
+        counted; else []."""
+        if isinstance(item, ast.stmt) and span(item) in self.reaches:
+            return [self._mark(item, self.reaches[span(item)])]
+        return []
+
+    def _unmatched_marks(self, item):
+        """[the record statement saying no case of item was taken] when
+        item is a match whose records are inserted, left open; else []."""
+        if isinstance(item, ast.Match) and span(item) in self.matches and manifest.left_open(item):
+            shape, cases = self.matches[span(item)]
+            return [self._mark(item, Unmatched(shape, tuple(pattern for pattern, _ in cases)))]
+        return []
+
+    def _body_marked(self, found, parent):
+        """Marks found, the statements of parent's body, in place: a
+        function's entry's record statement after its docstring, or a
+        case's, saying its pattern matched, first, when it has no guard."""
+        if isinstance(parent, _DEFS):
+            self._entry_marked(found, parent)
+        elif isinstance(parent, ast.match_case) and parent.guard is None:
+            found[:0] = [self._mark(found[0], action) for action in self._matched(parent)]
+
+    def _entry_marked(self, found, function):
+        """Marks found, the statements of function's body, in place: its
+        entry's record statement after its docstring, when its entry is
+        recorded."""
+        if span(function) in self.entries:
+            found.insert(_docstring(found), self._mark(function, Enter(self.entries[span(function)])))
 
     def _matched(self, case):
         """(the Matched action of case,) when its match's records are
@@ -270,22 +406,44 @@ class _Inserter(ast.NodeTransformer):
         child unchanged."""
         if not isinstance(child, ast.expr):
             return child
+        wrapped = self._loop_wrapped(child, self._leaf_wrapped(child, parent))
+        record = self._record_of(child, parent)
+        if record is not None:
+            wrapped = self._call(record, [wrapped], child)
+        return wrapped
+
+    def _record_of(self, child, parent):
+        """The record of child, held by parent, as part of a block call,
+        as _block_record gives it, or as a match's subject, as
+        _subject_record does; None when it is neither."""
+        block = self._block_record(child, parent)
+        return self._subject_record(child, parent) if block is None else block
+
+    def _leaf_wrapped(self, child, parent):
+        """child, an expression held by parent, in the call that records
+        its outcome when it is a leaf counted, after the match's case's
+        outcome when parent is a case; else child unchanged."""
         at = span(child)
-        wrapped = child
-        if at in self.source.leaves and self._counted(child, parent):
-            before = self._matched(parent) if isinstance(parent, ast.match_case) else ()
-            truths = [(*before, *(Outcome(shape, index, truth) for shape, index in self.source.leaves[at])) for truth in (False, True)]
-            wrapped = self._call(Leaf(*truths, self._tested(child)), [wrapped], child)
+        if not (at in self.source.leaves and self._counted(child, parent)):
+            return child
+        before = self._matched(parent) if isinstance(parent, ast.match_case) else ()
+        truths = [(*before, *(Outcome(shape, index, truth) for shape, index in self.source.leaves[at])) for truth in (False, True)]
+        return self._call(Leaf(*truths, self._tested(child)), [child], child)
+
+    def _loop_wrapped(self, child, wrapped):
+        """wrapped, child as wrapped so far, in the call that records a
+        for's items when child is its iterable, and in the one that
+        records a while's passes and end when child is its test, each
+        run of a test counted first when the while is counted. No
+        expression is both a for's iterable and a while's test."""
+        at = span(child)
         if at in self.loops:
             name = self.loops[at]
-            wrapped = self._call(Items((Pass(name),), (Exhausted(name),)), [wrapped], child)
+            return self._call(Items((Pass(name),), (Exhausted(name),)), [wrapped], child)
         if at in self.whiles:
             name = self.whiles[at]
             counts = (self.tests_counted[at],) if at in self.tests_counted else ()
-            wrapped = self._call(Leaf((*counts, Exhausted(name)), (*counts, Pass(name)), True), [wrapped], child)
-        record = self._block_record(child, parent) or self._subject_record(child, parent)
-        if record is not None:
-            wrapped = self._call(record, [wrapped], child)
+            return self._call(Leaf((*counts, Exhausted(name)), (*counts, Pass(name)), True), [wrapped], child)
         return wrapped
 
     def _block_record(self, child, parent):
@@ -295,16 +453,17 @@ class _Inserter(ast.NodeTransformer):
         item. None for any other child."""
         if isinstance(child, ast.Call) and span(child.func) in self.blocks:
             return Mark((End(self.blocks[span(child.func)]),))
-        expression = parent if isinstance(parent, ast.GeneratorExp) else self.parents.get(parent)
+        expression = self._expression_holding(parent)
         call = self.parents.get(expression)
         if not (isinstance(expression, ast.GeneratorExp) and isinstance(call, ast.Call) and span(call.func) in self.blocks):
             return None
-        shape = self.blocks[span(call.func)]
-        if child is expression.elt:
-            return BlockAnswer(shape)
-        if parent is expression.generators[0] and child is parent.iter:
-            return BlockItems(shape)
-        return None
+        return _generator_record(child, parent, expression, self.blocks[span(call.func)])
+
+    def _expression_holding(self, parent):
+        """parent when it is a generator expression, else parent's own
+        parent: the node a child of a generator's comprehension sits in,
+        two levels up, or one up for its element."""
+        return parent if isinstance(parent, ast.GeneratorExp) else self.parents.get(parent)
 
     def _subject_record(self, child, parent):
         """The record of child, held by parent, when it is the subject of a

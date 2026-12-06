@@ -58,35 +58,84 @@ def function_flows(source, at, paths, counted, limits=(False, MAX_PATHS)):
     loop_forks is True, as method_machine.ways has it; a function with
     more ways than max_paths lists none of them, covered or gaps."""
     loop_forks, max_paths = limits
-    path, decisions = at
-    reached, ways = counted
-    names = method_statements.names(source, path)
-    lasts = method_statements.lasts(source, path)
-    loops = method_statements.loops(source, path)
+    path, _ = at
     counts = method_machine.counts(source, path, loops=loop_forks)
     over = {decision for decision, count in counts.items() if count > max_paths}
     listed = method_machine.ways(source, path, skipping=over, loops=loop_forks)
+    titled = _Titled(source, path, paths, counted)
     flows = {}
     for decision, rows in method_statements.of(source, path).items():
-        calls = None if reached is None else reached.get(decision, Tally())
-        count = counts[decision] if decision in over else len(listed[decision]["possible"])
-        title = (names[decision], lasts[decision], count, calls)
-        flows[decision] = flow(decision, title, rows, method_statements.taken(rows, paths, reached))
-        flows[decision]["taken"] = ways_report.taken(ways.get(decision, {}))
-        flows[decision]["passes"] = {ways_report.at(loop): ways_report.taken(ways.get(loop, {})) for loop in loops[decision]}
         if decision in over:
-            continue
-        possible = listed[decision]["possible"]
-        seen = {}
-        for way, counted in ways.get(decision, {}).items():
-            for each in method_machine.witnessed(way, loop_forks):
-                seen[each] = seen.get(each, Tally()) + counted
-        flows[decision]["covered"] = [{"way": ways_report.way(way), "tests": seen[way]} for way in possible if way in seen]
-        flows[decision]["gaps"] = [ways_report.way(way) for way in possible if way not in seen]
-        impossible = listed[decision]["impossible"]
-        flows[decision]["impossible"] = [ways_report.way(way) for way in impossible]
-        flows[decision]["impossible_taken"] = [ways_report.way(way) for way in impossible if way in seen]
+            flows[decision] = titled.titled_flow(decision, rows, counts[decision])
+        else:
+            flows[decision] = titled.titled_flow(decision, rows, len(listed[decision]["possible"]))
+            flows[decision].update(_listed_ways(listed[decision], titled.ways.get(decision, {}), loop_forks))
     return flows
+
+
+class _Titled:
+    """What titles each function flow of one source file: its rows' names
+    and last lines, its loops, and the statements and ways its run
+    reached."""
+
+    def __init__(self, source, path, paths, counted):
+        """The names, last lines and loops of source's functions, at path;
+        paths as result gives them; counted (reached, ways), as
+        function_flows has it."""
+        self.names = method_statements.names(source, path)
+        self.lasts = method_statements.lasts(source, path)
+        self.loops = method_statements.loops(source, path)
+        self.paths = paths
+        self.reached, self.ways = counted
+
+    def titled_flow(self, decision, rows, count):
+        """The flow of the function decision names, its rows rows and its
+        ways count, as flow gives it, with the ways its calls took and the
+        passes each of its loops took; its calls None when not known."""
+        calls = None if self.reached is None else self.reached.get(decision, Tally())
+        title = (self.names[decision], self.lasts[decision], count, calls)
+        found = flow(decision, title, rows, method_statements.taken(rows, self.paths, self.reached))
+        found["taken"] = ways_report.taken(self.ways.get(decision, {}))
+        found["passes"] = {ways_report.at(loop): ways_report.taken(self.ways.get(loop, {})) for loop in self.loops[decision]}
+        return found
+
+
+def _listed_ways(listed, taken, loop_forks):
+    """{"covered", "gaps", "impossible", "impossible_taken"} of a function
+    whose ways listed has, as method_machine.ways gives them, taken being
+    its ways as its calls took them: each possible way witnessed, with the
+    tests that took it, each never witnessed, each impossible one, and
+    each impossible one witnessed."""
+    possible = listed["possible"]
+    seen = {}
+    for way, counted in taken.items():
+        for each in method_machine.witnessed(way, loop_forks):
+            seen[each] = seen.get(each, Tally()) + counted
+    impossible = listed["impossible"]
+    return {
+        "covered": _covered(possible, seen),
+        "gaps": _unseen(possible, seen),
+        "impossible": [ways_report.way(way) for way in impossible],
+        "impossible_taken": _seen(impossible, seen),
+    }
+
+
+def _covered(possible, seen):
+    """Each of possible, ways, that seen, {way: Tally}, holds, with the
+    tests that took it."""
+    return [{"way": ways_report.way(way), "tests": seen[way]} for way in possible if way in seen]
+
+
+def _unseen(ways, seen):
+    """Each of ways that seen, {way: Tally}, does not hold, as
+    ways_report.way writes it."""
+    return [ways_report.way(way) for way in ways if way not in seen]
+
+
+def _seen(ways, seen):
+    """Each of ways that seen, {way: Tally}, holds, as ways_report.way
+    writes it."""
+    return [ways_report.way(way) for way in ways if way in seen]
 
 
 def top_flows(source, at, lines, paths):

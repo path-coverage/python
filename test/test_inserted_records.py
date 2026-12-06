@@ -333,6 +333,50 @@ def test_4a8c2e09():
 LATE = "def late(orders):\n    return any(o.late for o in orders)\n"
 
 
+def test_4a8c2e14():
+    """Example: return any(overdue(o) for o in pending(orders) if
+    is_open(o)), in rewrite mode
+    A call as the block call's element is wrapped giving each answer, and
+    a call as its first iterable beginning it and giving each item, as any
+    other element and iterable are; a call as its filter is no part of the
+    block call, so is wrapped only as a leaf."""
+    source = "def late(orders):\n    return any(overdue(o) for o in pending(orders) if is_open(o))\n"
+    tree, recorder, found = _rewritten(source, "rewrite")
+    assert ast.unparse(tree) == (
+        "def late(orders):\n"
+        "    __path_coverage__(5)\n"
+        "    __path_coverage__(4)\n"
+        "    return __path_coverage__(3, any((__path_coverage__(2, overdue(o))"
+        " for o in __path_coverage__(0, pending(orders)) if __path_coverage__(1, is_open(o)))))"
+    )
+    shape = found.shapes["k.py:2:11"]
+    blocks = [recorder.records[0], *recorder.records[2:4]]
+    assert (blocks, type(recorder.records[1])) == ([BlockItems(shape), BlockAnswer(shape), Mark((End(shape),))], Leaf)
+
+
+def test_4a8c2e15():
+    """Example: pending, a generator expression of fetch(o) calls, then
+    sum(price(o) for o in pending), in rewrite mode
+    A call in a generator expression that no block call holds, whether
+    held by no call or by a call of a builtin that is no block call, eg
+    sum, is part of no block call, so takes no record of one."""
+    source = (
+        "def total(orders):\n"
+        "    pending = (fetch(o) for o in orders)\n"
+        "    return sum(price(o) for o in pending)\n"
+    )
+    tree, recorder, found = _rewritten(source, "rewrite")
+    assert (ast.unparse(tree), [type(record) for record in recorder.records]) == (
+        "def total(orders):\n"
+        "    __path_coverage__(2)\n"
+        "    __path_coverage__(0)\n"
+        "    pending = (fetch(o) for o in orders)\n"
+        "    __path_coverage__(1)\n"
+        "    return sum((price(o) for o in pending))",
+        [Mark, Mark, Mark],
+    )
+
+
 def test_4a8c2e0a():
     """Example: return any(o.late for o in orders), in rewrite mode
     The call is wrapped, ending the block call once it gives its answer;

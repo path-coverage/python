@@ -186,6 +186,18 @@ def test_6c2b8e05():
     assert deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/") is None
 
 
+def test_6c2b8e0d():
+    """Example: a collector that is not running, its url with no path; and
+    a collector url whose host holds a space, with a path and without
+    deliver passes over each in silence, returning None: one it cannot
+    connect to, and one whose host no connection can even be made for."""
+    probe = socket.create_server(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    urls = [f"http://127.0.0.1:{port}", f"http://collector host:{port}/runs", f"http://collector host:{port}"]
+    assert [deliver(json.dumps(REPORT), url) for url in urls] == [None, None, None]
+
+
 def test_6c2b8e06(tmp_path):
     """Example: python -m path_coverage.collector PORT DIR, sent half a
     report, then TERM, then the rest
