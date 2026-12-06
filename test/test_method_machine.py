@@ -1298,7 +1298,7 @@ def _ways_run_takes(source):
     for values in itertools.product((True, False, None), repeat=3):
         try:
             namespace["run"](*values)
-        except Exception:  # noqa: BLE001 - a raise out of run ends that call alone
+        except Exception:  # noqa: BLE001, S110 - a raise out of run ends that call alone
             pass
     evaluations.flush()
     evaluations.close()

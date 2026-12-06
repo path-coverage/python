@@ -2,6 +2,8 @@
 function, a heading, then each path no run took, as the choices a test must
 make to take it."""
 
+import functools
+
 from .gaps import steps
 
 
@@ -23,7 +25,7 @@ def lines(flows, texts, parents):
             out += [f"{where} has {flow['ways']} paths, more than --max-paths allows.", TOO_MANY]
             continue
         decisions = {row["at"]: row["decision"] for row in flow["rows"]}
-        named = lambda way: _choices(way, decisions, texts, parents)  # noqa: E731
+        named = functools.partial(_choices, decisions=decisions, texts=texts, parents=parents)
         gaps, taken = flow["gaps"], flow["impossible_taken"]
         out += _section(f"{where} has {_paths(len(gaps), 'untested ')}.", UNTESTED, gaps, named)
         out += _section(f"{where} took {_paths(len(taken), '')} declared impossible.", DECLARED, taken, named)

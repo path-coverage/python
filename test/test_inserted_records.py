@@ -369,7 +369,7 @@ def test_4a8c2e15():
         "    pending = (fetch(o) for o in orders)\n"
         "    return sum(price(o) for o in pending)\n"
     )
-    tree, recorder, found = _rewritten(source, "rewrite")
+    tree, recorder, _ = _rewritten(source, "rewrite")
     assert (ast.unparse(tree), [type(record) for record in recorder.records]) == (
         "def total(orders):\n"
         "    __path_coverage__(2)\n"

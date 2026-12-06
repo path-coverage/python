@@ -24,7 +24,8 @@ reports/arid/*.json, which bin/check_duplicate_code.sh writes.
   duplication    the duplicate groups in every arid report; green when
                  none, else red. Fails when there is no arid report, or
                  one arid did not complete, rather than show 0.
-Each shows docs/umbrella.svg, path-coverage's logo, at its left.
+Each shows at its left the logo of the tool that measured it: path-coverage
+and max-paths docs/umbrella.svg, duplication arid's, docs/arid-feather.svg.
 
 Options:
   -h    Show this help
@@ -34,22 +35,28 @@ Example:
 
 BADGES = ROOT / "reports" / "badges"
 ARID_REPORTS = ROOT / "reports" / "arid"
-# The umbrella each badge shows at its left, path-coverage's logo.
-LOGO = ROOT / "docs" / "umbrella.svg"
+# {tool: its logo}, each badge showing at its left the logo of the tool
+# that measured it: path_coverage's umbrella, and arid's own icon, copied
+# from github.com/sponge-b0b/arid's assets/arid-feather-solid.svg.
+LOGOS = {
+    "path_coverage": ROOT / "docs" / "umbrella.svg",
+    "arid": ROOT / "docs" / "arid-feather.svg",
+}
 
 
-def badges(report, arid_reports, logo):
+def badges(report, arid_reports, logos):
     """{file name: shields.io endpoint JSON} of the three badges, each
-    showing logo, an SVG, from report, a path_coverage JSON report, and
-    arid_reports, arid's JSON reports, one per tree it scanned."""
+    showing the logo, of logos, {tool: SVG}, of the tool that measured it,
+    from report, a path_coverage JSON report, and arid_reports, arid's JSON
+    reports, one per tree it scanned."""
     taken, possible = report["totals"]["groups"]["code"]["combined"]
     duplicates = _duplicate_groups(arid_reports)
     shown = {
-        "path-coverage.json": ("path-coverage", f"{100 * taken // possible}%", _colour(taken == possible)),
-        "max-paths.json": ("max-paths", str(report["max_paths"]), "blue"),
-        "duplication.json": ("duplication", str(duplicates), _colour(duplicates == 0)),
+        "path-coverage.json": ("path-coverage", f"{100 * taken // possible}%", _colour(taken == possible), "path_coverage"),
+        "max-paths.json": ("max-paths", str(report["max_paths"]), "blue", "path_coverage"),
+        "duplication.json": ("duplication", str(duplicates), _colour(duplicates == 0), "arid"),
     }
-    return {name: _badge(*each, logo) for name, each in shown.items()}
+    return {name: _badge(label, message, colour, logos[tool]) for name, (label, message, colour, tool) in shown.items()}
 
 
 def _duplicate_groups(arid_reports):
@@ -88,7 +95,8 @@ def main(args):
     else:
         arid_reports = [{**json.loads(path.read_text()), "path": str(path)} for path in sorted(ARID_REPORTS.glob("*.json"))]
         BADGES.mkdir(parents=True, exist_ok=True)
-        for name, badge in badges(json.loads(REPORT.read_text()), arid_reports, LOGO.read_text()).items():
+        logos = {tool: path.read_text() for tool, path in LOGOS.items()}
+        for name, badge in badges(json.loads(REPORT.read_text()), arid_reports, logos).items():
             (BADGES / name).write_text(json.dumps(badge) + "\n")
             print(f"{BADGES / name}: {badge['label']}: {badge['message']}")
         return 0

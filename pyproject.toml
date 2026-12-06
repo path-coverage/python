@@ -1,5 +1,6 @@
 [build-system]
-requires = ["setuptools>=69"]
+# 77, the first to read license as an SPDX expression.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +9,8 @@ dynamic = ["version"]
 description = "Path coverage for Python: the paths taken within each decision, and within each method"
 requires-python = ">=3.14"
 readme = "README.md"
+license = "BSD-2-Clause"
+license-files = ["LICENSE.md"]
 authors = [{ name = "Jon Jagger" }]
 
 [project.optional-dependencies]
@@ -20,6 +23,8 @@ docstrings = [
 ]
 # What bin/check_duplicate_code.sh needs: uvx, which runs arid.
 duplication = ["uv"]
+# What make check_lint needs: ruff, pinned, as each release adds rules.
+lint = ["ruff==0.17.6"]
 
 [project.scripts]
 path_coverage_collector = "path_coverage.collector:command"
@@ -33,6 +38,105 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 path_coverage = ["html/*"]
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+# Only rules whose hits are almost always real bugs, never style, as
+# kosli-dev/server selects them, each commented with the bug it catches;
+# select, not extend-select, so a ruff release that adds default rules adds
+# none here. ARG, an unused argument, is left off: most here are signatures
+# a caller fixes, eg a dispatch table's.
+select = [
+    "S",        # security, eg exec of a string, a bind to every interface
+    "BLE",      # except Exception, which catches the bugs it should let through
+    "B023",     # a closure over a loop variable, which sees only its last value
+    "RUF059",   # a tuple-unpacked local never read, as F841 is for one assigned
+    "ASYNC",    # blocking calls inside async functions, which stall the event loop
+    "B002",     # ++n or --n, which evaluates to n and increments nothing
+    "B003",     # os.environ = ..., which child processes never see
+    "B004",     # hasattr(x, "__call__"), which misses objects with __getattr__
+    "B005",     # .strip("abc") with a multi-char string, which strips characters, not a suffix
+    "B006",     # a mutable default argument, shared across calls
+    "B011",     # assert False, which python -O removes
+    "B012",     # return, break or continue in finally, which swallows the exception
+    "B014",     # an except tuple naming an exception twice, often a typo for another
+    "B015",     # a comparison whose result is discarded, usually == written for =
+    "B016",     # raise of a literal, which is a TypeError
+    "B017",     # assertRaises(Exception), which passes on any error
+    "B018",     # an expression statement with no effect, eg a forgotten call
+    "B019",     # lru_cache on a method, which keeps every self alive
+    "B020",     # a loop variable that rebinds the iterable it loops over
+    "B021",     # an f-string where a docstring belongs, which is not a docstring
+    "B025",     # the same exception caught twice, so the second handler never runs
+    "B026",     # *args after a keyword argument, which binds positionally first
+    "B029",     # except (), which catches nothing
+    "B030",     # except naming something that is not an exception class
+    "B031",     # a groupby group used twice, which is empty the second time
+    "B032",     # x: int where x = int was meant, which binds nothing
+    "B033",     # a duplicate item in a set literal
+    "B034",     # re.sub count or flags passed positionally, easily swapped
+    "B035",     # a dict comprehension with a constant key, keeping only the last value
+    "B039",     # a mutable ContextVar default, shared across contexts
+    "E402",     # an import below code, which hides an import-order dependency
+    "E711",     # == None, which an __eq__ can answer True for
+    "E712",     # == True or == False, which 1 and 0 also pass
+    "E731",     # a lambda bound to a name, which a def names in tracebacks
+    "F401",     # an unused import, often left behind by a deleted use
+    "F402",     # a loop variable that shadows an import
+    "F50",      # %-format arguments that do not match the format string
+    "F52",      # .format() arguments that do not match the format string
+    "F601",     # a dict literal key repeated, keeping only the last value
+    "F602",     # a dict literal variable key repeated, keeping only the last value
+    "F631",     # assert on a tuple, which is always true
+    "F632",     # is compared with a literal, which tests identity, not equality
+    "F633",     # print >> f, which is not Python 3
+    "F702",     # continue outside a loop
+    "F704",     # yield or await outside a function
+    "F706",     # return outside a function
+    "F707",     # a bare except before other handlers, which then never run
+    "F811",     # a name redefined before its first definition is used
+    "F821",     # a name that is never defined
+    "F822",     # __all__ naming something that is not defined
+    "F823",     # a local read before its first assignment
+    "F841",     # a local assigned and never read, often a value the code forgot to check
+    "F901",     # raise NotImplemented, which is not an exception
+    "PGH004",   # a noqa naming no rule, which silences every rule on the line
+    "PGH005",   # an assert method misspelled on a mock, which always passes
+    "PIE794",   # a class field defined twice, keeping only the last
+    "PIE796",   # an enum with duplicate values, which become aliases
+    "PLE0",     # eg return in __init__, __bool__ not returning a bool, bad __all__
+    "PLE1",     # eg logging argument count mismatch, await outside async
+    "PLR1704",  # a for, with or except target that rebinds a function argument
+    "PLW0120",  # else on a loop with no break, which always runs
+    "PLW0127",  # x = x, which does nothing
+    "PLW0128",  # the same name assigned twice in one tuple unpacking
+    "PLW0129",  # assert on a non-empty string, which is always true
+    "PLW0133",  # an exception constructed and never raised
+    "PLW0177",  # == nan, which is always false
+    "PLW0211",  # a staticmethod whose first argument is self or cls
+    "PLW0642",  # assigning to self or cls, which changes nothing outside the method
+    "PLW0711",  # except A or B, which catches only A
+    "PLW1501",  # open() with an invalid mode string
+    "PLW1507",  # copy.copy(os.environ), which still writes through to the environment
+    "PLW1508",  # a non-string getenv default, a type no set variable can have
+    "PLW1509",  # subprocess preexec_fn, unsafe with threads
+    "PLW2101",  # a lock created inside its with statement, which guards nothing
+    "RUF006",   # an asyncio task never stored, which may be collected mid-run
+    "RUF018",   # := inside assert, which python -O removes
+    "RUF024",   # dict.fromkeys with a mutable value, shared by every key
+    "RUF026",   # defaultdict(default_factory=...), which makes a key, not a factory
+    "RUF034",   # an if-else whose branches give the same value
+    "RUF040",   # assert x, 2 where assert x == 2 was meant, which checks only x
+    "RUF100",   # a noqa that suppresses nothing, claiming a finding there is none
+]
+
+[tool.ruff.lint.per-file-ignores]
+# A test states what it holds with assert, as pytest expects; draws
+# random numbers, seeded, only to make data a seed always remakes, never
+# a secret; and runs the commands it tests, from arguments it builds.
+"test/**" = ["S101", "S311", "S603"]
 
 [tool.pytest.ini_options]
 testpaths = ["test"]

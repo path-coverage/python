@@ -787,13 +787,13 @@ SHIP_SCOPE_REACHED = {
 }
 
 
-def _ordered(tmp_path, report, groups={}, cover="src/orders.py::Order.ship"):
+def _ordered(tmp_path, report, cover="src/orders.py::Order.ship", **settings):
     """The JSON report of a run covering cover, a glob of ORDERS's file
-    src/orders.py, with the reporters report and the groups groups, after
-    one call each of ship (an express paid order, so carrier's truck),
-    total and refund."""
+    src/orders.py, with the reporters report and settings, the rest of
+    start's settings, eg groups. The run makes one call each of ship (an
+    express paid order, so carrier's truck), total and refund."""
     _written_src(tmp_path, "orders.py", ORDERS)
-    with _measured_written(tmp_path, cover=[cover], report=report, groups=groups):
+    with _measured_written(tmp_path, cover=[cover], report=report, **settings):
         orders = _imported(tmp_path, "orders")
         assert orders.Order().ship(True, True) == "truck"
         assert orders.Order().total([1], False) == 1
@@ -854,7 +854,7 @@ def test_e5a70c25(tmp_path):
     orders of src/orders.py.
     A group's totals count only the scope's paths: ship's and carrier's,
     3 of 7 alone, 4 of 9 combined, as the run's own totals do."""
-    report = _ordered(tmp_path, [], {"orders": ["src/orders.py"]})
+    report = _ordered(tmp_path, [], groups={"orders": ["src/orders.py"]})
     assert report["totals"]["groups"] == {"orders": {"alone": [3, 7], "combined": [4, 9]}}
 
 

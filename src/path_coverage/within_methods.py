@@ -32,7 +32,7 @@ def of(files, operands, paths, counted, loops=False, max_paths=MAX_PATHS):
     for path, (source, decisions) in files.items():
         listed.update(function_flows(source, (path, decisions), paths, counted, (loops, max_paths)))
         lines = lines_of(source, decisions, operands)
-        listed.update(top_flows(source, (path, decisions), lines, paths))
+        listed.update(top_flows(source, path, lines, paths))
     return listed
 
 
@@ -139,12 +139,11 @@ def _seen(ways, seen):
     return [ways_report.way(way) for way in ways if way in seen]
 
 
-def top_flows(source, at, lines, paths):
-    """The top flows of source, at being its (path, decisions), its lines as
+def top_flows(source, path, lines, paths):
+    """The top flows of source, the file at path, its lines as
     source_lines.lines_of gives them. There is one for each span of lines
     holding decisions outside every function, named for its first line's
     start, titled by its scope, its calls None, as no call runs it."""
-    path, decisions = at
     scope = scopes(source)
     ways = method_machine.top_counter(source, path)
     found = {}

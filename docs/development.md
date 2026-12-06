@@ -22,6 +22,13 @@ runs locally exactly as it does in CI:
   `test/`.
 - `make check_docstrings`: every def and class has a docstring, and each
   is easy to read, as `bin/docstring_verdicts.py` judges it with spaCy.
+- `make check_lint`: ruff finds no likely bug in `src/`, `test/` or
+  `bin/`, by the rules `pyproject.toml`'s `[tool.ruff.lint]` selects:
+  only those whose hits are almost always real bugs, never style.
+
+On each push to `main`, CI then runs `make publish_badges`, which writes
+the README's path-coverage, max-paths and duplication badges from that
+run's reports and force-pushes them as the `badges` branch.
 
 Every run measures path_coverage's own `src/` and `test/` with
 path_coverage. The code measured and the tool measuring are the same

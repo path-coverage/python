@@ -43,6 +43,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: make check_docstrings
 
+      - name: Ruff finds no likely bug
+        if: ${{ !cancelled() }}
+        run: make check_lint
+
       # The README's badges read the badges branch, so only main's pushes
       # publish them, from this run's own reports, passing or failing.
       - name: Publish the badges

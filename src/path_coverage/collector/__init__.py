@@ -128,7 +128,9 @@ def main(argv):
     Path(directory).mkdir(parents=True, exist_ok=True)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    with socket.create_server(("0.0.0.0", int(port))) as server:
+    # It listens on every interface, as runs in docker containers reach it
+    # through host.docker.internal.
+    with socket.create_server(("0.0.0.0", int(port))) as server:  # noqa: S104
         serve(server, directory, stop)
     return 0
 

@@ -1,4 +1,4 @@
-.PHONY: venv test test_core check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings badges publish_badges
+.PHONY: venv test test_core check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings check_lint badges publish_badges
 
 space := $(subst ,, )
 
@@ -16,7 +16,7 @@ venv: ${INSTALLED}
 
 ${INSTALLED}: pyproject.toml
 	test -x ${VENV}/bin/python || python3 -m venv ${VENV}
-	${VENV}/bin/python -m pip install --editable '.[test,docstrings,duplication]'
+	${VENV}/bin/python -m pip install --editable '.[test,docstrings,duplication,lint]'
 	touch $@
 
 # Runs the tests with path_coverage measuring its own src/ and test/,
@@ -31,7 +31,7 @@ test: ${INSTALLED}
 test_core: ${INSTALLED}
 	bash ${PWD}/bin/test.sh --suite core
 
-# The four checks CI makes, each its own step. check_tests runs every
+# The checks CI makes, each its own step. check_tests runs every
 # test, measured, failing only when a test fails or coverage.py's line and
 # branch coverage falls short; it writes the path_coverage report the next
 # two read, so run it first.
@@ -56,6 +56,11 @@ check_duplicate_code: ${INSTALLED}
 # that is hard to read.
 check_docstrings: ${INSTALLED}
 	${PYTHON} ${PWD}/bin/check_docstrings.py
+
+# Fails when ruff finds a likely bug in src/, test/ or bin/, by the rules
+# pyproject.toml's [tool.ruff.lint] selects.
+check_lint: ${INSTALLED}
+	${VENV}/bin/ruff check ${PWD}/src ${PWD}/test ${PWD}/bin
 
 # Writes the README's badges, path-coverage, max-paths and duplication, into
 # reports/badges, from the reports the last check_tests and
