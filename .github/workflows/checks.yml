@@ -12,6 +12,9 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    # Publishing the badges pushes the badges branch.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
@@ -39,3 +42,9 @@ jobs:
       - name: Every def and class has a readable docstring
         if: ${{ !cancelled() }}
         run: make check_docstrings
+
+      # The README's badges read the badges branch, so only main's pushes
+      # publish them, from this run's own reports, passing or failing.
+      - name: Publish the badges
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: make publish_badges

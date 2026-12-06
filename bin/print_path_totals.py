@@ -30,6 +30,9 @@ Example:
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# The report bin/test.sh writes, which every reader of the totals reads by default.
+REPORT = ROOT / "reports" / "paths" / "path_coverage.json"
+
 
 def _missed_paths(report):
     """A line for each group of report with paths combined never taken."""
@@ -69,7 +72,7 @@ def main(args):
         print(HELP)
         return 0
     checks, args = _named_checks(args)
-    path = Path(args[0]) if args else ROOT / "reports" / "paths" / "path_coverage.json"
+    path = Path(args[0]) if args else REPORT
     report = json.loads(path.read_text())
     for line in grouped_lines(report["totals"].get("groups", {})):
         print(line)

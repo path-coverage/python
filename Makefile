@@ -1,4 +1,4 @@
-.PHONY: venv test test_core check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings
+.PHONY: venv test test_core check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings badges publish_badges
 
 space := $(subst ,, )
 
@@ -56,3 +56,14 @@ check_duplicate_code: ${INSTALLED}
 # that is hard to read.
 check_docstrings: ${INSTALLED}
 	${PYTHON} ${PWD}/bin/check_docstrings.py
+
+# Writes the README's badges, path-coverage, max-paths and duplication, into
+# reports/badges, from the reports the last check_tests and
+# check_duplicate_code wrote, so run both first.
+badges: ${INSTALLED}
+	PYTHONPATH=${PWD}/src ${PYTHON} ${PWD}/bin/write_badges.py
+
+# Writes the badges, then force-pushes them as origin's badges branch,
+# which the README's badges read. CI runs it on each push to main.
+publish_badges: badges
+	bash ${PWD}/bin/publish_badges.sh
