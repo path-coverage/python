@@ -73,6 +73,51 @@ def lines(source, qualname):
     return frozenset(kept)
 
 
+def code_lines(tree):
+    """{node: the first line of the code that evaluates it} for every
+    node of tree, a module's: its innermost def's, class's or lambda's,
+    as Python gives that code's first line, 0 for the module's own code.
+    A decorator, a default or a base is evaluated by the code around the
+    def or class it is part of, not by that def's or class's own."""
+    lines = {}
+    _code_line(tree, 0, lines)
+    return lines
+
+
+def _code_line(node, line, lines):
+    """Notes in lines that node, evaluated by the code starting on line,
+    and everything under it, are evaluated where code_lines has them."""
+    lines[node] = line
+    own = _first_line(node)
+    for child in ast.iter_child_nodes(node):
+        _code_line(child, line if own is None else own, lines)
+    for outside in _evaluated_outside(node):
+        _code_line(outside, line, lines)
+
+
+def _first_line(node):
+    """The first line Python gives node's own code, its first decorator's
+    when decorated, for a def, class or lambda; None for any other node,
+    which has no code of its own."""
+    if isinstance(node, DEFS):
+        return node.decorator_list[0].lineno if node.decorator_list else node.lineno
+    if isinstance(node, ast.Lambda):
+        return node.lineno
+    return None
+
+
+def _evaluated_outside(node):
+    """The parts of a def, class or lambda evaluated by the code around
+    it: its decorators, its defaults, and a class's bases."""
+    if isinstance(node, ast.ClassDef):
+        return [*node.decorator_list, *node.bases]
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return [*node.decorator_list, *node.args.defaults, *filter(None, node.args.kw_defaults)]
+    if isinstance(node, ast.Lambda):
+        return node.args.defaults
+    return []
+
+
 def lacking(source, qualname, path):
     """What the file at path, of source, lacks of qualname: the deepest
     def or class it names, and the first name not under it. Example:

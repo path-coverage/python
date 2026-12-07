@@ -943,6 +943,24 @@ def test_e5a70c1c(tmp_path):
     ]
 
 
+def test_e5a70c48(tmp_path, capsys):
+    """Example: cover src/ship.py::ship, a def whose default rate is
+    2 if FAST else 1, called once with fast true.
+    The default is evaluated once, by the module's code as it runs the
+    def, never by a call of ship, so it is no decision of ship's. It is
+    neither measured nor reported, and the one gap is in ship's body."""
+    source = (
+        "FAST = True\n"
+        "def ship(fast, rate=2 if FAST else 1):\n"
+        "    return rate if fast else 0\n"
+    )
+    _written_src(tmp_path, "ship.py", source)
+    with _measured_written(tmp_path, cover=["src/ship.py::ship"], report=["gaps"]):
+        assert _imported(tmp_path, "ship").ship(True) == 2
+    assert sorted(_report_json(tmp_path)["decisions"]) == ["src/ship.py:3:16"]
+    assert capsys.readouterr().out == "src/ship.py:3:16 path never taken: `fast` false\n"
+
+
 def test_e5a70c45(tmp_path):
     """Example: two covers of src/orders.py, ::Order.ship and ::refund.
     The file's measured lines are those of both scopes: ship's and

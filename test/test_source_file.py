@@ -1,5 +1,6 @@
 import ast
 
+from path_coverage import naming
 from path_coverage.source_file import File
 from sources import TOTAL
 
@@ -33,6 +34,32 @@ def test_9d4e2a04():
     text = 'def tag(order):\n    label = "é" if order["paid"] else "-"\n    return label\n'
     file = File.of("src/tags.py", text)
     assert file.sha256 == "26006c4bf5abe66db96be95351ffa861df96f170489b6ba55332430f6b57819c"
+
+
+def test_9d4e2a05():
+    """Example: decisions in a class's bases, a method's decorator, its
+    defaults, its body, a class attribute, a one-line def, and a lambda's
+    default and body.
+    Each decision is evaluated by the code of its innermost def, class or
+    lambda, given by the first line Python gives that code (its first
+    decorator's, when decorated), 0 for the module's own. A default, a
+    decorator or a base is evaluated by the code around the def or class,
+    not by its own."""
+    text = (
+        "FAST = True\n"
+        "def plain(f):\n"
+        "    return f\n"
+        "class Order(dict if FAST else object):\n"
+        "    @(staticmethod if FAST else plain)\n"
+        "    def ship(fast, rate=2 if FAST else 1, *, tax=3 if FAST else 0):\n"
+        "        return rate if fast else tax\n"
+        "    size = 4 if FAST else 2\n"
+        "def bill(total): return total if total else 0\n"
+        "retry = lambda n=1 if FAST else 2: n if n else 0\n"
+    )
+    file = File.of("src/orders.py", text)
+    lines = sorted((naming.line_of(name), line) for name, line in file.evaluated_in.items())
+    assert lines == [(4, 0), (5, 4), (6, 4), (6, 4), (7, 5), (8, 4), (9, 9), (10, 0), (10, 10)]
 
 
 def test_9d4e2a03():

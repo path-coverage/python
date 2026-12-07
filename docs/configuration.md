@@ -20,7 +20,8 @@ that scope is measured: code outside it runs as plain Python, with no
 events and nothing wrapped, and the totals, gaps and summary count
 only its decisions and flows. A def nested in the scope is part of it,
 as are both defs of a property's getter and setter, which share a name.
-Every file the glob matches must hold the qualname, or `start` refuses
+A def's decorators and defaults are not: they run once, as the code
+around the def runs it, not when the def is called. Every file the glob matches must hold the qualname, or `start` refuses
 the cover, naming the file and the first name missing:
 
     cover 'src/orders.py::Order.post': class Order in src/orders.py has no post

@@ -447,8 +447,8 @@ def _finish(config, files, operands, paths, counted):
     reached, ways = counted
     flows = method_statements.flows(files, paths, reached)
     listed = within_methods.of(files, paths, counted, loops=config.loops, max_paths=config.max_paths)
-    kept_operands = _kept(operands, config.lines)
-    kept_paths = _kept(paths, config.lines)
+    kept_operands = _kept_decisions(operands, files, config.lines)
+    kept_paths = _kept_decisions(paths, files, config.lines)
     kept_flows = _kept(flows, config.lines)
     report = _report_json(kept_operands, kept_paths, files, _kept_known(reached, config.lines), config.events)
     report["loops"], report["max_paths"] = config.loops, config.max_paths
@@ -623,6 +623,15 @@ def _in_flows(tree, flows):
     with only the flows in flows, {"path:line:col": flow}, so the tree
     and the flows always list the same flows."""
     return {path: {at: rows for at, rows in nested.items() if naming.at(path, at) in flows} for path, nested in tree.items()}
+
+
+def _kept_decisions(named, files, lines):
+    """named, {decision: value}, with only the decisions of files, {path:
+    source_file.File}, whose code is on a line kept for its path in lines,
+    as File.measured_by has them. A default or decorator of a covered def
+    is evaluated by the code around it, so is not kept."""
+    kept = {name for path, file in files.items() for name in file.measured_by(lines[path])}
+    return {name: value for name, value in named.items() if name in kept}
 
 
 def _kept(named, lines):
