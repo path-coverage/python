@@ -36,6 +36,7 @@ mutation = ["mutmut==3.8.1"]
 [project.scripts]
 path_coverage_collector = "path_coverage.collector:command"
 path_coverage_report = "path_coverage.runs_report:command"
+path_coverage_source = "path_coverage.source_view:command"
 
 [tool.setuptools.dynamic]
 version = { attr = "path_coverage.version.__version__" }

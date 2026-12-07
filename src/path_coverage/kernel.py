@@ -23,7 +23,6 @@ from . import (
     result,
     rewrite,
     scopes,
-    source_report,
     summary,
     tally,
     ways_report,
@@ -40,25 +39,20 @@ INSTRUMENTS = {"monitoring": monitor.instrument, "rewrite": rewrite.instrument}
 EVENTS = tuple(INSTRUMENTS)
 
 # The URL of the schema the JSON report follows.
-SCHEMA_URL = "https://path-coverage.github.io/schemas/v3/path_coverage.schema.json"
+SCHEMA_URL = "https://path-coverage.github.io/schemas/v4/path_coverage.schema.json"
 
 
-class _Config:
-    """Where covered files are, what is reported, and where reports go."""
+class _Covered:
+    """Which files are covered: those under root that a cover glob matches
+    and no skip glob does."""
 
-    def __init__(self, root, cover, coverage_dir, report, collector, skip=(), groups=None):
-        """Resolves root and coverage_dir. cover is a list of globs relative
-        to root, and skip of globs of files not covered though a cover glob
-        matches them. report names the reporters to run, collector the url
-        that the post reporter sends to, and groups {name: [glob, ...]}, each
-        group's files, relative to root."""
+    def __init__(self, root, cover, skip=()):
+        """Resolves root. cover is a list of globs relative to root, and
+        skip of globs of files not covered though a cover glob matches
+        them."""
         self.root = Path(root).resolve()
         self.cover = list(cover)
         self.skip = list(skip)
-        self.coverage_dir = Path(coverage_dir)
-        self.report = list(report)
-        self.collector = collector
-        self.groups = {name: list(globs) for name, globs in (groups or {}).items()}
 
     def relative(self, path):
         """path relative to root, as decisions name it."""
@@ -77,6 +71,21 @@ class _Config:
         """True when relative, a path relative to root, matches a skip
         glob."""
         return summary.matches(relative, self.skip)
+
+
+class _Config:
+    """Where covered files are, what is reported, and where reports go."""
+
+    def __init__(self, root, cover, coverage_dir, report, collector, skip=(), groups=None):
+        """The covered files, as _Covered has root, cover and skip, with
+        coverage_dir resolved. report names the reporters to run, collector
+        the url that the post reporter sends to, and groups {name: [glob,
+        ...]}, each group's files, relative to root."""
+        self.covered = _Covered(root, cover, skip)
+        self.coverage_dir = Path(coverage_dir)
+        self.report = list(report)
+        self.collector = collector
+        self.groups = {name: list(globs) for name, globs in (groups or {}).items()}
 
 
 class _Loader(importlib.machinery.SourceFileLoader):
@@ -100,7 +109,7 @@ class _Loader(importlib.machinery.SourceFileLoader):
         make bound in it."""
         path = self.path
         text = importlib.util.decode_source(self.get_data(path))
-        name = self.config.relative(path)
+        name = self.config.covered.relative(path)
         instrument = INSTRUMENTS[self.config.events]
         code, record = instrument(text, name, path, self.evaluations, self.compiled, self.config.lines[name])
         module.__dict__[inserted_records.NAME] = record
@@ -122,7 +131,7 @@ class _Finder:
         spec = importlib.machinery.PathFinder.find_spec(fullname, path)
         if spec is None or not isinstance(spec.loader, importlib.machinery.SourceFileLoader):
             return None
-        if not self.config.covers(spec.origin):
+        if not self.config.covered.covers(spec.origin):
             return None
         spec.loader = _Loader(fullname, spec.origin, self.config, self.evaluations)
         return spec
@@ -223,7 +232,7 @@ def start_from_env(env, part=None, on_exit=atexit.register):
         coverage_dir=env["PATH_COVERAGE_DIR"],
         report=_env_list(env, "PATH_COVERAGE_REPORT", ["post" if collector else "gaps"]),
         collector=collector,
-        groups=_env_groups(_env_list(env, "PATH_COVERAGE_GROUPS", [])),
+        groups=named_groups(_env_list(env, "PATH_COVERAGE_GROUPS", [])),
         part=part,
         events=env.get("PATH_COVERAGE_EVENTS", "monitoring"),
         on_exit=on_exit,
@@ -259,10 +268,11 @@ def _check_lists(config):
     """Refuses an empty cover, an empty entry in cover, skip or a group's
     globs, a group with no globs and a group with no name, naming it: each
     would quietly measure or total less than asked."""
-    if not config.cover:
+    cover, skip = config.covered.cover, config.covered.skip
+    if not cover:
         raise ValueError("cover is empty, so nothing would be measured")
-    _refuse_empty("cover", config.cover, config.cover)
-    _refuse_empty("skip", config.skip, config.skip)
+    _refuse_empty("cover", cover, cover)
+    _refuse_empty("skip", skip, skip)
     if "" in config.groups:
         raise ValueError(f"a group has an empty name: {config.groups!r}")
     for name, globs in config.groups.items():
@@ -271,7 +281,7 @@ def _check_lists(config):
         _refuse_empty(f"group {name!r}", globs, globs)
 
 
-def _env_groups(entries):
+def named_groups(entries):
     """{name: [glob, ...]} of entries, PATH_COVERAGE_GROUPS's name:glob
     pairs, eg ["code:src/**/*.py", "test:test/**/*.py"]; a name given
     twice gets both globs. An entry without both a name and a glob is
@@ -323,7 +333,7 @@ def report(
     none. A function with more ways than max_paths lists none of them,
     and the ways reporter names it as failing."""
     config = _config(root, cover, coverage_dir, report, None, skip, groups, events, (loops, max_paths))
-    files = _files(config)
+    files = _covered_files(config.covered)
     reports = [_same_measuring(path, events) for path in runs]
     decisions = _decisions(files)
     none = (result.operands(decisions, {}), result.paths(decisions, {}), None)
@@ -400,7 +410,7 @@ def _report(config, evaluations, part):
     chosen reporters."""
     evaluations.flush()
     evaluations.close()
-    files = _files(config)
+    files = _covered_files(config.covered)
     decisions = _decisions(files)
     operands = result.operands(decisions, evaluations.counts)
     paths = result.paths(decisions, evaluations.decision_paths)
@@ -420,8 +430,8 @@ def _report(config, evaluations, part):
 
 
 def _finish(config, files, operands, paths, counted):
-    """Writes the JSON report, with its totals, the source report, and the
-    ways lines, each function's untested paths, into coverage_dir, then
+    """Writes the JSON report, with its totals, and the ways lines, each
+    function's untested paths, into coverage_dir, then
     runs the chosen reporters. counted is (reached, ways), as
     Evaluations.ways has them: reached gives each statement's runs, None
     when not known; ways gives each function's ways taken. A cover's ::qualname keeps
@@ -440,9 +450,6 @@ def _finish(config, files, operands, paths, counted):
     text = _report_text(report)
     config.coverage_dir.mkdir(parents=True, exist_ok=True)
     (config.coverage_dir / "path_coverage.json").write_text(text)
-    kept_files = {path: file.kept(config.lines[path]) for path, file in files.items()}
-    source = source_report.of(kept_files, paths, report["flows"], config.groups)
-    (config.coverage_dir / "path_coverage.source.json").write_text(json.dumps(source))
     texts = paths_report.texts(files)
     ways = paths_gaps.lines(report["flows"], texts, _parents(report["tree"]))
     (config.coverage_dir / "path_coverage.ways.txt").write_text("".join(f"{line}\n" for line in ways))
@@ -531,21 +538,21 @@ def _parents(tree):
     }
 
 
-def _matched(config, glob):
-    """{path relative to root: path} of each file glob matches, in path
-    order, skipped or not."""
+def _matched(covered, glob):
+    """{path relative to covered's root: path} of each file glob matches,
+    in path order, skipped or not."""
     matched = {}
-    for path in sorted(config.root.glob(glob)):
-        matched[config.relative(path)] = path
+    for path in sorted(covered.root.glob(glob)):
+        matched[covered.relative(path)] = path
     return matched
 
 
-def _found(config, glob):
-    """{path relative to root: source} of each file glob matches and no
-    skip glob does, in path order."""
+def _found(covered, glob):
+    """{path relative to covered's root: source} of each file glob matches
+    and no skip glob of covered does, in path order."""
     found = {}
-    for relative, path in _matched(config, glob).items():
-        if not config.skips(relative):
+    for relative, path in _matched(covered, glob).items():
+        if not covered.skips(relative):
             found[relative] = path.read_text()
     return found
 
@@ -554,10 +561,11 @@ def _check_filters(config):
     """Refuses a skip glob matching no file a cover glob matches, and a
     group glob matching no covered file, naming it: a filter that matches
     nothing can only be a mistake."""
+    covered = config.covered
     matched = {}
-    for cover in config.cover:
-        matched.update(_matched(config, scopes.glob(cover)))
-    for skip in config.skip:
+    for cover in covered.cover:
+        matched.update(_matched(covered, scopes.glob(cover)))
+    for skip in covered.skip:
         if not _any_matches(matched, skip):
             raise ValueError(f"skip {skip!r} matches no covered file")
     for name, globs in config.groups.items():
@@ -575,13 +583,13 @@ def _any_matches(paths, glob):
     return False
 
 
-def _files(config):
-    """{path relative to root: File} of every covered file. It holds each
-    file whether or not the run imported it, with all its decisions, as
-    _finish keeps only those on config.lines."""
+def _covered_files(covered):
+    """{path relative to root: File} of every file covered, a _Covered,
+    covers. It holds each file whether or not a run imported it, with all
+    its decisions, as _finish keeps only those on config.lines."""
     files = {}
-    for cover in config.cover:
-        for relative, source in _found(config, scopes.glob(cover)).items():
+    for cover in covered.cover:
+        for relative, source in _found(covered, scopes.glob(cover)).items():
             files[relative] = File.of(relative, source)
     return files
 
@@ -592,9 +600,9 @@ def _lines(config):
     covers of one file keep the lines of both. A cover whose glob
     matches no file is refused, naming it, as it would measure nothing."""
     lines = {}
-    for cover in config.cover:
+    for cover in config.covered.cover:
         glob, kept = scopes.parse(cover)
-        found = _found(config, glob)
+        found = _found(config.covered, glob)
         if not found:
             raise ValueError(f"cover {cover!r} matches no file")
         for relative, source in found.items():
@@ -626,15 +634,17 @@ def _parts(config):
 
 
 def _report_json(operands, paths, files, reached, events):
-    """The JSON report: {"$schema": its schema's URL, "decisions": operands,
-    "paths": {decision: {"leaves": [...], "taken": [...]}}, "kinds": [name,
-    ...], "measured_by": {tool: version}, "events": events}. The kinds name
-    what was measured, measured_by the tools that measured it and events
-    the mode its events came from. It holds "reached": {name: runs} when
-    reached is known, even empty, as a run that reached no statement says
-    so."""
+    """The JSON report: {"$schema": its schema's URL, "files": [path, ...],
+    "decisions": operands, "paths": {decision: {"leaves": [...], "taken":
+    [...]}}, "kinds": [name, ...], "measured_by": {tool: version},
+    "events": events}. files lists the paths of files, in path order. The
+    kinds name what was measured, measured_by the tools that measured it
+    and events the mode its events came from. It holds "reached": {name:
+    runs} when reached is known, even empty, as a run that reached no
+    statement says so."""
     report = {
         "$schema": SCHEMA_URL,
+        "files": sorted(files),
         "decisions": operands,
         "paths": paths_report.of(paths, files),
         "kinds": kinds.names(),

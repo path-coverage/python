@@ -26,9 +26,9 @@ def test_9d4e2a02():
 
 
 def test_9d4e2a03():
-    """Example: ship, its if at 2:4 and its return's or at 4:19, kept to
-    lines 3 and 4.
-    A kept File keeps the decisions on those lines, and only their nodes,
+    """Example: ship, its if at 2:4 and its return's or at 4:19, keeping
+    the or and a decision of another file.
+    A kept File keeps its decisions that are named, and only their nodes,
     so its decisions and its nodes name the same decisions."""
     text = (
         "def ship(order, express):\n"
@@ -36,5 +36,5 @@ def test_9d4e2a03():
         "        order.pack()\n"
         "    return express or order.ready\n"
     )
-    kept = File.of("src/ship.py", text).kept({3, 4})
+    kept = File.of("src/ship.py", text).kept({"src/ship.py:4:19", "src/fee.py:2:4"})
     assert (list(kept.decisions), list(kept.nodes)) == (["src/ship.py:4:19"], ["src/ship.py:4:19"])

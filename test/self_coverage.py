@@ -35,6 +35,8 @@ SELF_IMPORT = re.compile(r"^(\s*)(from|import) path_coverage\b", re.MULTILINE)
 # The most paths a function of src/ or test/ may have: the report lists no
 # way of one with more, and bin/print_path_totals.py fails naming it.
 MAX_PATHS = 16
+# The groups of the run, and of its source report.
+GROUPS = {"code": ["src/**/*.py"], "test": ["test/**/*.py"]}
 
 _reports = []
 
@@ -85,7 +87,7 @@ def start():
     copy(into)
     sys.path.insert(0, str(into))
     import path_coverage_self
-    from path_coverage_self import kernel
+    from path_coverage_self import kernel, source_view
 
     kernel._Loader = _asserting_loader(kernel)
     path_coverage_self.start(
@@ -94,13 +96,21 @@ def start():
         skip=["test/projects/**", "test/self_coverage.py", "test/suites.py", *suites.excluded()],
         coverage_dir=REPORTS,
         report=[],
-        groups={"code": ["src/**/*.py"], "test": ["test/**/*.py"]},
+        groups=GROUPS,
         events=os.environ.get("PATH_COVERAGE_SELF_EVENTS", "monitoring"),
         max_paths=MAX_PATHS,
         on_exit=_reports.append,
     )
+    _reports.append(lambda: _write_source(source_view))
     _reports.append(lambda: shutil.rmtree(into))
     return kernel
+
+
+def _write_source(source_view):
+    """Writes the source report of the run, as source_view, the copy's
+    path_coverage_source, writes it, beside the run's JSON report in
+    REPORTS, so the schema check finds both."""
+    source_view.write(ROOT, REPORTS / "path_coverage.json", REPORTS / "path_coverage.source.json", GROUPS)
 
 
 @pytest.hookimpl(hookwrapper=True)

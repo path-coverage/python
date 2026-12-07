@@ -87,9 +87,14 @@ path_coverage.start(
 [Configuration](docs/configuration.md) covers each setting, covering one
 def or class, running under pytest, and the tallies by test.
 
-As the run exits it writes its reports into `coverage_dir`:
-- `path_coverage.json`, for AIs and other tools,
-- `path_coverage.source.json`, what drawing each file's code needs. 
+As the run exits it writes `path_coverage.json`, for AIs and other
+tools, into `coverage_dir`. What drawing each file's code needs,
+`path_coverage.source.json`, is left out of the run, to keep it fast;
+write it afterwards, from the saved run, only when you want it:
+
+```bash
+path_coverage_source /app report/path_coverage.json report/path_coverage.source.json
+```
 
 Each has a JSON Schema, with examples, in
 [path-coverage/schemas](https://github.com/path-coverage/schemas#path_coveragejson).

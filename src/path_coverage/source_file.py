@@ -3,7 +3,7 @@ reads it rather than re-parsed by each."""
 
 from typing import NamedTuple
 
-from path_coverage import manifest, scopes
+from path_coverage import manifest
 from path_coverage.columns import Columns
 
 
@@ -30,10 +30,10 @@ class File(NamedTuple):
         tree, decisions, nodes, disabled = manifest.found(text, path, columns)
         return cls(path, text, tree, decisions, nodes, columns, disabled)
 
-    def kept(self, lines):
-        """This File with only the decisions on lines, line numbers, and
-        only their nodes, so the two always name the same decisions."""
-        names = [name for name in self.decisions if scopes.line(name) in lines]
+    def kept(self, keeping):
+        """This File with only its decisions that keeping names, and only
+        their nodes, so the two always name the same decisions."""
+        names = [name for name in self.decisions if name in keeping]
         return self._replace(
             decisions={name: self.decisions[name] for name in names},
             nodes={name: self.nodes[name] for name in names},

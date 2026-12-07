@@ -8,7 +8,7 @@ from . import code_tokens, fold_rows, decision_locations, decision_tree, summary
 SCHEMA = 1
 
 # The URL of the schema the source report follows.
-SCHEMA_URL = "https://path-coverage.github.io/schemas/v3/path_coverage.source.schema.json"
+SCHEMA_URL = "https://path-coverage.github.io/schemas/v4/path_coverage.source.schema.json"
 
 
 def of(files, paths, flows, groups):

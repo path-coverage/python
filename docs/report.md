@@ -6,8 +6,11 @@
 
 As the process exits (or, under the pytest plugin, as pytest finishes):
 
-- `path_coverage.json` and `path_coverage.source.json` are written to
-  `coverage_dir`. Each has a JSON Schema, with examples, in
+- `path_coverage.json` is written to `coverage_dir`, listing every
+  covered file under `files`. The source report,
+  `path_coverage.source.json`, is not: the `path_coverage_source`
+  command writes it from the saved run, after the run. Each has a JSON
+  Schema, with examples, in
   [path-coverage/schemas](https://github.com/path-coverage/schemas#path_coveragejson).
 - `gaps` prints one line per decision path never taken, in manifest order,
   naming the outcome of each leaf on it:

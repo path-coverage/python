@@ -46,8 +46,8 @@ def _measured(start, *args, **settings):
 
 
 def _report_json(coverage_dir, name="path_coverage.json"):
-    """The parsed JSON report name, the run's own or its source report,
-    written into coverage_dir."""
+    """The parsed JSON report name, the run's own or a part's, written
+    into coverage_dir."""
     return json.loads((coverage_dir / name).read_text())
 
 
@@ -124,8 +124,8 @@ def test_e5a70c01(tmp_path, capsys):
     """Example: trail_id in trails and trails[trail_id]["new"], called
     with a new trail, then with no trails.
     A covered module imported after start is instrumented.
-    The report at exit writes every decision's counts and paths as JSON.
-    Each path has its count, and each leaf its line:col span.
+    The report at exit writes every decision's counts and paths as JSON,
+    with every covered file listed. Each path has its count, and each leaf its line:col span.
     It names the kinds measured, as runs measuring others differ.
     It lists each flow, is_new's here, a row for its and, its 3 ways and
     its 2 calls, and how each flow's rows nest: the and at the top, inside
@@ -140,7 +140,8 @@ def test_e5a70c01(tmp_path, capsys):
     ternary = "src/single_and_trails.py:6:16"
     then, otherwise = {"at": "6:16", "path": [True]}, {"at": "6:16", "path": [False]}
     assert _report_json(tmp_path) == {
-        "$schema": "https://path-coverage.github.io/schemas/v3/path_coverage.schema.json",
+        "$schema": "https://path-coverage.github.io/schemas/v4/path_coverage.schema.json",
+        "files": ["src/single_and_trails.py"],
         "decisions": {
             ternary: [{"truthy": listed_untested(1), "falsy": listed_untested(1)}],
             decision: [
@@ -200,25 +201,6 @@ def test_e5a70c01(tmp_path, capsys):
     assert capsys.readouterr().out == (
         f"{decision} path never taken: `trail_id in trails` true, {NEW} false\n"
     )
-
-
-def test_e5a70c17(tmp_path, capsys):
-    """Example: trail_id in trails and trails[trail_id]["new"], called
-    with a new trail.
-    The report at exit writes the source report beside the JSON report:
-    each covered file's lines, all 6 of single_and_trails.py's, and its
-    decisions, and each flow row's top coloured, and here."""
-    with _measured_trails(tmp_path) as trails:
-        assert trails.is_new("T1", {"T1": {"new": True}}) is True
-    capsys.readouterr()
-    source = _report_json(tmp_path, "path_coverage.source.json")
-    file = source["files"]["src/single_and_trails.py"]
-    assert len(file["lines"]) == 6
-    assert list(file["decisions"]) == ["src/single_and_trails.py:6:16", "src/single_and_trails.py:6:38"]
-    assert source["labels"] == {
-        "and": {"text": "and", "tokens": [[0, 3, "k"]]},
-        "ternary": {"text": "ternary", "tokens": []},
-    }
 
 
 def test_e5a70c02(tmp_path, capsys):
@@ -305,16 +287,12 @@ def test_e5a70c06(tmp_path, capsys):
 
 
 def test_e5a70c07(tmp_path, capsys):
-    """report=[] writes the JSON report and the source report, and prints
-    nothing. The source report has each decision's tree folded under it,
-    coloured as code."""
+    """report=[] writes the JSON report and the ways lines, and prints
+    nothing."""
     with _measured_trails(tmp_path, report=[]) as trails:
         assert trails.is_new("T6", {}) is False
     assert capsys.readouterr().out == ""
-    source = _report_json(tmp_path, "path_coverage.source.json")
-    decisions = source["files"]["src/single_and_trails.py"]["decisions"]
-    leaf = decisions["src/single_and_trails.py:6:38"]["fold"][2]["label"]
-    assert leaf == {"text": 'trails[trail_id]["new"]', "tokens": [[17, 22, "s"]]}
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["path_coverage.json", "path_coverage.ways.txt"]
 
 
 def test_e5a70c08(tmp_path):
@@ -762,7 +740,6 @@ def test_e5a70c10(tmp_path, capsys):
     The summary prints each group as a heading, its totals indented under
     it, with no total over every group.
     The JSON report's totals hold each group's own totals too.
-    The source report lists each group's files.
     A PATH_COVERAGE_GROUPS name ends at its entry's first colon, so a
     glob may hold one, as src/*[_:]flows.py does."""
     project = PROJECTS / "never_imported"
@@ -790,11 +767,6 @@ def test_e5a70c10(tmp_path, capsys):
                 "flows": {"alone": [2, 2], "combined": [2, 2]},
                 "policies": {"alone": [0, 2], "combined": [0, 2]},
             },
-        }
-        source = _report_json(tmp_path, "path_coverage.source.json")
-        assert source["groups"] == {
-            "flows": ["src/never_imported_flows.py"],
-            "policies": ["src/never_imported_policies.py"],
         }
 
 
@@ -1052,20 +1024,6 @@ def test_e5a70c2c(tmp_path, settings, refusal):
     group with no globs, or a group with no name, is refused at start,
     naming it, as each would quietly measure or total less than asked."""
     assert _refusal(ValueError, **{"root": PROJECTS / "never_imported", "cover": ["src/*.py"], "coverage_dir": tmp_path, **settings}) == refusal
-
-
-def test_e5a70c27(tmp_path):
-    """Example: cover src/orders.py::Order.ship of ORDERS.
-    The source report shows all 14 of the file's lines, but only the
-    scope's decisions, ship's and carrier's, so total's and refund's
-    show as plain code."""
-    _ordered(tmp_path, [])
-    source = _report_json(tmp_path, "path_coverage.source.json")
-    file = source["files"]["src/orders.py"]
-    assert [len(file["lines"]), sorted(file["decisions"])] == [
-        14,
-        ["src/orders.py:4:27", "src/orders.py:5:19", "src/orders.py:5:8"],
-    ]
 
 
 def test_e5a70c26(tmp_path):
