@@ -21,9 +21,24 @@ ROOT = Path(__file__).resolve().parent.parent
 PROPERTY = "test/property/**"
 
 TABLE = {
-    "all": {"runs": "test/**", "without": [], "checked": True, "measured": True},
-    "core": {"runs": "test/**", "without": [PROPERTY], "checked": True, "measured": True},
-    "property": {"runs": PROPERTY, "without": [], "checked": False, "measured": False},
+    "all": {
+        "runs": "test/**",
+        "without": [],
+        "checked": True,
+        "measured": True,
+    },
+    "core": {
+        "runs": "test/**",
+        "without": [PROPERTY],
+        "checked": True,
+        "measured": True,
+    },
+    "property": {
+        "runs": PROPERTY,
+        "without": [],
+        "checked": False,
+        "measured": False,
+    },
 }
 
 
@@ -47,8 +62,12 @@ def runs(path):
     in it: under its runs glob, or a dir above it, and not left out."""
     relative = PurePath(path).relative_to(ROOT)
     suite = TABLE[name()]
-    inside = relative.full_match(suite["runs"]) or PurePath(suite["runs"]).is_relative_to(relative)
-    return inside and not any(relative.full_match(glob) for glob in suite["without"])
+    inside = relative.full_match(suite["runs"]) or PurePath(
+        suite["runs"]
+    ).is_relative_to(relative)
+    return inside and not any(
+        relative.full_match(glob) for glob in suite["without"]
+    )
 
 
 def checked():
@@ -71,4 +90,6 @@ def measured():
 
 
 if __name__ == "__main__":
-    print(f"{'checked' if checked() else 'unchecked'} {'measured' if measured() else 'unmeasured'}")
+    checking = "checked" if checked() else "unchecked"
+    measuring = "measured" if measured() else "unmeasured"
+    print(f"{checking} {measuring}")

@@ -95,7 +95,9 @@ class Walk:
         unit = self.units.pop()
         if unit.passes:
             self._count(unit)
-        self.units[-1].steps.append((unit.name, (ITEMS[min(unit.passes, 2)],), frozenset(unit.seen)))
+        self.units[-1].steps.append(
+            (unit.name, (ITEMS[min(unit.passes, 2)],), frozenset(unit.seen))
+        )
 
     def _count(self, unit):
         """Counts unit's steps as one more taking of its way, by the

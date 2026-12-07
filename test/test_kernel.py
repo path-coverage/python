@@ -12,10 +12,26 @@ import pytest
 
 import path_coverage
 from path_coverage import inserted_records
+from schema_urls import RUN_SCHEMA
 from sources import SAVE, SHIP_EXPRESS, SHIP_RATE_DEFAULT, TOTAL
 from tallies import UNTESTED_TESTS, listed_untested
 
 PROJECTS = Path(__file__).parent / "projects"
+NEVER_IMPORTED = PROJECTS / "never_imported"
+SINGLE_AND = PROJECTS / "single_and"
+# The cover globs of each project, as its tests' runs cover it.
+COVERS = {NEVER_IMPORTED: ["src/*.py"], SINGLE_AND: ["src/**/*.py"]}
+
+
+def _covering(project, coverage_dir, **more):
+    """The settings of a run covering project, rooted there, as COVERS
+    has it, its reports going into coverage_dir, with more besides."""
+    return {
+        "root": project,
+        "cover": COVERS[project],
+        "coverage_dir": coverage_dir,
+        **more,
+    }
 
 
 def _imported(project, module_name):
@@ -91,11 +107,23 @@ def _written_src(root, name, text):
 
 
 def _measured_written(root, **settings):
-    """A _measured run of a project _written_src wrote under root,
+    """A _measured run of a project _written_src wrote under root, started
+    with _written's settings."""
+    return _measured(path_coverage.start, **_written(root, **settings))
+
+
+def _written(root, **settings):
+    """The settings of a run of a project _written_src wrote under root,
     reporting into root, covering src/*.py and printing nothing unless
     settings, the rest of start's settings, give another cover or
     report."""
-    return _measured(path_coverage.start, **{"root": root, "cover": ["src/*.py"], "coverage_dir": root, "report": [], **settings})
+    return {
+        "root": root,
+        "cover": ["src/*.py"],
+        "coverage_dir": root,
+        "report": [],
+        **settings,
+    }
 
 
 def _written_rereport(root, into, **settings):
@@ -104,7 +132,14 @@ def _written_rereport(root, into, **settings):
     dir, covering src/*.py, with settings, eg loops, as report takes
     them."""
     runs = [root / "run" / "path_coverage.json"]
-    path_coverage.report(root=root, cover=["src/*.py"], coverage_dir=root / into, runs=runs, report=[], **settings)
+    path_coverage.report(
+        root=root,
+        cover=["src/*.py"],
+        coverage_dir=root / into,
+        runs=runs,
+        report=[],
+        **settings,
+    )
     return _report_json(root / into)
 
 
@@ -113,9 +148,9 @@ def _measured_trails(coverage_dir, **settings):
     """single_and_trails, imported inside a _measured run of single_and
     covering src/**/*.py, started with settings and reporting into
     coverage_dir, for the tests that call is_new themselves."""
-    project = PROJECTS / "single_and"
-    with _measured(path_coverage.start, root=project, cover=["src/**/*.py"], coverage_dir=coverage_dir, **settings):
-        yield _imported(project, "single_and_trails")
+    run = _covering(SINGLE_AND, coverage_dir, **settings)
+    with _measured(path_coverage.start, **run):
+        yield _imported(SINGLE_AND, "single_and_trails")
 
 
 NEW = '`trails[trail_id]["new"]`'
@@ -150,19 +185,43 @@ def test_e5a70c01(tmp_path, capsys):
         assert trails.is_new("T2", {}) is False
     decision = "src/single_and_trails.py:6:38"
     ternary = "src/single_and_trails.py:6:16"
-    then, otherwise = {"at": "6:16", "path": [True]}, {"at": "6:16", "path": [False]}
+    then, otherwise = (
+        {"at": "6:16", "path": [True]},
+        {"at": "6:16", "path": [False]},
+    )
+    new = {
+        "way": [{"at": "6:38", "path": [True, True]}, then],
+        "tests": listed_untested(1),
+    }
+    absent = {
+        "way": [{"at": "6:38", "path": [False, None]}, otherwise],
+        "tests": listed_untested(1),
+    }
     assert _report_json(tmp_path) == {
-        "$schema": "https://path-coverage.github.io/schemas/v4/path_coverage.schema.json",
-        "files": {"src/single_and_trails.py": "2b016c5c43115897e8396f96e11de8e9f047a281c8f16418b109c7426a42f8a2"},
+        "$schema": RUN_SCHEMA,
+        "files": {
+            "src/single_and_trails.py": (
+                "2b016c5c43115897e8396f96e11de8e9"
+                "f047a281c8f16418b109c7426a42f8a2"
+            )
+        },
         "decisions": {
-            ternary: [{"truthy": listed_untested(1), "falsy": listed_untested(1)}],
+            ternary: [
+                {"truthy": listed_untested(1), "falsy": listed_untested(1)}
+            ],
             decision: [
                 {"truthy": listed_untested(1), "falsy": listed_untested(1)},
                 {"truthy": listed_untested(1), "falsy": listed_untested(0)},
             ],
         },
         "paths": {
-            ternary: {"leaves": [["6:19", "6:65"]], "taken": [{"path": [True], "tests": listed_untested(1)}, {"path": [False], "tests": listed_untested(1)}]},
+            ternary: {
+                "leaves": [["6:19", "6:65"]],
+                "taken": [
+                    {"path": [True], "tests": listed_untested(1)},
+                    {"path": [False], "tests": listed_untested(1)},
+                ],
+            },
             decision: {"leaves": LEAVES, "taken": _taken(1, 0, 1)},
         },
         "kinds": ["block", "case", "chain", "choice"],
@@ -171,7 +230,10 @@ def test_e5a70c01(tmp_path, capsys):
             "path_coverage": path_coverage.__version__,
         },
         "events": "monitoring",
-        "reached": {"src/single_and_trails.py:4:0": listed_untested(2), "src/single_and_trails.py:6:4": listed_untested(2)},
+        "reached": {
+            "src/single_and_trails.py:4:0": listed_untested(2),
+            "src/single_and_trails.py:6:4": listed_untested(2),
+        },
         "loops": False,
         "max_paths": 4096,
         "totals": {"alone": [4, 5], "combined": [4, 5]},
@@ -183,18 +245,24 @@ def test_e5a70c01(tmp_path, capsys):
                 "ways": 3,
                 "calls": listed_untested(2),
                 "rows": [
-                    {"at": "6:16", "top": "ternary", "paths": 2, "taken": 2, "decision": ternary},
-                    {"at": "6:38", "top": "and", "paths": 3, "taken": 2, "decision": decision},
+                    {
+                        "at": "6:16",
+                        "top": "ternary",
+                        "paths": 2,
+                        "taken": 2,
+                        "decision": ternary,
+                    },
+                    {
+                        "at": "6:38",
+                        "top": "and",
+                        "paths": 3,
+                        "taken": 2,
+                        "decision": decision,
+                    },
                 ],
-                "taken": [
-                    {"way": [{"at": "6:38", "path": [False, None]}, otherwise], "tests": listed_untested(1)},
-                    {"way": [{"at": "6:38", "path": [True, True]}, then], "tests": listed_untested(1)},
-                ],
+                "taken": [absent, new],
                 "passes": {},
-                "covered": [
-                    {"way": [{"at": "6:38", "path": [True, True]}, then], "tests": listed_untested(1)},
-                    {"way": [{"at": "6:38", "path": [False, None]}, otherwise], "tests": listed_untested(1)},
-                ],
+                "covered": [new, absent],
                 "gaps": [[{"at": "6:38", "path": [True, False]}, otherwise]],
                 "impossible": [],
                 "impossible_taken": [],
@@ -203,8 +271,20 @@ def test_e5a70c01(tmp_path, capsys):
         "tree": {
             "src/single_and_trails.py": {
                 "4:0": {
-                    "6:16": {"parent": None, "in": None, "on": None, "leaf": None, "gives": None},
-                    "6:38": {"parent": "6:16", "in": None, "on": [0, 1], "leaf": 0, "gives": [True, False, False]},
+                    "6:16": {
+                        "parent": None,
+                        "in": None,
+                        "on": None,
+                        "leaf": None,
+                        "gives": None,
+                    },
+                    "6:38": {
+                        "parent": "6:16",
+                        "in": None,
+                        "on": [0, 1],
+                        "leaf": 0,
+                        "gives": [True, False, False],
+                    },
                 }
             }
         },
@@ -218,8 +298,11 @@ def test_e5a70c01(tmp_path, capsys):
 def test_e5a70c02(tmp_path, capsys):
     """start_from_env takes root, comma-separated cover globs and the
     coverage dir from PATH_COVERAGE_* variables."""
-    project = PROJECTS / "single_and"
-    with _measured(path_coverage.start_from_env, _env(project, "lib/*.py,src/**/*.py", tmp_path)) as started:
+    project = SINGLE_AND
+    with _measured(
+        path_coverage.start_from_env,
+        _env(project, "lib/*.py,src/**/*.py", tmp_path),
+    ) as started:
         trails = _imported(project, "single_and_trails")
         assert trails.is_new("T3", {"T3": {"new": False}}) is False
     assert started is True
@@ -227,7 +310,8 @@ def test_e5a70c02(tmp_path, capsys):
     report = _report_json(tmp_path)
     assert report["paths"][decision]["taken"] == _taken(0, 1, 0)
     assert capsys.readouterr().out == (
-        f"src/single_and_trails.py:6:16 path never taken: `trail_id in trails and {NEW[1:-1]}` true\n"
+        "src/single_and_trails.py:6:16 path never taken: "
+        f"`trail_id in trails and {NEW[1:-1]}` true\n"
         f"{decision} path never taken: `trail_id in trails` true, {NEW} true\n"
         f"{decision} path never taken: `trail_id in trails` false\n"
     )
@@ -240,18 +324,20 @@ def test_e5a70c47(tmp_path, capsys):
     The part's decisions may not be the file's now, so the main run
     refuses to add it, naming the part and the file, and writes no
     report."""
-    project = PROJECTS / "single_and"
-    settings = {"root": project, "cover": ["src/**/*.py"], "coverage_dir": tmp_path}
+    settings = _covering(SINGLE_AND, tmp_path)
     main_exit = _main_run(**settings)
     with _measured(path_coverage.start, **settings, part="gw0"):
-        _imported(project, "single_and_trails").is_new("T2", {})
+        _imported(SINGLE_AND, "single_and_trails").is_new("T2", {})
     part = tmp_path / "path_coverage.gw0.json"
     report = json.loads(part.read_text())
     report["files"] = {"src/single_and_trails.py": "0" * 64}
     part.write_text(json.dumps(report))
     with pytest.raises(ValueError) as refused:
         main_exit()
-    assert str(refused.value) == f"{part} measured other files: src/single_and_trails.py"
+    assert (
+        str(refused.value)
+        == f"{part} measured other files: src/single_and_trails.py"
+    )
     assert not (tmp_path / "path_coverage.json").exists()
     assert capsys.readouterr().out == ""
 
@@ -264,19 +350,20 @@ def test_e5a70c04(tmp_path, capsys):
     The main run clears stale parts as it starts.
     At exit it adds every part's counts, paths and ways to its own.
     Then it writes the report and prints the one path left untaken."""
-    project = PROJECTS / "single_and"
     stale = tmp_path / "path_coverage.gw7.json"
     stale.parent.mkdir(exist_ok=True)
     stale.write_text('{"decisions": {}}')
-    settings = {"root": project, "cover": ["src/**/*.py"], "coverage_dir": tmp_path}
+    settings = _covering(SINGLE_AND, tmp_path)
     main_exit = _main_run(**settings)
     assert not stale.exists()
     with _measured(path_coverage.start, **settings, part="gw0"):
-        trails = _imported(project, "single_and_trails")
+        trails = _imported(SINGLE_AND, "single_and_trails")
         assert trails.is_new("T4", {"T4": {"new": True}}) is True
         assert trails.is_new("T5", {"T5": {"new": False}}) is False
     assert capsys.readouterr().out == ""
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["path_coverage.gw0.json"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "path_coverage.gw0.json"
+    ]
     part = _report_json(tmp_path, "path_coverage.gw0.json")
     reached = ["src/single_and_trails.py:4:0", "src/single_and_trails.py:6:4"]
     assert (part["events"], sorted(part["reached"])) == ("monitoring", reached)
@@ -285,7 +372,9 @@ def test_e5a70c04(tmp_path, capsys):
     decision = "src/single_and_trails.py:6:38"
     report = _report_json(tmp_path)
     assert report["decisions"] == {
-        "src/single_and_trails.py:6:16": [{"truthy": listed_untested(1), "falsy": listed_untested(1)}],
+        "src/single_and_trails.py:6:16": [
+            {"truthy": listed_untested(1), "falsy": listed_untested(1)}
+        ],
         decision: [
             {"truthy": listed_untested(2), "falsy": listed_untested(0)},
             {"truthy": listed_untested(1), "falsy": listed_untested(1)},
@@ -293,8 +382,20 @@ def test_e5a70c04(tmp_path, capsys):
     }
     assert report["paths"][decision]["taken"] == _taken(1, 1, 0)
     assert report["flows"]["src/single_and_trails.py:4:0"]["taken"] == [
-        {"way": [{"at": "6:38", "path": [True, False]}, {"at": "6:16", "path": [False]}], "tests": listed_untested(1)},
-        {"way": [{"at": "6:38", "path": [True, True]}, {"at": "6:16", "path": [True]}], "tests": listed_untested(1)},
+        {
+            "way": [
+                {"at": "6:38", "path": [True, False]},
+                {"at": "6:16", "path": [False]},
+            ],
+            "tests": listed_untested(1),
+        },
+        {
+            "way": [
+                {"at": "6:38", "path": [True, True]},
+                {"at": "6:16", "path": [True]},
+            ],
+            "tests": listed_untested(1),
+        },
     ]
     assert capsys.readouterr().out == (
         f"{decision} path never taken: `trail_id in trails` false\n"
@@ -305,7 +406,11 @@ def test_e5a70c05(tmp_path, capsys):
     """start_from_env passes a part name through to start. The part file
     is written into PATH_COVERAGE_DIR, made with any missing parent."""
     parts = tmp_path / "reports" / "parts"
-    with _measured(path_coverage.start_from_env, _env(PROJECTS / "single_and", "src/**/*.py", parts), part="gw3"):
+    with _measured(
+        path_coverage.start_from_env,
+        _env(SINGLE_AND, "src/**/*.py", parts),
+        part="gw3",
+    ):
         pass
     assert capsys.readouterr().out == ""
     assert [p.name for p in parts.iterdir()] == ["path_coverage.gw3.json"]
@@ -314,9 +419,11 @@ def test_e5a70c05(tmp_path, capsys):
 def test_e5a70c06(tmp_path, capsys):
     """A covered file the run never imported is still reported, every decision
     in it as never reached."""
-    project = PROJECTS / "never_imported"
-    _is_public_twice(project, path_coverage.start, root=project, cover=["src/*.py"], coverage_dir=tmp_path)
-    assert capsys.readouterr().out == "src/never_imported_policies.py:6:29 never reached\n"
+    _is_public_twice(path_coverage.start, **_covering(NEVER_IMPORTED, tmp_path))
+    assert (
+        capsys.readouterr().out
+        == "src/never_imported_policies.py:6:29 never reached\n"
+    )
 
 
 def test_e5a70c07(tmp_path, capsys):
@@ -325,16 +432,21 @@ def test_e5a70c07(tmp_path, capsys):
     with _measured_trails(tmp_path, report=[]) as trails:
         assert trails.is_new("T6", {}) is False
     assert capsys.readouterr().out == ""
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["path_coverage.json", "path_coverage.ways.txt"]
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "path_coverage.json",
+        "path_coverage.ways.txt",
+    ]
 
 
 def test_e5a70c08(tmp_path):
     """An unknown reporter is refused by name, listing the known ones, eg
     html, as the package writes JSON only."""
     refusal = _refusal(
-        ValueError, root=PROJECTS / "single_and", cover=["src/**/*.py"], coverage_dir=tmp_path, report=["gaps", "html"]
+        ValueError, **_covering(SINGLE_AND, tmp_path, report=["gaps", "html"])
     )
-    assert refusal == "unknown reporter 'html'; the reporters are: gaps, post, summary, ways"
+    assert refusal == (
+        "unknown reporter 'html'; the reporters are: gaps, post, summary, ways"
+    )
 
 
 def test_e5a70c09(tmp_path, capsys):
@@ -342,11 +454,13 @@ def test_e5a70c09(tmp_path, capsys):
     PATH_COVERAGE_REPORT: summary alone prints the totals, none of the 5
     paths taken, the conditional expression's 2 and its and's 3, as
     nothing was imported, and no gaps."""
-    with _measured(path_coverage.start_from_env, _env(PROJECTS / "single_and", "src/**/*.py", tmp_path, REPORT="summary")):
+    with _measured(
+        path_coverage.start_from_env,
+        _env(SINGLE_AND, "src/**/*.py", tmp_path, REPORT="summary"),
+    ):
         pass
     assert capsys.readouterr().out == (
-        "Paths alone: 0 / 5 (0.00%)\n"
-        "Paths combined: 0 / 5 (0.00%)\n"
+        "Paths alone: 0 / 5 (0.00%)\nPaths combined: 0 / 5 (0.00%)\n"
     )
 
 
@@ -355,7 +469,13 @@ def _member_fee_report(coverage_dir, **settings):
     with settings, fee called once with member and not big, so its gaps
     are member false and big true, measured into coverage_dir."""
     project = PROJECTS / "two_decisions"
-    with _measured(path_coverage.start, root=project, cover=["src/*.py"], coverage_dir=coverage_dir, **settings):
+    with _measured(
+        path_coverage.start,
+        root=project,
+        cover=["src/*.py"],
+        coverage_dir=coverage_dir,
+        **settings,
+    ):
         assert _imported(project, "two_decisions_shop").fee(True, False) == 95
     return _report_json(coverage_dir)
 
@@ -389,14 +509,13 @@ def test_e5a70c0b(tmp_path):
     """Example: measure=["decisions", "methods"].
     Every run measures paths alone and combined.
     So there is no measure to choose, and the setting is refused."""
+    measure = ["decisions", "methods"]
     refusal = _refusal(
-        TypeError,
-        root=PROJECTS / "single_and",
-        cover=["src/**/*.py"],
-        coverage_dir=tmp_path,
-        measure=["decisions", "methods"],
+        TypeError, **_covering(SINGLE_AND, tmp_path, measure=measure)
     )
-    assert refusal == "start() got an unexpected keyword argument 'measure'"
+    assert refusal == (
+        "Settings.__init__() got an unexpected keyword argument 'measure'"
+    )
 
 
 @contextmanager
@@ -408,7 +527,9 @@ def _collector(runs):
     runs.mkdir()
     server = socket.create_server(("127.0.0.1", 0))
     stop = threading.Event()
-    thread = threading.Thread(target=serve, args=(server, runs, stop), daemon=True)
+    thread = threading.Thread(
+        target=serve, args=(server, runs, stop), daemon=True
+    )
     thread.start()
     try:
         yield f"http://127.0.0.1:{server.getsockname()[1]}/runs"
@@ -430,13 +551,21 @@ def test_e5a70c0c(tmp_path, capsys):
     settings = {"root": project, "cover": ["src/*.py"]}
     with _collector(runs) as collector:
         for member in (True, False):
-            run = {"coverage_dir": tmp_path / f"run-{member}", "report": ["post"], "collector": collector}
+            run = {
+                "coverage_dir": tmp_path / f"run-{member}",
+                "report": ["post"],
+                "collector": collector,
+            }
             with _measured(path_coverage.start, **settings, **run):
-                assert _imported(project, "two_decisions_shop").fee(member, False) in (95, 100)
+                assert _imported(project, "two_decisions_shop").fee(
+                    member, False
+                ) in (95, 100)
     assert capsys.readouterr().out == ""
     saved = sorted(runs.glob("*.json"))
     assert [path.name for path in saved] == ["run-0001.json", "run-0002.json"]
-    path_coverage.report(**settings, coverage_dir=tmp_path / "merged", runs=saved)
+    path_coverage.report(
+        **settings, coverage_dir=tmp_path / "merged", runs=saved
+    )
     assert capsys.readouterr().out == (
         "src/two_decisions_shop.py:9:4 path never taken: `big` true\n"
     )
@@ -470,7 +599,9 @@ def _rewritten_run_refusal(tmp_path, field, value):
     report[field] = value
     run.write_text(json.dumps(report))
     with pytest.raises(ValueError) as refused:
-        path_coverage.report(root=PROJECTS / "single_and", cover=["src/**/*.py"], coverage_dir=tmp_path / "merged", runs=[run])
+        path_coverage.report(
+            **_covering(SINGLE_AND, tmp_path / "merged"), runs=[run]
+        )
     return run, str(refused.value)
 
 
@@ -479,13 +610,17 @@ def test_e5a70c12(tmp_path, capsys):
     contains, as written by a version measuring contains.
     Runs measuring other kinds list a decision's paths differently.
     So report refuses it, naming the run, and writes no report."""
-    run, refusal = _rewritten_run_refusal(tmp_path, "kinds", ["chain", "choice", "contains"])
+    run, refusal = _rewritten_run_refusal(
+        tmp_path, "kinds", ["chain", "choice", "contains"]
+    )
     capsys.readouterr()
     assert refusal == f"{run} measured other kinds"
     assert not (tmp_path / "merged").exists()
 
 
-TRAILS_SHA256 = "2b016c5c43115897e8396f96e11de8e9f047a281c8f16418b109c7426a42f8a2"
+TRAILS_SHA256 = (
+    "2b016c5c43115897e8396f96e11de8e9f047a281c8f16418b109c7426a42f8a2"
+)
 
 
 @pytest.mark.parametrize(
@@ -493,7 +628,10 @@ TRAILS_SHA256 = "2b016c5c43115897e8396f96e11de8e9f047a281c8f16418b109c7426a42f8a
     [
         ({"src/single_and_trails.py": "0" * 64}, "src/single_and_trails.py"),
         ({}, "src/single_and_trails.py"),
-        ({"src/single_and_trails.py": TRAILS_SHA256, "src/fee.py": "1" * 64}, "src/fee.py"),
+        (
+            {"src/single_and_trails.py": TRAILS_SHA256, "src/fee.py": "1" * 64},
+            "src/fee.py",
+        ),
     ],
 )
 def test_e5a70c46(tmp_path, capsys, files, differing):
@@ -529,7 +667,9 @@ def test_e5a70c1b(tmp_path, capsys):
     Another version of a tool can find a file's decisions or paths
     differently, so report refuses it, naming the run, rather than credit
     one path's count to another, and writes no report."""
-    run, refusal = _rewritten_run_refusal(tmp_path, "measured_by", {"python": "3.12.0", "path_coverage": "0.0.1"})
+    run, refusal = _rewritten_run_refusal(
+        tmp_path, "measured_by", {"python": "3.12.0", "path_coverage": "0.0.1"}
+    )
     capsys.readouterr()
     assert refusal == f"{run} was measured by other tools"
     assert not (tmp_path / "merged").exists()
@@ -559,8 +699,12 @@ def test_e5a70c36(tmp_path, capsys):
 def test_e5a70c37(tmp_path):
     """Example: events="trace".
     An unknown events mode is refused by name, listing the modes."""
-    refusal = _refusal(ValueError, root=PROJECTS / "never_imported", cover=["src/*.py"], coverage_dir=tmp_path, events="trace")
-    assert refusal == "unknown events mode 'trace'; the events modes are: monitoring, rewrite"
+    refusal = _refusal(
+        ValueError, **_covering(NEVER_IMPORTED, tmp_path, events="trace")
+    )
+    assert refusal == (
+        "unknown events mode 'trace'; the events modes are: monitoring, rewrite"
+    )
 
 
 def _single_and_report(env, coverage_dir):
@@ -568,10 +712,17 @@ def _single_and_report(env, coverage_dir):
     paths each taken once, measured as started from env, a run's own
     PATH_COVERAGE_* variables named as _env names them, into
     coverage_dir."""
-    project = PROJECTS / "single_and"
-    with _measured(path_coverage.start_from_env, _env(project, "src/**/*.py", coverage_dir, **env)):
+    project = SINGLE_AND
+    with _measured(
+        path_coverage.start_from_env,
+        _env(project, "src/**/*.py", coverage_dir, **env),
+    ):
         trails = _imported(project, "single_and_trails")
-        for trail_id, known in (("T1", {}), ("T2", {"T2": {"new": True}}), ("T3", {"T3": {"new": False}})):
+        for trail_id, known in (
+            ("T1", {}),
+            ("T2", {"T2": {"new": True}}),
+            ("T3", {"T3": {"new": False}}),
+        ):
             trails.is_new(trail_id, known)
     return _report_json(coverage_dir)
 
@@ -584,7 +735,10 @@ def test_e5a70c38(tmp_path, capsys):
     rewritten = _single_and_report({"EVENTS": "rewrite"}, tmp_path / "rewrite")
     monitored = _single_and_report({}, tmp_path / "monitoring")
     capsys.readouterr()
-    assert [rewritten.pop("events"), monitored.pop("events")] == ["rewrite", "monitoring"]
+    assert [rewritten.pop("events"), monitored.pop("events")] == [
+        "rewrite",
+        "monitoring",
+    ]
     assert rewritten == monitored
 
 
@@ -595,11 +749,7 @@ def test_e5a70c3e(tmp_path):
     report is written."""
     with pytest.raises(ValueError) as refused:
         path_coverage.report(
-            root=PROJECTS / "single_and",
-            cover=["src/**/*.py"],
-            coverage_dir=tmp_path,
-            runs=[],
-            max_paths=65537,
+            **_covering(SINGLE_AND, tmp_path, max_paths=65537), runs=[]
         )
     assert str(refused.value) == (
         "max paths 65537 is more than 65536, the cap that keeps analysing"
@@ -619,8 +769,8 @@ def test_e5a70c3f(tmp_path, capsys, limits, named):
     with, by default loops off and max_paths 4096. So a reader of the
     JSON alone, a person or an AI, knows them."""
     run = _unknown_trail_run(tmp_path / "run", report=[])
-    settings = {"root": PROJECTS / "single_and", "cover": ["src/**/*.py"], "report": []}
-    path_coverage.report(**settings, coverage_dir=tmp_path / "reported", runs=[run], **limits)
+    reported = _covering(SINGLE_AND, tmp_path / "reported", report=[])
+    path_coverage.report(**reported, runs=[run], **limits)
     capsys.readouterr()
     reported = _report_json(tmp_path / "reported")
     assert (reported["loops"], reported["max_paths"]) == named
@@ -645,8 +795,11 @@ def test_e5a70c43(tmp_path, capsys):
     The report's totals hold the group's own totals too: 2 of the file's
     5 paths taken."""
     run = _unknown_trail_run(tmp_path / "run", report=[])
-    settings = {"root": PROJECTS / "single_and", "cover": ["src/**/*.py"], "report": []}
-    path_coverage.report(**settings, coverage_dir=tmp_path / "reported", runs=[run], groups={"trails": ["src/*_trails.py"]})
+    groups = {"trails": ["src/*_trails.py"]}
+    reported = _covering(
+        SINGLE_AND, tmp_path / "reported", report=[], groups=groups
+    )
+    path_coverage.report(**reported, runs=[run])
     capsys.readouterr()
     totals = _report_json(tmp_path / "reported")["totals"]
     assert totals["groups"] == {"trails": {"alone": [2, 5], "combined": [2, 5]}}
@@ -657,9 +810,15 @@ def test_e5a70c41(tmp_path):
     started with max_paths 1.
     A run's own report is made with the max_paths it was started with,
     naming it, and a function with more paths lists none of its ways."""
-    reported = json.loads(_unknown_trail_run(tmp_path, report=[], max_paths=1).read_text())
+    reported = json.loads(
+        _unknown_trail_run(tmp_path, report=[], max_paths=1).read_text()
+    )
     flow = reported["flows"]["src/single_and_trails.py:4:0"]
-    assert (reported["max_paths"], flow["ways"], "covered" in flow) == (1, 3, False)
+    assert (reported["max_paths"], flow["ways"], "covered" in flow) == (
+        1,
+        3,
+        False,
+    )
 
 
 @pytest.mark.parametrize("events", ["monitoring", "rewrite"])
@@ -677,12 +836,18 @@ def test_e5a70c40(tmp_path, events):
     )
     with _measured_written(tmp_path, events=events):
         log = types.SimpleNamespace(verbose=True, lines=[])
-        order = _imported(tmp_path, "shipping").ship({"id": "A7", "express": True}, log)
+        order = _imported(tmp_path, "shipping").ship(
+            {"id": "A7", "express": True}, log
+        )
     assert (order["days"], log.lines) == (1, ["A7"])
     report = _report_json(tmp_path)
     flow = report["flows"]["src/shipping.py:1:0"]
     express, returned = {"at": "2:04", "path": [True]}, {"at": "9:04"}
-    assert (list(report["decisions"]), [row["at"] for row in flow["rows"]], flow["ways"]) == (
+    assert (
+        list(report["decisions"]),
+        [row["at"] for row in flow["rows"]],
+        flow["ways"],
+    ) == (
         ["src/shipping.py:2:4"],
         ["2:04", "9:04"],
         2,
@@ -701,16 +866,23 @@ def test_e5a70c3b(tmp_path, capsys):
     decision never reached."""
     (tmp_path / "src" / "shop").mkdir(parents=True)
     (tmp_path / "src" / "shop" / "__init__.py").write_text("")
-    (tmp_path / "src" / "shop" / "fees.py").write_text("def fee(member):\n    return 5 if member else 10\n")
+    (tmp_path / "src" / "shop" / "fees.py").write_text(
+        "def fee(member):\n    return 5 if member else 10\n"
+    )
     sys.path.insert(0, str(tmp_path / "src"))
     try:
-        with _measured_written(tmp_path, cover=["src/shop/fees.py"], report=["gaps"]):
+        with _measured_written(
+            tmp_path, cover=["src/shop/fees.py"], report=["gaps"]
+        ):
             assert importlib.import_module("shop.fees").fee(True) == 5
     finally:
         sys.path.remove(str(tmp_path / "src"))
         sys.modules.pop("shop.fees", None)
         sys.modules.pop("shop", None)
-    assert capsys.readouterr().out == "src/shop/fees.py:2:13 path never taken: `member` false\n"
+    assert (
+        capsys.readouterr().out
+        == "src/shop/fees.py:2:13 path never taken: `member` false\n"
+    )
 
 
 def test_e5a70c3c(tmp_path):
@@ -736,16 +908,23 @@ def test_e5a70c42(tmp_path, capsys):
     try:
         with _measured_written(tmp_path, report=["gaps"]):
             log = types.SimpleNamespace(verbose=False, lines=[])
-            _imported(tmp_path, "shipping").ship({"id": "A7", "express": True}, log)
+            _imported(tmp_path, "shipping").ship(
+                {"id": "A7", "express": True}, log
+            )
     finally:
         sys.meta_path.remove(plain)
-    assert capsys.readouterr().out == "src/shipping.py:2:4 path never taken: `order['express']` false\n"
+    assert (
+        capsys.readouterr().out
+        == "src/shipping.py:2:4 path never taken: `order['express']` false\n"
+    )
 
 
 def test_e5a70c0d(tmp_path):
     """Example: report=["post"] with no collector.
     The post reporter needs a collector to send to, so it is refused."""
-    refusal = _refusal(ValueError, root=PROJECTS / "single_and", cover=["src/**/*.py"], coverage_dir=tmp_path, report=["post"])
+    refusal = _refusal(
+        ValueError, **_covering(SINGLE_AND, tmp_path, report=["post"])
+    )
     assert refusal == "the post reporter needs a collector url"
 
 
@@ -756,24 +935,38 @@ def test_e5a70c0e(tmp_path, capsys):
     matches it too.
     So never_imported_policies.py is not reported, not even as never
     reached; never_imported_flows.py still is."""
-    project = PROJECTS / "never_imported"
+    skipped = _covering(NEVER_IMPORTED, tmp_path, skip=["src/*_policies.py"])
     starts = [
-        (path_coverage.start, [], {"root": project, "cover": ["src/*.py"], "skip": ["src/*_policies.py"], "coverage_dir": tmp_path}),
-        (path_coverage.start_from_env, [_env(project, "src/*.py", tmp_path, SKIP="src/*_rules.py,src/*_policies.py")], {}),
+        (path_coverage.start, [], skipped),
+        (
+            path_coverage.start_from_env,
+            [
+                _env(
+                    NEVER_IMPORTED,
+                    "src/*.py",
+                    tmp_path,
+                    SKIP="src/*_rules.py,src/*_policies.py",
+                )
+            ],
+            {},
+        ),
     ]
     for start, args, settings in starts:
         with _measured(start, *args, **settings):
             pass
-        assert capsys.readouterr().out == "src/never_imported_flows.py:6:26 never reached\n"
+        assert (
+            capsys.readouterr().out
+            == "src/never_imported_flows.py:6:26 never reached\n"
+        )
 
 
-def _is_public_twice(project, start, *args, **settings):
+def _is_public_twice(start, *args, **settings):
     """A run, started by start with args and settings, that imports
     never_imported_flows.py, calls is_public twice, taking two of its
     three paths, and then reports. never_imported_policies.py is never
     imported."""
     with _measured(start, *args, **settings):
-        flows = _imported(project, "never_imported_flows")
+        flows = _imported(NEVER_IMPORTED, "never_imported_flows")
         assert flows.is_public({"public": False, "owner": "everyone"}) is True
         assert flows.is_public({"public": True, "owner": "kosli"}) is True
 
@@ -784,11 +977,12 @@ def test_e5a70c0f(tmp_path, capsys):
     last operand no leaf.
     The summary reporter prints the paths taken of all possible alone,
     then combined, over every covered file."""
-    project = PROJECTS / "never_imported"
-    _is_public_twice(project, path_coverage.start, root=project, cover=["src/*.py"], coverage_dir=tmp_path, report=["summary"])
+    _is_public_twice(
+        path_coverage.start,
+        **_covering(NEVER_IMPORTED, tmp_path, report=["summary"]),
+    )
     assert capsys.readouterr().out == (
-        "Paths alone: 2 / 4 (50.00%)\n"
-        "Paths combined: 2 / 4 (50.00%)\n"
+        "Paths alone: 2 / 4 (50.00%)\nPaths combined: 2 / 4 (50.00%)\n"
     )
 
 
@@ -800,15 +994,23 @@ def test_e5a70c10(tmp_path, capsys):
     The JSON report's totals hold each group's own totals too.
     A PATH_COVERAGE_GROUPS name ends at its entry's first colon, so a
     glob may hold one, as src/*[_:]flows.py does."""
-    project = PROJECTS / "never_imported"
     groups = {"flows": ["src/*_flows.py"], "policies": ["src/*_policies.py"]}
-    env = _env(project, "src/*.py", tmp_path, REPORT="summary", GROUPS="flows:src/*[_:]flows.py,policies:src/*_policies.py")
+    env = _env(
+        NEVER_IMPORTED,
+        "src/*.py",
+        tmp_path,
+        REPORT="summary",
+        GROUPS="flows:src/*[_:]flows.py,policies:src/*_policies.py",
+    )
+    settings = _covering(
+        NEVER_IMPORTED, tmp_path, report=["summary"], groups=groups
+    )
     starts = [
-        (path_coverage.start, [], {"root": project, "cover": ["src/*.py"], "coverage_dir": tmp_path, "report": ["summary"], "groups": groups}),
+        (path_coverage.start, [], settings),
         (path_coverage.start_from_env, [env], {}),
     ]
     for start, args, settings in starts:
-        _is_public_twice(project, start, *args, **settings)
+        _is_public_twice(start, *args, **settings)
         assert capsys.readouterr().out == (
             "flows:\n"
             "  Paths alone: 2 / 2 (100.00%)\n"
@@ -831,7 +1033,9 @@ def test_e5a70c10(tmp_path, capsys):
 def test_e5a70c11(tmp_path):
     """Example: group shop, fee called once.
     Each group's JSON totals have a combined total too."""
-    report = _member_fee_report(tmp_path, report=[], groups={"shop": ["src/*_shop.py"]})
+    report = _member_fee_report(
+        tmp_path, report=[], groups={"shop": ["src/*_shop.py"]}
+    )
     assert report["totals"]["groups"] == {
         "shop": {"alone": [2, 4], "combined": [3, 5]},
     }
@@ -844,11 +1048,18 @@ def test_e5a70c18(tmp_path, capsys):
     spans do. The conditional is named at its if, column 18, the and at
     its keyword, column 23, and the return's two rows, its two decisions,
     are at the same columns."""
-    _written_src(tmp_path, "cafe_label.py", 'def label(a, b):\n    return "café" if a and b else "x"\n')
+    _written_src(
+        tmp_path,
+        "cafe_label.py",
+        'def label(a, b):\n    return "café" if a and b else "x"\n',
+    )
     with _measured_written(tmp_path):
         assert _imported(tmp_path, "cafe_label").label(True, True) == "café"
     report = _report_json(tmp_path)
-    assert sorted(report["decisions"]) == ["src/cafe_label.py:2:18", "src/cafe_label.py:2:23"]
+    assert sorted(report["decisions"]) == [
+        "src/cafe_label.py:2:18",
+        "src/cafe_label.py:2:23",
+    ]
     rows = report["flows"]["src/cafe_label.py:1:0"]["rows"]
     assert [row["at"] for row in rows] == ["2:18", "2:23"]
     assert list(report["tree"]["src/cafe_label.py"]["1:0"]) == ["2:18", "2:23"]
@@ -875,7 +1086,10 @@ def test_e5a70c19(tmp_path):
     report = _report_json(tmp_path)
     assert [states, report["paths"]["src/guarded_gate.py:2:4"]["taken"]] == [
         ["ready", "waiting"],
-        [{"path": [True, True], "tests": listed_untested(1)}, {"path": [True, False], "tests": listed_untested(1)}],
+        [
+            {"path": [True, True], "tests": listed_untested(1)},
+            {"path": [True, False], "tests": listed_untested(1)},
+        ],
     ]
 
 
@@ -907,13 +1121,17 @@ SHIP_SCOPE_REACHED = {
 }
 
 
-def _ordered(tmp_path, report, covers=("src/orders.py::Order.ship",), **settings):
+def _ordered(
+    tmp_path, report, covers=("src/orders.py::Order.ship",), **settings
+):
     """The JSON report of a run covering covers, globs of ORDERS's file
     src/orders.py, with the reporters report and settings, the rest of
     start's settings, eg groups. The run makes one call each of ship (an
     express paid order, so carrier's truck), total and refund."""
     _written_src(tmp_path, "orders.py", ORDERS)
-    with _measured_written(tmp_path, cover=list(covers), report=report, **settings):
+    with _measured_written(
+        tmp_path, cover=list(covers), report=report, **settings
+    ):
         orders = _imported(tmp_path, "orders")
         assert orders.Order().ship(True, True) == "truck"
         assert orders.Order().total([1], False) == 1
@@ -957,17 +1175,26 @@ def test_e5a70c48(tmp_path, capsys):
     def, never by a call of ship, so it is no decision of ship's. It is
     neither measured nor reported, and the one gap is in ship's body."""
     _written_src(tmp_path, "ship.py", SHIP_RATE_DEFAULT)
-    with _measured_written(tmp_path, cover=["src/ship.py::ship"], report=["gaps"]):
+    with _measured_written(
+        tmp_path, cover=["src/ship.py::ship"], report=["gaps"]
+    ):
         assert _imported(tmp_path, "ship").ship(True) == 2
     assert sorted(_report_json(tmp_path)["decisions"]) == ["src/ship.py:3:16"]
-    assert capsys.readouterr().out == "src/ship.py:3:16 path never taken: `fast` false\n"
+    assert (
+        capsys.readouterr().out
+        == "src/ship.py:3:16 path never taken: `fast` false\n"
+    )
 
 
 def test_e5a70c45(tmp_path):
     """Example: two covers of src/orders.py, ::Order.ship and ::refund.
     The file's measured lines are those of both scopes: ship's and
     carrier's decisions, and refund's, but not total's."""
-    report = _ordered(tmp_path, [], covers=["src/orders.py::Order.ship", "src/orders.py::refund"])
+    report = _ordered(
+        tmp_path,
+        [],
+        covers=["src/orders.py::Order.ship", "src/orders.py::refund"],
+    )
     assert sorted(report["decisions"]) == [
         "src/orders.py:14:14",
         "src/orders.py:4:27",
@@ -992,7 +1219,9 @@ def test_e5a70c24(tmp_path, capsys):
     """Example: cover src/orders.py::Order.ship of ORDERS.
     The summary's totals count ship's and carrier's paths only."""
     _ordered(tmp_path, ["summary"])
-    assert capsys.readouterr().out == ("Paths alone: 3 / 7 (42.86%)\nPaths combined: 4 / 9 (44.44%)\n")
+    assert capsys.readouterr().out == (
+        "Paths alone: 3 / 7 (42.86%)\nPaths combined: 4 / 9 (44.44%)\n"
+    )
 
 
 def test_e5a70c25(tmp_path):
@@ -1001,19 +1230,38 @@ def test_e5a70c25(tmp_path):
     A group's totals count only the scope's paths: ship's and carrier's,
     3 of 7 alone, 4 of 9 combined, as the run's own totals do."""
     report = _ordered(tmp_path, [], groups={"orders": ["src/orders.py"]})
-    assert report["totals"]["groups"] == {"orders": {"alone": [3, 7], "combined": [4, 9]}}
+    assert report["totals"]["groups"] == {
+        "orders": {"alone": [3, 7], "combined": [4, 9]}
+    }
 
 
 @pytest.mark.parametrize(
     ("cover", "refusal"),
     [
-        ("src/orders.py:Order.ship", "cover 'src/orders.py:Order.ship' matches no file"),
+        (
+            "src/orders.py:Order.ship",
+            "cover 'src/orders.py:Order.ship' matches no file",
+        ),
         ("Order.total", "cover 'Order.total' matches no file"),
-        (" src/orders.py::Order.ship", "cover ' src/orders.py::Order.ship' matches no file"),
+        (
+            " src/orders.py::Order.ship",
+            "cover ' src/orders.py::Order.ship' matches no file",
+        ),
         ("src/orders.py::", "cover 'src/orders.py::': '' is not a qualname"),
-        ("src/orders.py::Order::ship", "cover 'src/orders.py::Order::ship': 'Order::ship' is not a qualname"),
-        ("src/orders.py::Order.", "cover 'src/orders.py::Order.': 'Order.' is not a qualname"),
-        ("src/orders.py:: Order.ship", "cover 'src/orders.py:: Order.ship': ' Order.ship' is not a qualname"),
+        (
+            "src/orders.py::Order::ship",
+            "cover 'src/orders.py::Order::ship': "
+            "'Order::ship' is not a qualname",
+        ),
+        (
+            "src/orders.py::Order.",
+            "cover 'src/orders.py::Order.': 'Order.' is not a qualname",
+        ),
+        (
+            "src/orders.py:: Order.ship",
+            "cover 'src/orders.py:: Order.ship': "
+            "' Order.ship' is not a qualname",
+        ),
     ],
 )
 def test_e5a70c28(tmp_path, cover, refusal):
@@ -1023,7 +1271,13 @@ def test_e5a70c28(tmp_path, cover, refusal):
     than asked. The mistyped covers hold one colon, a stray name after a
     comma, a space, or an empty or ::-joined or dot-ended qualname."""
     _written_src(tmp_path, "orders.py", ORDERS)
-    assert _refusal(ValueError, root=tmp_path, cover=["src/orders.py::Order.ship", cover], coverage_dir=tmp_path) == refusal
+    assert (
+        _refusal(
+            ValueError,
+            **_written(tmp_path, cover=["src/orders.py::Order.ship", cover]),
+        )
+        == refusal
+    )
 
 
 @pytest.mark.parametrize("skip", ["src/migrations/*.py", "lib/*.py"])
@@ -1035,7 +1289,7 @@ def test_e5a70c29(tmp_path, skip):
     _written_src(tmp_path, "orders.py", ORDERS)
     (tmp_path / "lib").mkdir()
     (tmp_path / "lib" / "rates.py").write_text("VAT = 20\n")
-    refusal = _refusal(ValueError, root=tmp_path, cover=["src/*.py"], skip=[skip], coverage_dir=tmp_path)
+    refusal = _refusal(ValueError, **_written(tmp_path, skip=[skip]))
     assert refusal == f"skip {skip!r} matches no covered file"
 
 
@@ -1045,25 +1299,52 @@ def test_e5a70c2a(tmp_path):
     A group glob matching no covered file is refused at start, naming the
     group and the glob, as the group could only ever total 0 / 0."""
     _written_src(tmp_path, "orders.py", ORDERS)
-    refusal = _refusal(ValueError, root=tmp_path, cover=["src/*.py"], groups={"billing": ["src/billing/*.py"]}, coverage_dir=tmp_path)
-    assert refusal == "group 'billing': 'src/billing/*.py' matches no covered file"
+    groups = {"billing": ["src/billing/*.py"]}
+    refusal = _refusal(ValueError, **_written(tmp_path, groups=groups))
+    assert (
+        refusal == "group 'billing': 'src/billing/*.py' matches no covered file"
+    )
 
 
 @pytest.mark.parametrize(
     ("variable", "value", "refusal"),
     [
-        ("PATH_COVERAGE_COVER", "src/*.py,", "PATH_COVERAGE_COVER has an empty entry: 'src/*.py,'"),
-        ("PATH_COVERAGE_SKIP", "src/*_policies.py,", "PATH_COVERAGE_SKIP has an empty entry: 'src/*_policies.py,'"),
+        (
+            "PATH_COVERAGE_COVER",
+            "src/*.py,",
+            "PATH_COVERAGE_COVER has an empty entry: 'src/*.py,'",
+        ),
+        (
+            "PATH_COVERAGE_SKIP",
+            "src/*_policies.py,",
+            "PATH_COVERAGE_SKIP has an empty entry: 'src/*_policies.py,'",
+        ),
         ("PATH_COVERAGE_SKIP", "", "PATH_COVERAGE_SKIP has an empty entry: ''"),
-        ("PATH_COVERAGE_REPORT", "gaps,,summary", "PATH_COVERAGE_REPORT has an empty entry: 'gaps,,summary'"),
+        (
+            "PATH_COVERAGE_REPORT",
+            "gaps,,summary",
+            "PATH_COVERAGE_REPORT has an empty entry: 'gaps,,summary'",
+        ),
         (
             "PATH_COVERAGE_GROUPS",
             "flows:src/*_flows.py,",
             "PATH_COVERAGE_GROUPS has an empty entry: 'flows:src/*_flows.py,'",
         ),
-        ("PATH_COVERAGE_GROUPS", "flows", "PATH_COVERAGE_GROUPS entry 'flows' is not name:glob"),
-        ("PATH_COVERAGE_GROUPS", "flows:", "PATH_COVERAGE_GROUPS entry 'flows:' is not name:glob"),
-        ("PATH_COVERAGE_GROUPS", ":src/*_flows.py", "PATH_COVERAGE_GROUPS entry ':src/*_flows.py' is not name:glob"),
+        (
+            "PATH_COVERAGE_GROUPS",
+            "flows",
+            "PATH_COVERAGE_GROUPS entry 'flows' is not name:glob",
+        ),
+        (
+            "PATH_COVERAGE_GROUPS",
+            "flows:",
+            "PATH_COVERAGE_GROUPS entry 'flows:' is not name:glob",
+        ),
+        (
+            "PATH_COVERAGE_GROUPS",
+            ":src/*_flows.py",
+            "PATH_COVERAGE_GROUPS entry ':src/*_flows.py' is not name:glob",
+        ),
     ],
 )
 def test_e5a70c2b(tmp_path, variable, value, refusal):
@@ -1072,9 +1353,11 @@ def test_e5a70c2b(tmp_path, variable, value, refusal):
     or set to ''), or a group entry that is not a name and a glob, is
     refused at start, naming the variable and its value. It is never
     dropped."""
-    env = _env(PROJECTS / "never_imported", "src/*.py", tmp_path)
+    env = _env(NEVER_IMPORTED, "src/*.py", tmp_path)
     with pytest.raises(ValueError) as refused:
-        path_coverage.start_from_env({**env, variable: value}, on_exit=lambda report: None)
+        path_coverage.start_from_env(
+            {**env, variable: value}, on_exit=lambda report: None
+        )
     assert str(refused.value) == refusal
 
 
@@ -1082,10 +1365,16 @@ def test_e5a70c2b(tmp_path, variable, value, refusal):
     ("settings", "refusal"),
     [
         ({"cover": []}, "cover is empty, so nothing would be measured"),
-        ({"cover": ["src/*.py", ""]}, "cover has an empty entry: ['src/*.py', '']"),
+        (
+            {"cover": ["src/*.py", ""]},
+            "cover has an empty entry: ['src/*.py', '']",
+        ),
         ({"skip": [""]}, "skip has an empty entry: ['']"),
         ({"groups": {"flows": []}}, "group 'flows' has no globs"),
-        ({"groups": {"": ["src/*_flows.py"]}}, "a group has an empty name: {'': ['src/*_flows.py']}"),
+        (
+            {"groups": {"": ["src/*_flows.py"]}},
+            "a group has an empty name: {'': ['src/*_flows.py']}",
+        ),
         ({"groups": {"flows": [""]}}, "group 'flows' has an empty entry: ['']"),
     ],
 )
@@ -1094,7 +1383,13 @@ def test_e5a70c2c(tmp_path, settings, refusal):
     An empty cover, an empty entry in cover, skip or a group's globs, a
     group with no globs, or a group with no name, is refused at start,
     naming it, as each would quietly measure or total less than asked."""
-    assert _refusal(ValueError, **{"root": PROJECTS / "never_imported", "cover": ["src/*.py"], "coverage_dir": tmp_path, **settings}) == refusal
+    assert (
+        _refusal(
+            ValueError,
+            **_covering(NEVER_IMPORTED, tmp_path, **settings),
+        )
+        == refusal
+    )
 
 
 def test_e5a70c26(tmp_path):
@@ -1106,14 +1401,19 @@ def test_e5a70c26(tmp_path):
     refund's too."""
     _ordered(tmp_path, [], covers=["src/orders.py"])
     path_coverage.report(
-        root=tmp_path,
-        cover=["src/orders.py::Order.ship"],
-        coverage_dir=tmp_path / "merged",
+        **_written(
+            tmp_path,
+            cover=["src/orders.py::Order.ship"],
+            coverage_dir=tmp_path / "merged",
+        ),
         runs=[tmp_path / "path_coverage.json"],
-        report=[],
     )
     merged = _report_json(tmp_path / "merged")
-    assert [sorted(merged["decisions"]), merged["totals"], merged["reached"]] == [
+    assert [
+        sorted(merged["decisions"]),
+        merged["totals"],
+        merged["reached"],
+    ] == [
         ["src/orders.py:4:27", "src/orders.py:5:19", "src/orders.py:5:8"],
         {"alone": [3, 7], "combined": [4, 9]},
         SHIP_SCOPE_REACHED,
@@ -1168,8 +1468,12 @@ def test_e5a70c1e(tmp_path):
     and the name it lacks, eg Order.post in an orders.py whose Order has
     only ship."""
     _written_src(tmp_path, "orders.py", AIR_OR_SEA)
-    refusal = _refusal(ValueError, root=tmp_path, cover=["src/orders.py::Order.post"], coverage_dir=tmp_path)
-    assert refusal == ("cover 'src/orders.py::Order.post': class Order in src/orders.py has no post")
+    cover = ["src/orders.py::Order.post"]
+    refusal = _refusal(ValueError, **_written(tmp_path, cover=cover))
+    assert refusal == (
+        "cover 'src/orders.py::Order.post': "
+        "class Order in src/orders.py has no post"
+    )
 
 
 def test_e5a70c1f(tmp_path):
@@ -1179,11 +1483,13 @@ def test_e5a70c1f(tmp_path):
     refunds.py."""
     _written_src(tmp_path, "orders.py", AIR_OR_SEA)
     (tmp_path / "src" / "refunds.py").write_text(
-        "def refund(order, late):\n"
-        "    return 10 if late else 0\n"
+        "def refund(order, late):\n    return 10 if late else 0\n"
     )
-    refusal = _refusal(ValueError, root=tmp_path, cover=["src/*.py::Order.ship"], coverage_dir=tmp_path)
-    assert refusal == "cover 'src/*.py::Order.ship': src/refunds.py has no Order"
+    cover = ["src/*.py::Order.ship"]
+    refusal = _refusal(ValueError, **_written(tmp_path, cover=cover))
+    assert (
+        refusal == "cover 'src/*.py::Order.ship': src/refunds.py has no Order"
+    )
 
 
 def test_e5a70c20(tmp_path):
@@ -1191,9 +1497,11 @@ def test_e5a70c20(tmp_path):
     at start, naming the deepest def found and the name it lacks, eg
     Order.ship.helper when ship holds no helper."""
     _written_src(tmp_path, "orders.py", AIR_OR_SEA)
-    refusal = _refusal(ValueError, root=tmp_path, cover=["src/orders.py::Order.ship.helper"], coverage_dir=tmp_path)
+    cover = ["src/orders.py::Order.ship.helper"]
+    refusal = _refusal(ValueError, **_written(tmp_path, cover=cover))
     assert refusal == (
-        "cover 'src/orders.py::Order.ship.helper': def Order.ship in src/orders.py has no helper"
+        "cover 'src/orders.py::Order.ship.helper': "
+        "def Order.ship in src/orders.py has no helper"
     )
 
 
@@ -1249,10 +1557,7 @@ def test_e5a70c22(tmp_path):
         "        return sum(items) if vip or items else 0\n",
     )
     path_coverage.start(
-        root=tmp_path,
-        cover=["src/orders.py::Order.carrier"],
-        coverage_dir=tmp_path,
-        report=[],
+        **_written(tmp_path, cover=["src/orders.py::Order.carrier"]),
         on_exit=lambda report: None,
     )
     try:
@@ -1278,14 +1583,32 @@ def test_e5a70c2d(tmp_path, capsys):
     _written_src(tmp_path, "saving.py", SAVE)
     with _measured_written(tmp_path):
         saving = _imported(tmp_path, "saving")
-        saved = [saving.save("R1", True, [], []), saving.save("R2", False, [], []), saving.save("R3", False, [], [])]
+        saved = [
+            saving.save("R1", True, [], []),
+            saving.save("R2", False, [], []),
+            saving.save("R3", False, [], []),
+        ]
     report = _report_json(tmp_path)
-    assert [capsys.readouterr().out, saved, report["flows"]["src/saving.py:1:0"]["taken"]] == [
+    assert [
+        capsys.readouterr().out,
+        saved,
+        report["flows"]["src/saving.py:1:0"]["taken"],
+    ] == [
         "would save R1\n",
         [None, 1, 1],
         [
-            {"way": [{"at": "2:04", "path": [False]}, {"at": "6:04", "path": [True]}, {"at": "8:04"}], "tests": listed_untested(2)},
-            {"way": [{"at": "2:04", "path": [True]}, {"at": "4:08"}], "tests": listed_untested(1)},
+            {
+                "way": [
+                    {"at": "2:04", "path": [False]},
+                    {"at": "6:04", "path": [True]},
+                    {"at": "8:04"},
+                ],
+                "tests": listed_untested(2),
+            },
+            {
+                "way": [{"at": "2:04", "path": [True]}, {"at": "4:08"}],
+                "tests": listed_untested(1),
+            },
         ],
     ]
 
@@ -1295,17 +1618,34 @@ def test_e5a70c2e(tmp_path, capsys):
     as a dry run and for real; that run's JSON report reported on.
     The merged report lists the same ways save's calls took, read back
     from the report's flows; the top flow, which no call runs, lists none."""
-    _written_src(tmp_path, "saving.py", "MODE = 'cli' if __name__ == '__main__' else 'lib'\n\n\n" + SAVE)
+    _written_src(
+        tmp_path,
+        "saving.py",
+        "MODE = 'cli' if __name__ == '__main__' else 'lib'\n\n\n" + SAVE,
+    )
     with _measured_written(tmp_path, coverage_dir=tmp_path / "run"):
         saving = _imported(tmp_path, "saving")
         saving.save("R1", True, [], [])
         saving.save("R2", False, [], [])
     capsys.readouterr()
     flows = _written_rereport(tmp_path, "merged")["flows"]
-    assert [flows["src/saving.py:4:0"]["taken"], "taken" in flows["src/saving.py:1:0"]] == [
+    assert [
+        flows["src/saving.py:4:0"]["taken"],
+        "taken" in flows["src/saving.py:1:0"],
+    ] == [
         [
-            {"way": [{"at": "5:04", "path": [False]}, {"at": "9:04", "path": [True]}, {"at": "11:04"}], "tests": listed_untested(1)},
-            {"way": [{"at": "5:04", "path": [True]}, {"at": "7:08"}], "tests": listed_untested(1)},
+            {
+                "way": [
+                    {"at": "5:04", "path": [False]},
+                    {"at": "9:04", "path": [True]},
+                    {"at": "11:04"},
+                ],
+                "tests": listed_untested(1),
+            },
+            {
+                "way": [{"at": "5:04", "path": [True]}, {"at": "7:08"}],
+                "tests": listed_untested(1),
+            },
         ],
         False,
     ]
@@ -1335,8 +1675,14 @@ def test_e5a70c2f(tmp_path):
         ["start", "start"],
         [["done"], ["skip", "done"]],
         [
-            {"way": [{"at": "3:04", "path": [False]}], "tests": listed_untested(1)},
-            {"way": [{"at": "3:04", "path": [True]}], "tests": listed_untested(1)},
+            {
+                "way": [{"at": "3:04", "path": [False]}],
+                "tests": listed_untested(1),
+            },
+            {
+                "way": [{"at": "3:04", "path": [True]}],
+                "tests": listed_untested(1),
+            },
         ],
     ]
 
@@ -1379,19 +1725,46 @@ def test_e5a70c32(tmp_path):
     with _measured_written(tmp_path):
         lateness = _imported(tmp_path, "lateness")
         prompt, late = {"id": "O1", "late": False}, {"id": "O2", "late": True}
-        found = [lateness.first_late([prompt, late, prompt]), lateness.first_late([prompt])]
+        found = [
+            lateness.first_late([prompt, late, prompt]),
+            lateness.first_late([prompt]),
+        ]
     flow = _report_json(tmp_path)["flows"]["src/lateness.py:1:0"]
-    prompt, late = [{"at": "3:08", "path": [False]}], [{"at": "3:08", "path": [True]}, {"at": "4:12"}]
+    prompt, late = (
+        [{"at": "3:08", "path": [False]}],
+        [{"at": "3:08", "path": [True]}, {"at": "4:12"}],
+    )
     assert [found, flow["taken"], flow["passes"]] == [
         ["O2", None],
         [
-            {"way": [{"at": "2:04", "path": ["1 item"], "passes": [prompt]}, {"at": "5:04"}], "tests": listed_untested(1)},
-            {"way": [{"at": "2:04", "path": ["2+ items"], "passes": [prompt, late]}], "tests": listed_untested(1)},
+            {
+                "way": [
+                    {"at": "2:04", "path": ["1 item"], "passes": [prompt]},
+                    {"at": "5:04"},
+                ],
+                "tests": listed_untested(1),
+            },
+            {
+                "way": [
+                    {
+                        "at": "2:04",
+                        "path": ["2+ items"],
+                        "passes": [prompt, late],
+                    }
+                ],
+                "tests": listed_untested(1),
+            },
         ],
         {
             "2:04": [
-                {"way": [{"at": "3:08", "path": [False]}], "tests": listed_untested(2)},
-                {"way": [{"at": "3:08", "path": [True]}, {"at": "4:12"}], "tests": listed_untested(1)},
+                {
+                    "way": [{"at": "3:08", "path": [False]}],
+                    "tests": listed_untested(2),
+                },
+                {
+                    "way": [{"at": "3:08", "path": [True]}, {"at": "4:12"}],
+                    "tests": listed_untested(1),
+                },
             ]
         },
     ]
@@ -1416,13 +1789,25 @@ def test_e5a70c33(tmp_path):
         "    return [within(span(parts), outer) for parts in spans]\n",
     )
     with _measured_written(tmp_path):
-        found = _imported(tmp_path, "spans").insides([(2, 5), (0, None), (4, 12)], (1, 9))
+        found = _imported(tmp_path, "spans").insides(
+            [(2, 5), (0, None), (4, 12)], (1, 9)
+        )
     flows = _report_json(tmp_path)["flows"]
-    assert [found, flows["src/spans.py:1:0"]["taken"], flows["src/spans.py:4:0"]["taken"]] == [
+    assert [
+        found,
+        flows["src/spans.py:1:0"]["taken"],
+        flows["src/spans.py:4:0"]["taken"],
+    ] == [
         [True, False, False],
         [
-            {"way": [{"at": "2:32", "path": [False]}], "tests": listed_untested(1)},
-            {"way": [{"at": "2:32", "path": [True]}], "tests": listed_untested(2)},
+            {
+                "way": [{"at": "2:32", "path": [False]}],
+                "tests": listed_untested(1),
+            },
+            {
+                "way": [{"at": "2:32", "path": [True]}],
+                "tests": listed_untested(2),
+            },
         ],
         [{"way": [{"at": "5:04"}], "tests": listed_untested(3)}],
     ]
@@ -1434,24 +1819,67 @@ def test_e5a70c34(tmp_path):
     A list comprehension is a loop as a for is: the call's way holds it
     once, as 0, 1 or 2+ items, and each item's own way, its filter's
     path, is counted under it."""
-    _written_src(tmp_path, "amounts.py", "def paid_amounts(orders):\n    return [order['amount'] for order in orders if order['paid']]\n")
+    _written_src(
+        tmp_path,
+        "amounts.py",
+        "def paid_amounts(orders):\n"
+        "    return [order['amount'] for order in orders if order['paid']]\n",
+    )
     with _measured_written(tmp_path):
         amounts = _imported(tmp_path, "amounts")
-        paid, unpaid = {"paid": True, "amount": 30}, {"paid": False, "amount": 12}
-        found = [amounts.paid_amounts([paid, unpaid, paid]), amounts.paid_amounts([paid]), amounts.paid_amounts([])]
+        paid, unpaid = (
+            {"paid": True, "amount": 30},
+            {"paid": False, "amount": 12},
+        )
+        found = [
+            amounts.paid_amounts([paid, unpaid, paid]),
+            amounts.paid_amounts([paid]),
+            amounts.paid_amounts([]),
+        ]
     flow = _report_json(tmp_path)["flows"]["src/amounts.py:1:0"]
-    paid, unpaid = [{"at": "2:48", "path": [True]}], [{"at": "2:48", "path": [False]}]
+    paid, unpaid = (
+        [{"at": "2:48", "path": [True]}],
+        [{"at": "2:48", "path": [False]}],
+    )
     assert [found, flow["taken"], flow["passes"]] == [
         [[30, 30], [30], []],
         [
-            {"way": [{"at": "2:04"}, {"at": "2:28", "path": ["0 items"], "passes": []}], "tests": listed_untested(1)},
-            {"way": [{"at": "2:04"}, {"at": "2:28", "path": ["1 item"], "passes": [paid]}], "tests": listed_untested(1)},
-            {"way": [{"at": "2:04"}, {"at": "2:28", "path": ["2+ items"], "passes": [unpaid, paid]}], "tests": listed_untested(1)},
+            {
+                "way": [
+                    {"at": "2:04"},
+                    {"at": "2:28", "path": ["0 items"], "passes": []},
+                ],
+                "tests": listed_untested(1),
+            },
+            {
+                "way": [
+                    {"at": "2:04"},
+                    {"at": "2:28", "path": ["1 item"], "passes": [paid]},
+                ],
+                "tests": listed_untested(1),
+            },
+            {
+                "way": [
+                    {"at": "2:04"},
+                    {
+                        "at": "2:28",
+                        "path": ["2+ items"],
+                        "passes": [unpaid, paid],
+                    },
+                ],
+                "tests": listed_untested(1),
+            },
         ],
         {
             "2:28": [
-                {"way": [{"at": "2:48", "path": [False]}], "tests": listed_untested(1)},
-                {"way": [{"at": "2:48", "path": [True]}], "tests": listed_untested(3)},
+                {
+                    "way": [{"at": "2:48", "path": [False]}],
+                    "tests": listed_untested(1),
+                },
+                {
+                    "way": [{"at": "2:48", "path": [True]}],
+                    "tests": listed_untested(3),
+                },
             ]
         },
     ]
@@ -1459,18 +1887,49 @@ def test_e5a70c34(tmp_path):
 
 # The taken ways, then the passes, of total's flow, called on 3 orders,
 # paid, unpaid, paid, then on 1 paid order, then on none.
-PAID_PASS, UNPAID_PASS = [{"at": "4:08", "path": [True]}], [{"at": "4:08", "path": [False]}]
+PAID_PASS, UNPAID_PASS = (
+    [{"at": "4:08", "path": [True]}],
+    [{"at": "4:08", "path": [False]}],
+)
 
 TOTALLED = [
     [
-        {"way": [{"at": "3:04", "path": ["0 items"], "passes": []}, {"at": "6:04"}], "tests": listed_untested(1)},
-        {"way": [{"at": "3:04", "path": ["1 item"], "passes": [PAID_PASS]}, {"at": "6:04"}], "tests": listed_untested(1)},
-        {"way": [{"at": "3:04", "path": ["2+ items"], "passes": [UNPAID_PASS, PAID_PASS]}, {"at": "6:04"}], "tests": listed_untested(1)},
+        {
+            "way": [
+                {"at": "3:04", "path": ["0 items"], "passes": []},
+                {"at": "6:04"},
+            ],
+            "tests": listed_untested(1),
+        },
+        {
+            "way": [
+                {"at": "3:04", "path": ["1 item"], "passes": [PAID_PASS]},
+                {"at": "6:04"},
+            ],
+            "tests": listed_untested(1),
+        },
+        {
+            "way": [
+                {
+                    "at": "3:04",
+                    "path": ["2+ items"],
+                    "passes": [UNPAID_PASS, PAID_PASS],
+                },
+                {"at": "6:04"},
+            ],
+            "tests": listed_untested(1),
+        },
     ],
     {
         "3:04": [
-            {"way": [{"at": "4:08", "path": [False]}], "tests": listed_untested(1)},
-            {"way": [{"at": "4:08", "path": [True]}], "tests": listed_untested(3)},
+            {
+                "way": [{"at": "4:08", "path": [False]}],
+                "tests": listed_untested(1),
+            },
+            {
+                "way": [{"at": "4:08", "path": [True]}],
+                "tests": listed_untested(3),
+            },
         ]
     },
 ]
@@ -1483,8 +1942,15 @@ def _totalled(project, coverage_dir):
     _written_src(project, "totals.py", TOTAL)
     with _measured_written(project, coverage_dir=coverage_dir):
         totals = _imported(project, "totals")
-        paid, unpaid = {"paid": True, "amount": 30}, {"paid": False, "amount": 12}
-        amounts = [totals.total([paid, unpaid, paid]), totals.total([paid]), totals.total([])]
+        paid, unpaid = (
+            {"paid": True, "amount": 30},
+            {"paid": False, "amount": 12},
+        )
+        amounts = [
+            totals.total([paid, unpaid, paid]),
+            totals.total([paid]),
+            totals.total([]),
+        ]
     return amounts
 
 
@@ -1492,7 +1958,13 @@ def test_e5a70c13(tmp_path):
     """Example: fee never called.
     The JSON report says no statement was reached: reached is {}.
     So fee's rows are known, and not taken: combined [0, 5]."""
-    with _measured(path_coverage.start, root=PROJECTS / "two_decisions", cover=["src/*.py"], coverage_dir=tmp_path, report=[]):
+    with _measured(
+        path_coverage.start,
+        root=PROJECTS / "two_decisions",
+        cover=["src/*.py"],
+        coverage_dir=tmp_path,
+        report=[],
+    ):
         pass
     report = _report_json(tmp_path)
     assert report["reached"] == {}
@@ -1541,14 +2013,28 @@ def test_e5a70c15(tmp_path):
     cover glob matches, the one outside root and the namespace package,
     which has no source. The missing one still fails to import."""
     root, outside = tmp_path / "root", tmp_path / "outside"
-    for file in (root / "covered.py", root / "vendored.py", root / "lib" / "other.py", outside / "away.py"):
+    for file in (
+        root / "covered.py",
+        root / "vendored.py",
+        root / "lib" / "other.py",
+        outside / "away.py",
+    ):
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text("VALUE = 1\n")
     (root / "spaced").mkdir()
     sys.path[:0] = [str(root), str(root / "lib"), str(outside)]
-    path_coverage.start(root=root, cover=["*.py"], skip=["vendored.py"], coverage_dir=tmp_path, on_exit=lambda report: None)
+    path_coverage.start(
+        root=root,
+        cover=["*.py"],
+        skip=["vendored.py"],
+        coverage_dir=tmp_path,
+        on_exit=lambda report: None,
+    )
     try:
-        imported = [__import__(name) for name in ("covered", "vendored", "other", "spaced", "away")]
+        imported = [
+            __import__(name)
+            for name in ("covered", "vendored", "other", "spaced", "away")
+        ]
         with pytest.raises(ModuleNotFoundError):
             __import__("nowhere_at_all")
     finally:
@@ -1556,7 +2042,11 @@ def test_e5a70c15(tmp_path):
         del sys.path[:3]
         for name in ("covered", "vendored", "other", "spaced", "away"):
             sys.modules.pop(name)
-    instrumented = [module.__name__ for module in imported if "__path_coverage__" in vars(module)]
+    instrumented = [
+        module.__name__
+        for module in imported
+        if "__path_coverage__" in vars(module)
+    ]
     assert instrumented == ["covered"]
 
 
@@ -1566,11 +2056,18 @@ def test_e5a70c16(tmp_path, capsys):
     The reporters default to post, so the exit report is sent to that
     collector, which saves it, and nothing is printed."""
     with _collector(tmp_path / "runs") as collector:
-        env = _env(PROJECTS / "single_and", "src/**/*.py", tmp_path / "coverage", COLLECTOR=collector)
+        env = _env(
+            SINGLE_AND,
+            "src/**/*.py",
+            tmp_path / "coverage",
+            COLLECTOR=collector,
+        )
         with _measured(path_coverage.start_from_env, env):
             pass
     assert capsys.readouterr().out == ""
-    assert [path.name for path in (tmp_path / "runs").iterdir()] == ["run-0001.json"]
+    assert [path.name for path in (tmp_path / "runs").iterdir()] == [
+        "run-0001.json"
+    ]
 
 
 # The ways lines of is_new after _old_trail_run: its 2 untested paths.
@@ -1587,8 +2084,11 @@ def _old_trail_run(coverage_dir, reporters):
     reporters, is_new called once on trail T3, known and not new, so
     leaving the 2 paths OLD_TRAIL_WAYS lists, reported into
     coverage_dir."""
-    project = PROJECTS / "single_and"
-    with _measured(path_coverage.start_from_env, _env(project, "src/**/*.py", coverage_dir, REPORT=reporters)):
+    project = SINGLE_AND
+    with _measured(
+        path_coverage.start_from_env,
+        _env(project, "src/**/*.py", coverage_dir, REPORT=reporters),
+    ):
         trails = _imported(project, "single_and_trails")
         assert trails.is_new("T3", {"T3": {"new": False}}) is False
 
@@ -1620,14 +2120,26 @@ def test_e5a70c3d(tmp_path):
     _written_src(tmp_path, "loop_orders.py", TOTAL)
     with _measured_written(tmp_path, coverage_dir=tmp_path / "run"):
         loop_orders = _imported(tmp_path, "loop_orders")
-        assert [loop_orders.total([]), loop_orders.total([{"paid": True, "amount": 12}])] == [0, 12]
-    flow = _written_rereport(tmp_path, "reported", loops=True)["flows"]["src/loop_orders.py:1:0"]
-    none, some, returned = {"at": "3:04", "path": ["0 items"]}, {"at": "3:04", "path": ["1+ items"]}, {"at": "6:04"}
+        assert [
+            loop_orders.total([]),
+            loop_orders.total([{"paid": True, "amount": 12}]),
+        ] == [0, 12]
+    flow = _written_rereport(tmp_path, "reported", loops=True)["flows"][
+        "src/loop_orders.py:1:0"
+    ]
+    none, some, returned = (
+        {"at": "3:04", "path": ["0 items"]},
+        {"at": "3:04", "path": ["1+ items"]},
+        {"at": "6:04"},
+    )
     assert (flow["ways"], flow["covered"], flow["gaps"]) == (
         3,
         [
             {"way": [none, returned], "tests": listed_untested(1)},
-            {"way": [some, {"at": "4:08", "path": [True]}, returned], "tests": listed_untested(1)},
+            {
+                "way": [some, {"at": "4:08", "path": [True]}, returned],
+                "tests": listed_untested(1),
+            },
         ],
         [[some, {"at": "4:08", "path": [False]}, returned]],
     )

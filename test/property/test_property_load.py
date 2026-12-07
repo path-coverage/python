@@ -10,14 +10,27 @@ from path_coverage.source_file import File
 
 SEEDS = range(1, 41)
 
+
+def _irrefutable_first(pattern):
+    """A match on t whose first case, pattern, matches anything, so its
+    second, case 1, can never be reached, which Python refuses to compile."""
+    return (
+        "match t:\n"
+        f"        case {pattern}:\n"
+        "            pass\n"
+        "        case 1:\n"
+        "            pass"
+    )
+
+
 # Statements that parse but that Python refuses to compile, each added to a
 # generated function to break it.
 REFUSED = [
     "break",
     "await t",
     "nonlocal t",
-    "match t:\n        case _:\n            pass\n        case 1:\n            pass",
-    "match t:\n        case n:\n            pass\n        case 1:\n            pass",
+    _irrefutable_first("_"),
+    _irrefutable_first("n"),
 ]
 
 
@@ -32,8 +45,10 @@ def _compiles(source):
 
 def _inserted(source, mode):
     """The parse of source, the file k.py, with the records mode inserts."""
-    found = source_map.Source(File.of("k.py", source),scopes.whole(source))
-    return inserted_records.rewrite(ast.parse(source), found, inserted_records.Recorder(Evaluations()), mode)
+    found = source_map.Source(File.of("k.py", source), scopes.whole(source))
+    return inserted_records.rewrite(
+        ast.parse(source), found, inserted_records.Recorder(Evaluations()), mode
+    )
 
 
 def _wrapped_compiles(source, mode):
@@ -56,7 +71,10 @@ class _Stripped(ast.NodeTransformer):
         gone before its call is seen; any other call as it is, what it
         holds stripped."""
         self.generic_visit(node)
-        if isinstance(node.func, ast.Name) and node.func.id == inserted_records.NAME:
+        if (
+            isinstance(node.func, ast.Name)
+            and node.func.id == inserted_records.NAME
+        ):
             return node.args[1]
         else:
             return node
@@ -65,7 +83,11 @@ class _Stripped(ast.NodeTransformer):
         """None, removing it, for an inserted record statement; any other
         expression statement as it is, what it holds stripped."""
         call = node.value
-        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == inserted_records.NAME:
+        if (
+            isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Name)
+            and call.func.id == inserted_records.NAME
+        ):
             return None
         else:
             return self.generic_visit(node)
@@ -96,7 +118,10 @@ def test_9d2b6a03():
         for variant in (source, _broken(seed, source), _unparsable(source))
     ]
     compiles = [_compiles(source) for source in sources]
-    assert [[_wrapped_compiles(source, mode) for source in sources] for mode in inserted_records.INSERTS] == [compiles] * 2
+    assert [
+        [_wrapped_compiles(source, mode) for source in sources]
+        for mode in inserted_records.INSERTS
+    ] == [compiles] * 2
 
 
 def test_9d2b6a04():
@@ -106,7 +131,15 @@ def test_9d2b6a04():
     or is a statement of its own, and nothing else in the tree changes."""
     root = Path(__file__).resolve().parents[2]
     sources = [FunctionGrammar(seed).source() for seed in SEEDS]
-    sources += [path.read_text() for folder in ("src", "test") for path in sorted((root / folder).rglob("*.py")) if "projects" not in path.parts]
+    sources += [
+        path.read_text()
+        for folder in ("src", "test")
+        for path in sorted((root / folder).rglob("*.py"))
+        if "projects" not in path.parts
+    ]
     for mode in inserted_records.INSERTS:
-        stripped = [ast.dump(_Stripped().visit(_inserted(source, mode))) for source in sources]
+        stripped = [
+            ast.dump(_Stripped().visit(_inserted(source, mode)))
+            for source in sources
+        ]
         assert stripped == [ast.dump(ast.parse(source)) for source in sources]

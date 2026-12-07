@@ -35,7 +35,9 @@ RELATIVE_WORDS = {"that", "which", "who", "whom", "whose"}
 
 nlp = spacy.load("en_core_web_sm")
 # Split at its hyphen, a word like re-raises parses as a clause of its own.
-LETTER_HYPHEN_LETTER = r"(?<=[{a}0-9])(?:{h})(?=[{a}])".format(a=ALPHA, h=HYPHENS)
+LETTER_HYPHEN_LETTER = r"(?<=[{a}0-9])(?:{h})(?=[{a}])".format(
+    a=ALPHA, h=HYPHENS
+)
 nlp.tokenizer.infix_finditer = compile_infix_regex(
     [infix for infix in nlp.Defaults.infixes if infix != LETTER_HYPHEN_LETTER]
 ).finditer
@@ -51,16 +53,21 @@ def docstring_problems(docstring):
 
 
 def _unit_problems(unit):
-    """The defects in one stretch of prose: a paragraph or a Markdown list item."""
+    """The defects in one stretch of prose: a paragraph or a Markdown list
+    item."""
     clauses = CLAUSE_END.split(" ".join(unit.split()))
     return _long_sentences(unit) + [
-        problem for clause in clauses for problem in _tortuous_subjects(nlp(clause))
+        problem
+        for clause in clauses
+        for problem in _tortuous_subjects(nlp(clause))
     ]
 
 
 def _long_sentences(docstring):
     """A message for each sentence over MAX_SENTENCE_WORDS words."""
-    counts = (len(sentence.split()) for sentence in SENTENCE_END.split(docstring))
+    counts = (
+        len(sentence.split()) for sentence in SENTENCE_END.split(docstring)
+    )
     return [
         f"a sentence of {count} words, over the {MAX_SENTENCE_WORDS} allowed"
         for count in counts

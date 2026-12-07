@@ -41,7 +41,10 @@ def traced(run, spies, values):
     spies, a set of indexes, is passed as a spy giving its value, any other
     as its value; then the mark is passed."""
     trace = []
-    args = [_spy(trace, index, value) if index in spies else value for index, value in enumerate(values)]
+    args = [
+        _spy(trace, index, value) if index in spies else value
+        for index, value in enumerate(values)
+    ]
     try:
         result = run(*args, _marker(trace))
     except run.__globals__["Stop"]:
@@ -80,31 +83,72 @@ class Oracle:
     def __init__(self, source, path):
         """Starts with no call added."""
         file = File.of(path, source)
-        tree, conditions, nodes, columns = file.tree, file.decisions, file.nodes, file.columns
-        reaches = {*method_statements.reaches(file), *method_statements.counted(file)}
+        tree, conditions, nodes, columns = (
+            file.tree,
+            file.decisions,
+            file.nodes,
+            file.columns,
+        )
+        reaches = {
+            *method_statements.reaches(file),
+            *method_statements.counted(file),
+        }
         run = tree.body[1]
         self.entry = columns.name(path, run.lineno, run.col_offset)
-        self.sizes = {name: len(condition.leaves()) for name, condition in conditions.items()}
-        roles = {"and": "expressions", "or": "expressions", "ternary": "expressions", "if": "ifs", "match": "matches", "filter": "filters", "any": "blocks", "all": "blocks"}
+        self.sizes = {
+            name: len(condition.leaves())
+            for name, condition in conditions.items()
+        }
+        roles = {
+            "and": "expressions",
+            "or": "expressions",
+            "ternary": "expressions",
+            "if": "ifs",
+            "match": "matches",
+            "filter": "filters",
+            "any": "blocks",
+            "all": "blocks",
+        }
         for role in set(roles.values()):
             setattr(self, role, {})
         self.leaf_of = {}
         for name, condition in conditions.items():
             getattr(self, roles[condition.operator])[nodes[name]] = name
-            patterns = {pattern for pattern, _ in _case_leaves(nodes[name])} if condition.operator == "match" else ()
+            patterns = (
+                {pattern for pattern, _ in _case_leaves(nodes[name])}
+                if condition.operator == "match"
+                else ()
+            )
             for index, leaf in enumerate(condition.leaves()):
                 if index not in patterns and condition.operator not in STOPS:
-                    self.leaf_of.setdefault((leaf.line, leaf.col, leaf.end_line, leaf.end_col), []).append((name, index))
-        marks = {body[at].value.args[0].value: (body[at], body[at + 1]) for body in _bodies(run) for at in range(len(body) - 1) if _is_mark(body[at])}
-        self.marked = {number: statement for number, (_, statement) in marks.items()}
+                    self.leaf_of.setdefault(
+                        (leaf.line, leaf.col, leaf.end_line, leaf.end_col), []
+                    ).append((name, index))
+        marks = {
+            body[at].value.args[0].value: (body[at], body[at + 1])
+            for body in _bodies(run)
+            for at in range(len(body) - 1)
+            if _is_mark(body[at])
+        }
+        self.marked = {
+            number: statement for number, (_, statement) in marks.items()
+        }
         self.names = {
             statement: name
             for statement in ast.walk(run)
             if isinstance(statement, ast.stmt)
-            if (name := columns.name(path, statement.lineno, statement.col_offset)) in reaches
+            if (
+                name := columns.name(
+                    path, statement.lineno, statement.col_offset
+                )
+            )
+            in reaches
         }
         self.mark_names = {
-            number: name for number, (mark, _) in marks.items() if (name := columns.name(path, mark.lineno, mark.col_offset)) in reaches
+            number: name
+            for number, (mark, _) in marks.items()
+            if (name := columns.name(path, mark.lineno, mark.col_offset))
+            in reaches
         }
         self.counts = {}
         self.reached = Counter()
@@ -116,11 +160,17 @@ class Oracle:
         self.env = {f"p{index}": value for index, value in enumerate(values)}
         self.open = {name: [] for name in self.sizes}
         self.reached[self.entry] += 1
-        for _, number, t in (event for event in trace if event[0] == "statement"):
+        for _, number, t in (
+            event for event in trace if event[0] == "statement"
+        ):
             self.env["t"] = t
             statement = self.marked[number]
-            self.reached.update([self.mark_names[number]] if number in self.mark_names else [])
-            self.reached.update([self.names[statement]] if statement in self.names else [])
+            self.reached.update(
+                [self.mark_names[number]] if number in self.mark_names else []
+            )
+            self.reached.update(
+                [self.names[statement]] if statement in self.names else []
+            )
             getattr(self, f"_{type(statement).__name__}")(statement)
 
     def _Assign(self, statement):
@@ -155,8 +205,16 @@ class Oracle:
         self._opened(name)
         truth = bool(self.ev(statement.test))
         self._closed(name)
-        if not truth and statement.orelse and isinstance(statement.orelse[0], ast.If):
-            self.reached.update([self.names[statement.orelse[0]]] if statement.orelse[0] in self.names else [])
+        if (
+            not truth
+            and statement.orelse
+            and isinstance(statement.orelse[0], ast.If)
+        ):
+            self.reached.update(
+                [self.names[statement.orelse[0]]]
+                if statement.orelse[0] in self.names
+                else []
+            )
             self._If(statement.orelse[0])
 
     def _Match(self, statement):
@@ -166,9 +224,13 @@ class Oracle:
         name = self.matches[statement]
         subject = self.ev(statement.subject)
         self._opened(name)
-        for case, (pattern, guard) in zip(statement.cases, _case_leaves(statement)):
+        for case, (pattern, guard) in zip(
+            statement.cases, _case_leaves(statement)
+        ):
             self.open[name][-1][pattern] = _matches(case.pattern, subject)
-            if self.open[name][-1][pattern] and (guard is None or self.ev(case.guard)):
+            if self.open[name][-1][pattern] and (
+                guard is None or self.ev(case.guard)
+            ):
                 break
         self._closed(name)
 
@@ -180,7 +242,15 @@ class Oracle:
         if name is not None:
             self._opened(name)
         value = getattr(self, f"_{type(node).__name__}_value")(node)
-        for decision, index in self.leaf_of.get((node.lineno, node.col_offset, node.end_lineno, node.end_col_offset), ()):
+        for decision, index in self.leaf_of.get(
+            (
+                node.lineno,
+                node.col_offset,
+                node.end_lineno,
+                node.end_col_offset,
+            ),
+            (),
+        ):
             self.open[decision][-1][index] = bool(value)
         if name is not None:
             self._closed(name)
@@ -194,7 +264,9 @@ class Oracle:
     def _closed(self, name):
         """Counts the path of the latest evaluation of the decision named
         name, as finished."""
-        self.counts.setdefault(name, Counter())[tuple(self.open[name].pop())] += 1
+        self.counts.setdefault(name, Counter())[
+            tuple(self.open[name].pop())
+        ] += 1
 
     def _Constant_value(self, node):
         """A literal's value."""
@@ -234,7 +306,9 @@ class Oracle:
             last = bool(self.ev(generator.elt))
             if last == stops:
                 break
-        self.counts.setdefault(name, Counter())[(ITEMS[min(count, 2)], last)] += 1
+        self.counts.setdefault(name, Counter())[
+            (ITEMS[min(count, 2)], last)
+        ] += 1
         return (last == stops) == stops
 
     def _BoolOp_value(self, node):
@@ -249,7 +323,9 @@ class Oracle:
     def _IfExp_value(self, node):
         """A conditional expression's value: its arm's that its predicate
         picks."""
-        return self.ev(node.body) if self.ev(node.test) else self.ev(node.orelse)
+        return (
+            self.ev(node.body) if self.ev(node.test) else self.ev(node.orelse)
+        )
 
     def _UnaryOp_value(self, node):
         """A not's value."""
@@ -262,7 +338,11 @@ class Oracle:
 
     def _Compare_value(self, node):
         """A comparison's value, of literals and t."""
-        return eval(compile(ast.Expression(node), "<oracle>", "eval"), {}, dict(self.env))  # noqa: S307 - the generated comparison is the point
+        return eval(  # noqa: S307 - the generated comparison is the point
+            compile(ast.Expression(node), "<oracle>", "eval"),
+            {},
+            dict(self.env),
+        )
 
     def _JoinedStr_value(self, node):
         """An f-string's value."""
@@ -276,7 +356,11 @@ class Oracle:
         """A list display's value, a starred item's items spread."""
         found = []
         for item in node.elts:
-            found += list(self.ev(item.value)) if isinstance(item, ast.Starred) else [self.ev(item)]
+            found += (
+                list(self.ev(item.value))
+                if isinstance(item, ast.Starred)
+                else [self.ev(item)]
+            )
         return found
 
     def _Tuple_value(self, node):
@@ -331,11 +415,18 @@ def _as(pattern, value):
 
 def _or(pattern, value):
     """True when any of an or-pattern's alternatives matches."""
-    return True in [_matches(alternative, value) for alternative in pattern.patterns]
+    return True in [
+        _matches(alternative, value) for alternative in pattern.patterns
+    ]
 
 
 # How each kind of pattern the grammar writes matches.
-MATCHERS = {ast.MatchSingleton: _singleton, ast.MatchValue: _value, ast.MatchAs: _as, ast.MatchOr: _or}
+MATCHERS = {
+    ast.MatchSingleton: _singleton,
+    ast.MatchValue: _value,
+    ast.MatchAs: _as,
+    ast.MatchOr: _or,
+}
 
 
 def _case_leaves(match):
@@ -356,7 +447,11 @@ def _bodies(run):
     lists = [run.body]
     for node in ast.walk(run):
         fields = ("body", "orelse", "finalbody")
-        lists += [getattr(node, field) for field in fields if isinstance(getattr(node, field, None), list)]
+        lists += [
+            getattr(node, field)
+            for field in fields
+            if isinstance(getattr(node, field, None), list)
+        ]
     return [body for body in lists if body]
 
 

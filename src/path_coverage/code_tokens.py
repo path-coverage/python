@@ -66,7 +66,10 @@ class Colours:
     def each_line(self):
         """Each line of the file, as page data holds it: its text and its
         coloured tokens."""
-        return [{"text": text, "tokens": self.tokens.get(number, [])} for number, text in enumerate(self.lines, start=1)]
+        return [
+            {"text": text, "tokens": self.tokens.get(number, [])}
+            for number, text in enumerate(self.lines, start=1)
+        ]
 
     def span(self, at, _text):
         """The fragment of the file at at, [line, col, end_line, end_col],
@@ -79,14 +82,29 @@ class Colours:
         pieces[-1] = pieces[-1][:end_col]
         pieces[0] = pieces[0][col:]
         segment = "\n".join(pieces)
-        breaks = [(found.start(), found.end()) for found in BREAK.finditer(segment)]
+        breaks = [
+            (found.start(), found.end()) for found in BREAK.finditer(segment)
+        ]
         found = []
         offset = -col
         for number, piece in enumerate(pieces, start=line):
             starts = offset + (col if number == line else 0)
             for first, last, css in self.tokens.get(number, []):
-                inside = (max(first + offset, starts), min(last + offset, starts + len(piece)))
-                found += [[_moved(inside[0], breaks), _moved(inside[1], breaks), css]] if inside[0] < inside[1] else []
+                inside = (
+                    max(first + offset, starts),
+                    min(last + offset, starts + len(piece)),
+                )
+                found += (
+                    [
+                        [
+                            _moved(inside[0], breaks),
+                            _moved(inside[1], breaks),
+                            css,
+                        ]
+                    ]
+                    if inside[0] < inside[1]
+                    else []
+                )
             offset = starts + len(piece) + 1
         return {"text": BREAK.sub(" ", segment), "tokens": found}
 
@@ -109,7 +127,9 @@ def _moved(offset, breaks):
     """offset, a character's in a fragment, moved to where it is once each
     of breaks, (start, end) of each line break and the space around it, is
     one space."""
-    return offset - sum(end - start - 1 for start, end in breaks if end <= offset)
+    return offset - sum(
+        end - start - 1 for start, end in breaks if end <= offset
+    )
 
 
 def label_code(text):
@@ -118,13 +138,22 @@ def label_code(text):
     no fragment of a file, so are never tokenized. Example: if/else gives
     if and else, each a keyword."""
     words = re.finditer(r"\w+", text)
-    return {"text": text, "tokens": [[word.start(), word.end(), "k"] for word in words if keyword.iskeyword(word.group())]}
+    return {
+        "text": text,
+        "tokens": [
+            [word.start(), word.end(), "k"]
+            for word in words
+            if keyword.iskeyword(word.group())
+        ],
+    }
 
 
 def marked_code(mark, other):
     """The code of a ternary's arm's label: mark, ? or :, coloured as an
     operator, then a space, then other, its code."""
-    return joined_code({"text": mark, "tokens": [[0, len(mark), "o"]]}, " ", other)
+    return joined_code(
+        {"text": mark, "tokens": [[0, len(mark), "o"]]}, " ", other
+    )
 
 
 def joined_code(one, between, other):
@@ -132,8 +161,14 @@ def joined_code(one, between, other):
     ranges are moved on past one and between. Example: if, / and else give
     if/else, else's range moved on by 3."""
     shift = len(one["text"]) + len(between)
-    moved = [[first + shift, last + shift, css] for first, last, css in other["tokens"]]
-    return {"text": one["text"] + between + other["text"], "tokens": one["tokens"] + moved}
+    moved = [
+        [first + shift, last + shift, css]
+        for first, last, css in other["tokens"]
+    ]
+    return {
+        "text": one["text"] + between + other["text"],
+        "tokens": one["tokens"] + moved,
+    }
 
 
 def _ranges(lengths, start, end):

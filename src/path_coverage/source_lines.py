@@ -28,7 +28,10 @@ def _spans_of(decisions):
     on to the line its last operand ends on. That first line may be before
     the line it is named on, eg an or named at its keyword on a line after
     its first operand's."""
-    return [(condition.extent[0], condition.leaves()[-1].end_line) for condition in decisions.values()]
+    return [
+        (condition.extent[0], condition.leaves()[-1].end_line)
+        for condition in decisions.values()
+    ]
 
 
 def _merged(spans):

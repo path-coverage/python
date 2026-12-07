@@ -16,14 +16,18 @@ def tree_of(source, condition, paths):
     it, body being its condition's tree, None for a plain arm."""
     columns = sorted(paths, key=lambda taken: taken["tests"].total != 0)
     outcomes = [taken["path"] for taken in columns]
-    tree = _node(source, condition, outcomes, iter(range(len(condition.leaves()))))
+    tree = _node(
+        source, condition, outcomes, iter(range(len(condition.leaves())))
+    )
     return {**tree, "counts": [taken["tests"].total for taken in columns]}
 
 
 def node(source, condition, outcomes):
     """The tree of condition, as tree_of builds it. It covers the paths of
     outcomes, each a path's leaf outcomes, eg decision_paths.possible's."""
-    return _node(source, condition, outcomes, iter(range(len(condition.leaves()))))
+    return _node(
+        source, condition, outcomes, iter(range(len(condition.leaves())))
+    )
 
 
 def _node(source, condition, outcomes, leaves):
@@ -54,7 +58,9 @@ def _node(source, condition, outcomes, leaves):
     ]
     return {
         "operator": condition.operator,
-        "cells": kinds.of(condition.operator).value(condition.operator, operands),
+        "cells": kinds.of(condition.operator).value(
+            condition.operator, operands
+        ),
         "operands": operands,
     }
 

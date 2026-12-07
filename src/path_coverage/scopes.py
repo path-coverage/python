@@ -18,9 +18,10 @@ def parse(cover):
     path), the lines measured in the file at path, of source. For a cover
     with no :: they are all of them, as whole gives them. For one with,
     they are those of the defs and classes its qualname names; ValueError
-    naming cover, path and the first name missing for a file holding none. A qualname
-    that is not names joined by dots is refused, naming it. Example:
-    "src/orders.py::Order.ship" gives "src/orders.py" and ship's lines."""
+    naming cover, path and the first name missing for a file holding none.
+    A qualname that is not names joined by dots is refused, naming it.
+    Example: "src/orders.py::Order.ship" gives "src/orders.py" and ship's
+    lines."""
     glob, separator, qualname = cover.partition(SEPARATOR)
     if not separator:
         return glob, lambda source, path: whole(source)
@@ -68,7 +69,11 @@ def lines(source, qualname):
     getter and setter. A decorated def's code starts at its decorator."""
     kept = set()
     for node in _found(ast.parse(source), qualname.split(".")):
-        first = node.decorator_list[0].lineno if node.decorator_list else node.lineno
+        first = (
+            node.decorator_list[0].lineno
+            if node.decorator_list
+            else node.lineno
+        )
         kept.update(range(first, node.end_lineno + 1))
     return frozenset(kept)
 
@@ -100,7 +105,11 @@ def _first_line(node):
     when decorated, for a def, class or lambda; None for any other node,
     which has no code of its own."""
     if isinstance(node, DEFS):
-        return node.decorator_list[0].lineno if node.decorator_list else node.lineno
+        return (
+            node.decorator_list[0].lineno
+            if node.decorator_list
+            else node.lineno
+        )
     if isinstance(node, ast.Lambda):
         return node.lineno
     return None
@@ -112,7 +121,11 @@ def _evaluated_outside(node):
     if isinstance(node, ast.ClassDef):
         return [*node.decorator_list, *node.bases]
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        return [*node.decorator_list, *node.args.defaults, *filter(None, node.args.kw_defaults)]
+        return [
+            *node.decorator_list,
+            *node.args.defaults,
+            *filter(None, node.args.kw_defaults),
+        ]
     if isinstance(node, ast.Lambda):
         return node.args.defaults
     return []
@@ -125,7 +138,11 @@ def lacking(source, qualname, path):
     Order" when not even the first name is there."""
     tree = ast.parse(source)
     parts = qualname.split(".")
-    depth = next(depth for depth in range(len(parts)) if not _found(tree, parts[: depth + 1]))
+    depth = next(
+        depth
+        for depth in range(len(parts))
+        if not _found(tree, parts[: depth + 1])
+    )
     if depth == 0:
         return f"{path} has no {parts[0]}"
     holder = _found(tree, parts[:depth])[0]

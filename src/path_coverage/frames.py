@@ -8,7 +8,9 @@ import sys
 def tree(code):
     """code and every code object nested in it, at any depth: the code a
     covered module's frames can run."""
-    nested = [const for const in code.co_consts if isinstance(const, type(code))]
+    nested = [
+        const for const in code.co_consts if isinstance(const, type(code))
+    ]
     return [code, *(each for inner in nested for each in tree(inner))]
 
 

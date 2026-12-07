@@ -4,7 +4,21 @@ import pytest
 
 from path_coverage import manifest
 from path_coverage.manifest import Arm, Condition, Leaf, decisions
-from sources import FEE_ELSE, KIND_OPENING, SHIP_ASSERTED, SHIP_LOGGING, SHIP_LOGGING_DISABLED
+from sources import (
+    FEE_ELSE,
+    KIND_OPENING,
+    SHIP_ASSERTED,
+    SHIP_LOGGING,
+    SHIP_LOGGING_DISABLED,
+)
+
+
+def _shipping_refusal(source):
+    """The message that decisions refuses source with, as
+    src/shipping.py."""
+    with pytest.raises(ValueError) as refused:
+        decisions(source, "src/shipping.py")
+    return str(refused.value)
 
 
 def test_5c1e9a09():
@@ -15,7 +29,8 @@ def test_5c1e9a09():
     source = "def active(users):\n    return [u for u in users if u.active]\n"
     assert decisions(source, "k.py") == {
         "k.py:2:29": Condition(
-            operator="filter", operands=(Leaf(2, 32, 2, 40), Arm("then"), Arm("else"))
+            operator="filter",
+            operands=(Leaf(2, 32, 2, 40), Arm("then"), Arm("else")),
         ),
     }
 
@@ -36,12 +51,18 @@ def test_5c1e9a0a():
         "        if u.new\n"
         "    ]\n"
     )
-    both = Condition(operator="and", operands=(Leaf(5, 9, 5, 17), Leaf(5, 22, 5, 29)))
+    both = Condition(
+        operator="and", operands=(Leaf(5, 9, 5, 17), Leaf(5, 22, 5, 29))
+    )
     arms = (Arm("then"), Arm("else"))
     assert decisions(source, "k.py") == {
-        "k.py:4:8": Condition(operator="filter", operands=(Leaf(5, 9, 5, 29), *arms)),
+        "k.py:4:8": Condition(
+            operator="filter", operands=(Leaf(5, 9, 5, 29), *arms)
+        ),
         "k.py:5:18": both,
-        "k.py:6:8": Condition(operator="filter", operands=(Leaf(6, 11, 6, 16), *arms)),
+        "k.py:6:8": Condition(
+            operator="filter", operands=(Leaf(6, 11, 6, 16), *arms)
+        ),
     }
 
 
@@ -54,9 +75,13 @@ def test_5c1e9a0b():
     hold.
     The cases chain as an `or` does, stopping at the first that holds."""
     source = KIND_OPENING
-    gold =Condition(operator="case", operands=(Leaf(3, 13, 3, 19), Leaf(3, 23, 3, 32)))
+    gold = Condition(
+        operator="case", operands=(Leaf(3, 13, 3, 19), Leaf(3, 23, 3, 32))
+    )
     assert decisions(source, "k.py") == {
-        "k.py:2:4": Condition(operator="match", operands=(gold, Leaf(5, 13, 5, 21))),
+        "k.py:2:4": Condition(
+            operator="match", operands=(gold, Leaf(5, 13, 5, 21))
+        ),
     }
 
 
@@ -74,7 +99,9 @@ def test_5c1e9a0c():
     )
     always = Leaf(5, 13, 5, 14, "truthy")
     assert decisions(source, "k.py") == {
-        "k.py:2:4": Condition(operator="match", operands=(Leaf(3, 13, 3, 16), always)),
+        "k.py:2:4": Condition(
+            operator="match", operands=(Leaf(3, 13, 3, 16), always)
+        ),
     }
 
 
@@ -85,7 +112,9 @@ def test_5c1e9a0d():
     Its second is the generator's answer for an item: o.late."""
     source = "def late(orders):\n    return any(o.late for o in orders)\n"
     assert decisions(source, "k.py") == {
-        "k.py:2:11": Condition(operator="any", operands=(Leaf(2, 31, 2, 37), Leaf(2, 15, 2, 21))),
+        "k.py:2:11": Condition(
+            operator="any", operands=(Leaf(2, 31, 2, 37), Leaf(2, 15, 2, 21))
+        ),
     }
 
 
@@ -99,11 +128,16 @@ def test_5c1e9a0e():
         "from flags import any\n"
         "\n"
         "def late(orders):\n"
-        "    while any(o.late for o in orders) or all(o.paid for o in orders): break\n"
+        "    while any(o.late for o in orders)"
+        " or all(o.paid for o in orders): break\n"
     )
     assert decisions(source, "k.py") == {
-        "k.py:4:38": Condition(operator="or", operands=(Leaf(4, 10, 4, 37), Leaf(4, 41, 4, 68))),
-        "k.py:4:41": Condition(operator="all", operands=(Leaf(4, 61, 4, 67), Leaf(4, 45, 4, 51))),
+        "k.py:4:38": Condition(
+            operator="or", operands=(Leaf(4, 10, 4, 37), Leaf(4, 41, 4, 68))
+        ),
+        "k.py:4:41": Condition(
+            operator="all", operands=(Leaf(4, 61, 4, 67), Leaf(4, 45, 4, 51))
+        ),
     }
 
 
@@ -130,8 +164,13 @@ def test_5c1e9a10():
     ]
     for binding in bindings:
         source = f"{binding}\ndef late(orders):\n    return {call}\n"
-        operators = [condition.operator for condition in decisions(source, "k.py").values()]
-        assert operators == (["match"] if binding.startswith("match") else []), binding
+        operators = [
+            condition.operator
+            for condition in decisions(source, "k.py").values()
+        ]
+        assert operators == (
+            ["match"] if binding.startswith("match") else []
+        ), binding
 
 
 def test_5c1e9a0f():
@@ -152,11 +191,23 @@ def test_5c1e9a13():
     def last_pattern(case):
         """The only of the last case's pattern leaf of a match whose last
         case is case."""
-        source = f"def size_of(order):\n    match order:\n        case 1:\n            return 1\n        {case}\n            return 2\n"
+        source = (
+            "def size_of(order):\n"
+            "    match order:\n"
+            "        case 1:\n"
+            "            return 1\n"
+            f"        {case}\n"
+            "            return 2\n"
+        )
         return decisions(source, "k.py")["k.py:2:4"].operands[-1].only
 
     cases = ["case 2 | _:", "case _ as size:", "case (n as size):", "case [n]:"]
-    assert [last_pattern(case) for case in cases] == ["truthy", "truthy", "truthy", None]
+    assert [last_pattern(case) for case in cases] == [
+        "truthy",
+        "truthy",
+        "truthy",
+        None,
+    ]
 
 
 def test_5c1e9a07():
@@ -167,7 +218,9 @@ def test_5c1e9a07():
     decision.
     Its then and else arms are plain, as they are statements, and each
     leaves the function by return."""
-    both = Condition(operator="and", operands=(Leaf(2, 7, 2, 16), Leaf(2, 21, 2, 30)))
+    both = Condition(
+        operator="and", operands=(Leaf(2, 7, 2, 16), Leaf(2, 21, 2, 30))
+    )
     predicate = Leaf(2, 7, 2, 30)
     arms = (Arm("then", leaving="return"), Arm("else", leaving="return"))
     assert decisions(FEE_ELSE, "k.py") == {
@@ -193,8 +246,12 @@ def test_5c1e9a08():
     )
     returns = Arm("then", leaving="return")
     assert decisions(source, "k.py") == {
-        "k.py:2:4": Condition(operator="if", operands=(Leaf(2, 7, 2, 16), returns, Arm("else"))),
-        "k.py:4:4": Condition(operator="if", operands=(Leaf(4, 9, 4, 18), returns)),
+        "k.py:2:4": Condition(
+            operator="if", operands=(Leaf(2, 7, 2, 16), returns, Arm("else"))
+        ),
+        "k.py:4:4": Condition(
+            operator="if", operands=(Leaf(4, 9, 4, 18), returns)
+        ),
     }
 
 
@@ -205,10 +262,7 @@ def test_5c1e9a05():
     decision starting where it does, eg a call in its then arm.
     Its operands are its predicate, then its then and else arms.
     Both arms are plain values, so neither holds a condition."""
-    source = (
-        "def role(user):\n"
-        '    return "admin" if user.admin else "guest"\n'
-    )
+    source = 'def role(user):\n    return "admin" if user.admin else "guest"\n'
     assert decisions(source, "src/model/user.py") == {
         "src/model/user.py:2:19": Condition(
             operator="ternary",
@@ -220,19 +274,28 @@ def test_5c1e9a05():
 def test_5c1e9a06():
     """Example: user.admin or flow.public if user.active else False.
     The then arm holds an `or`.
-    It is part of the conditional expression's decision, not a decision of its own.
+    It is part of the conditional expression's decision, not a decision of
+    its own.
     Its leaves are numbered after the predicate's."""
     source = (
         "def can_see(user, flow):\n"
         "    while user.admin or flow.public if user.active else False: break\n"
     )
-    either = Condition(operator="or", operands=(Leaf(2, 10, 2, 20), Leaf(2, 24, 2, 35)))
+    either = Condition(
+        operator="or", operands=(Leaf(2, 10, 2, 20), Leaf(2, 24, 2, 35))
+    )
     condition = Condition(
         operator="ternary",
         operands=(Leaf(2, 39, 2, 50), Arm("then", either), Arm("else", None)),
     )
-    assert decisions(source, "src/model/flow.py") == {"src/model/flow.py:2:36": condition}
-    assert condition.leaves() == [Leaf(2, 39, 2, 50), Leaf(2, 10, 2, 20), Leaf(2, 24, 2, 35)]
+    assert decisions(source, "src/model/flow.py") == {
+        "src/model/flow.py:2:36": condition
+    }
+    assert condition.leaves() == [
+        Leaf(2, 39, 2, 50),
+        Leaf(2, 10, 2, 20),
+        Leaf(2, 24, 2, 35),
+    ]
 
 
 def test_5c1e9a01():
@@ -256,7 +319,8 @@ def test_5c1e9a02():
     within the one decision. A chain of one operator stays flat."""
     source = (
         "def can_attest(user, flow):\n"
-        "    while user.active and (user.admin or flow.public or flow.owner == user): break\n"
+        "    while user.active"
+        " and (user.admin or flow.public or flow.owner == user): break\n"
     )
     assert decisions(source, "src/model/flow.py") == {
         "src/model/flow.py:2:22": Condition(
@@ -284,7 +348,9 @@ def test_5c1e9a1b():
     values = []
     for source in ("x = a or b or c\n", "x = a and (b or c)\n"):
         boolop = ast.parse(source).body[0].value
-        values.append([manifest.wrapped(operand, boolop) for operand in boolop.values])
+        values.append(
+            [manifest.wrapped(operand, boolop) for operand in boolop.values]
+        )
     assert values == [[False, False, True], [False, False]]
 
 
@@ -293,7 +359,12 @@ def test_5c1e9a1d():
     The and, or and if keywords are found, no other name, each at its
     column in UTF-8 bytes, so the é before the second and counts 2."""
     source = "ok = a and b or c if d else e\ncafé = x and y\n"
-    assert manifest.operator_keywords(source) == [(1, 7), (1, 13), (1, 18), (2, 10)]
+    assert manifest.operator_keywords(source) == [
+        (1, 7),
+        (1, 13),
+        (1, 18),
+        (2, 10),
+    ]
 
 
 def test_5c1e9a04():
@@ -315,17 +386,29 @@ def test_5c1e9a04():
         "while retries or 3: break\n"
     )
     found = decisions(source, "src/model/defaults.py")
-    assert [leaf.only for condition in found.values() for leaf in condition.leaves()] == [
-        None, "falsy",
-        None, "falsy",
-        None, "truthy",
-        None, "truthy",
-        None, "truthy",
-        None, None,
-        None, None,
-        None, "falsy",
-        None, None,
-        None, "truthy",
+    assert [
+        leaf.only for condition in found.values() for leaf in condition.leaves()
+    ] == [
+        None,
+        "falsy",
+        None,
+        "falsy",
+        None,
+        "truthy",
+        None,
+        "truthy",
+        None,
+        "truthy",
+        None,
+        None,
+        None,
+        None,
+        None,
+        "falsy",
+        None,
+        None,
+        None,
+        "truthy",
     ]
 
 
@@ -342,7 +425,10 @@ def test_5c1e9a11():
         "while name or f'{a}{b}': break\n"
         "while name or f'{n} items': break\n"
     )
-    onlys = [condition.leaves()[1].only for condition in decisions(source, "k.py").values()]
+    onlys = [
+        condition.leaves()[1].only
+        for condition in decisions(source, "k.py").values()
+    ]
     assert onlys == [None, "truthy", None, None, "truthy"]
 
 
@@ -377,7 +463,11 @@ def test_5c1e9a14():
         "    q = (1 if a else 2) or b\n"
         "    v = 1 if m else (2 if a else 3)\n"
     )
-    ors = [len(condition.leaves()) for condition in decisions(source, "k.py").values() if condition.operator == "or"]
+    ors = [
+        len(condition.leaves())
+        for condition in decisions(source, "k.py").values()
+        if condition.operator == "or"
+    ]
     assert ors == [1, 2, 1, 2, 2, 1, 2, 2, 2, 1, 1]
 
 
@@ -433,9 +523,10 @@ def test_5c1e9a15():
     with no enable after it is refused, naming its line, rather than
     leave every line after it unanalysed."""
     source = SHIP_DISABLED_OPENING + "    return order\n"
-    with pytest.raises(ValueError) as refused:
-        decisions(source, "src/shipping.py")
-    assert str(refused.value) == "src/shipping.py:2 # path: disable has no # path: enable after it"
+    assert (
+        _shipping_refusal(source)
+        == "src/shipping.py:2 # path: disable has no # path: enable after it"
+    )
 
 
 def test_5c1e9a18():
@@ -456,17 +547,25 @@ def test_5c1e9a18():
     assert decisions(source, "src/fees.py") == decisions(plain, "src/fees.py")
 
 
-@pytest.mark.parametrize("after", ["", "\n    # reason: logging is no behaviour\n"])
+@pytest.mark.parametrize(
+    "after", ["", "\n    # reason: logging is no behaviour\n"]
+)
 def test_5c1e9a16(after):
     """Example: ship, a # path: disable comment followed by nothing, or by
     a blank line then a reason, before an if on log.verbose, then
     # path: enable.
     Every disabled block says why on a # reason: line straight after its
     # path: disable. So one without it there is refused, naming its line."""
-    source = "def ship(order, log):\n    # path: disable\n" + after + SHIP_LOGGING + "    # path: enable\n    return order\n"
-    with pytest.raises(ValueError) as refused:
-        decisions(source, "src/shipping.py")
-    assert str(refused.value) == "src/shipping.py:2 # path: disable needs a # reason: line straight after it"
+    source = (
+        "def ship(order, log):\n    # path: disable\n"
+        + after
+        + SHIP_LOGGING
+        + "    # path: enable\n    return order\n"
+    )
+    assert _shipping_refusal(source) == (
+        "src/shipping.py:2 # path: disable needs a # reason: line"
+        " straight after it"
+    )
 
 
 def test_5c1e9a1c():
@@ -498,9 +597,10 @@ def test_5c1e9a17():
         "            order['days'] = 1\n"
         "    return order\n"
     )
-    with pytest.raises(ValueError) as refused:
-        decisions(source, "src/shipping.py")
-    assert str(refused.value) == "src/shipping.py:4 the statement starting here ends after its # path: enable"
+    assert _shipping_refusal(source) == (
+        "src/shipping.py:4 the statement starting here ends after its"
+        " # path: enable"
+    )
 
 
 def test_5c1e9a19():
@@ -527,4 +627,7 @@ def test_5c1e9a1a():
         "                return 'high'\n"
         "    return 'mid'\n"
     )
-    assert decisions(source, "k.py")["k.py:2:4"].cases == ((4, 12, 4, 24), (6, 12, 7, 29))
+    assert decisions(source, "k.py")["k.py:2:4"].cases == (
+        (4, 12, 4, 24),
+        (6, 12, 7, 29),
+    )

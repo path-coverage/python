@@ -9,14 +9,16 @@ from . import ways_totals
 from .kernel import report
 
 HELP = """\
-Usage: path_coverage_report [--loops] [--max-paths N] SOURCE_ROOT GLOBS REPORT_DIR RUN_JSON...
+Usage: path_coverage_report [--loops] [--max-paths N]
+         SOURCE_ROOT GLOBS REPORT_DIR RUN_JSON...
 
 Reports the saved runs RUN_JSON... as one, writing the report into
 REPORT_DIR, then prints each function's untested paths and the totals.
 Exits 0 when every path is taken, and 1 when any is not.
 
   SOURCE_ROOT  the directory holding the covered source
-  GLOBS        comma-separated globs of the covered files, relative to SOURCE_ROOT
+  GLOBS        comma-separated globs of the covered files, relative to
+               SOURCE_ROOT
   REPORT_DIR   the directory it writes its report into
   RUN_JSON...  one or more saved runs' JSON files, space-separated
 
@@ -47,7 +49,14 @@ def main(argv):
         else:
             options["max_paths"], argv = int(argv[1]), argv[2:]
     source_root, globs, report_dir, *run_jsons = argv
-    report(root=source_root, cover=globs.split(","), coverage_dir=report_dir, runs=run_jsons, report=["ways"], **options)
+    report(
+        root=source_root,
+        cover=globs.split(","),
+        coverage_dir=report_dir,
+        runs=run_jsons,
+        report=["ways"],
+        **options,
+    )
     written = json.loads((Path(report_dir) / "path_coverage.json").read_text())
     for line in ways_totals.lines(written):
         print(line)

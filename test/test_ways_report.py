@@ -19,8 +19,14 @@ def test_4e7a1b01(name, label):
 
 SHIP_WAYS = [
     ((("k.py:2:4", (True,)), ("k.py:3:8",)), Tally({"test_ship": 2})),
-    ((("k.py:2:4", (False,)), ("k.py:4:4", (True,)), ("k.py:5:8",)), Tally({"test_ship": 1})),
-    ((("k.py:2:4", (False,)), ("k.py:4:4", (False,)), ("k.py:6:4",)), Tally({"test_free": 1})),
+    (
+        (("k.py:2:4", (False,)), ("k.py:4:4", (True,)), ("k.py:5:8",)),
+        Tally({"test_ship": 1}),
+    ),
+    (
+        (("k.py:2:4", (False,)), ("k.py:4:4", (False,)), ("k.py:6:4",)),
+        Tally({"test_free": 1}),
+    ),
 ]
 
 
@@ -40,9 +46,20 @@ def test_4e7a1b02():
     4:08, taken once by test_ship.
     Each step is named in the file of the unit listing it, read from the
     front of the unit's name, colon and all."""
-    listed = {"src/a:b.py:1:0": [{"way": [{"at": "2:04", "path": [True]}, {"at": "4:08"}], "tests": {"t1": 1}}]}
-    assert ways_report.unlisted(listed, {"t1": "test/test_ship.py::test_ship"}) == {
+    listed = {
+        "src/a:b.py:1:0": [
+            {
+                "way": [{"at": "2:04", "path": [True]}, {"at": "4:08"}],
+                "tests": {"t1": 1},
+            }
+        ]
+    }
+    assert ways_report.unlisted(
+        listed, {"t1": "test/test_ship.py::test_ship"}
+    ) == {
         "src/a:b.py:1:0": {
-            (("src/a:b.py:2:4", (True,)), ("src/a:b.py:4:8",)): Tally({"test/test_ship.py::test_ship": 1}),
+            (("src/a:b.py:2:4", (True,)), ("src/a:b.py:4:8",)): Tally(
+                {"test/test_ship.py::test_ship": 1}
+            ),
         },
     }

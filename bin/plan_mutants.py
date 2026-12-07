@@ -42,7 +42,9 @@ def main(argv):
         epilog=EXAMPLE,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("report", help="the path_coverage.json of a run of the core suite")
+    parser.add_argument(
+        "report", help="the path_coverage.json of a run of the core suite"
+    )
     parser.add_argument("plan", help="the JSON file to write the plan to")
     args = parser.parse_args(argv)
     report = json.loads(Path(args.report).read_text())
@@ -81,7 +83,9 @@ def plan(mutants, src_of, module_of, report):
         planned.append(
             {
                 "key": key,
-                "tests": sorted(reached_by(report, path, source, _lines(change))),
+                "tests": sorted(
+                    reached_by(report, path, source, _lines(change))
+                ),
                 "description": _described(path, mutant, change),
                 "identity": _identity(path, mutant, change),
             }
@@ -104,19 +108,30 @@ def changed_lines(src_source, module_source, mutant):
 def description(src_path, src_source, module_source, mutant):
     """Where in src_path mutant changed which function, then the lines it
     took out, each led by -, and those it put in, each led by +."""
-    return _described(src_path, mutant, _changes(src_source, module_source, mutant))
+    return _described(
+        src_path, mutant, _changes(src_source, module_source, mutant)
+    )
 
 
 def _lines(change):
     """The src lines change, as _changes gives it, rewrites."""
     def_line, _, _, opcodes = change
-    return [def_line + at for _, start, end, _, _ in opcodes for at in range(start, end)]
+    return [
+        def_line + at
+        for _, start, end, _, _ in opcodes
+        for at in range(start, end)
+    ]
 
 
 def _described(src_path, mutant, change):
     """description of mutant, in src_path, from change, as _changes gives it."""
     def_line, _, _, opcodes = change
-    return "\n".join([f"{src_path}:{def_line + opcodes[0][1]}: {_name_in_src(mutant)}", *_texts(change)])
+    return "\n".join(
+        [
+            f"{src_path}:{def_line + opcodes[0][1]}: {_name_in_src(mutant)}",
+            *_texts(change),
+        ]
+    )
 
 
 def _identity(src_path, mutant, change):
@@ -145,7 +160,9 @@ def _changes(src_source, module_source, mutant):
     original, mutated = _original_and_mutant(module_source, mutant)
     before, after = original.splitlines(), mutated.splitlines()
     matcher = difflib.SequenceMatcher(a=before, b=after, autojunk=False)
-    opcodes = [opcode for opcode in matcher.get_opcodes() if opcode[0] != "equal"]
+    opcodes = [
+        opcode for opcode in matcher.get_opcodes() if opcode[0] != "equal"
+    ]
     def_line = _defs_by_qualified_name(src_source)[_name_in_src(mutant)].lineno
     return def_line, before, after, opcodes
 
@@ -182,7 +199,11 @@ def _segment(lines, node):
     Column offsets count UTF-8 bytes, as the ast gives them."""
     first, last = node.lineno - 1, node.end_lineno - 1
     if first == last:
-        return lines[first].encode()[node.col_offset : node.end_col_offset].decode()
+        return (
+            lines[first]
+            .encode()[node.col_offset : node.end_col_offset]
+            .decode()
+        )
     head = lines[first].encode()[node.col_offset :].decode()
     tail = lines[last].encode()[: node.end_col_offset].decode()
     return "".join([head, *lines[first + 1 : last], tail])

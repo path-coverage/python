@@ -21,9 +21,15 @@ from path_coverage.evaluations import (
     Reach,
     Unmatched,
 )
-from path_coverage.inserted_records import BlockAnswer, BlockItems, Items, Leaf, Mark
+from path_coverage.inserted_records import (
+    BlockAnswer,
+    BlockItems,
+    Items,
+    Leaf,
+    Mark,
+)
 from path_coverage.source_file import File
-from sources import DRAIN, FIRST_PAID_OPENING
+from sources import DRAIN, FIRST_PAID_OPENING, SIZE_OF_N_OPENING
 
 SOURCE = (
     "def f(a, b, c, p, q):\n"
@@ -57,10 +63,14 @@ def _rewritten(source, mode="monitoring"):
     source, the file k.py, with the records mode inserts. The recorder
     takes its calls as made from the test calling this, as one calling
     record itself makes them; _ran takes them from the code it runs."""
-    found = source_map.Source(File.of("k.py", source),scopes.whole(source))
+    found = source_map.Source(File.of("k.py", source), scopes.whole(source))
     recorder = inserted_records.Recorder(Evaluations())
     recorder.calls_from(sys._getframe(1).f_code)
-    return inserted_records.rewrite(ast.parse(source), found, recorder, mode), recorder, found
+    return (
+        inserted_records.rewrite(ast.parse(source), found, recorder, mode),
+        recorder,
+        found,
+    )
 
 
 def _ran(tree, recorder):
@@ -84,7 +94,10 @@ def test_4a8c2e11():
     A not tests only its operand's truth, so order.paid's call gives back
     its truth. The and's value is only returned, so the truth of its last
     leaf, order.packed, decides nothing, and it is not wrapped."""
-    tree, recorder, found = _rewritten("def ready(order):\n    return not (order.paid and order.packed)\n", "rewrite")
+    tree, recorder, found = _rewritten(
+        "def ready(order):\n    return not (order.paid and order.packed)\n",
+        "rewrite",
+    )
     assert ast.unparse(tree) == (
         "def ready(order):\n"
         "    __path_coverage__(2)\n"
@@ -103,7 +116,9 @@ def test_4a8c2e12():
     """Example: size, a match whose last case is case _, in rewrite mode.
     A match whose last pattern matches anything is never left with no case
     taken, so no record follows it to say none was."""
-    source = "def size(n):\n    match n:\n        case 0:\n            return 'none'\n        case _:\n            return 'some'\n"
+    source = SIZE_OF_N_OPENING + (
+        "        case _:\n            return 'some'\n"
+    )
     tree, recorder, found = _rewritten(source, "rewrite")
     assert ast.unparse(tree) == (
         "def size(n):\n"
@@ -153,11 +168,18 @@ def test_4a8c2e13():
         ),
     }
     for first, (text, counts) in expected.items():
-        tree, recorder, found = _rewritten(f"def todo(order):\n    {first}\n    return order.paid or order.free\n", "rewrite")
+        tree, recorder, found = _rewritten(
+            "def todo(order):\n"
+            f"    {first}\n"
+            "    return order.paid or order.free\n",
+            "rewrite",
+        )
         assert ast.unparse(tree) == text
         shape = found.shapes["k.py:3:22"]
         assert recorder.records == [
-            Leaf((Outcome(shape, 0, False),), (Outcome(shape, 0, True),), False),
+            Leaf(
+                (Outcome(shape, 0, False),), (Outcome(shape, 0, True),), False
+            ),
             *(Mark((count,)) for count in counts),
             Mark((Enter("k.py:1:0"),)),
         ]
@@ -205,12 +227,18 @@ def test_4a8c2e03():
     one that is a conditional expression, the if's predicate, as Python
     compiles a literal, or a literal arm, to no test. A literal that is
     no leaf, eg the arm True or the 1 returned, is not wrapped."""
-    tree, recorder, found = _rewritten("def f(a, b):\n    if a if b else True:\n        return 1\n    while (0 and a) or b: break\n")
+    tree, recorder, found = _rewritten(
+        "def f(a, b):\n"
+        "    if a if b else True:\n"
+        "        return 1\n"
+        "    while (0 and a) or b: break\n"
+    )
     assert ast.unparse(tree) == (
         "def f(a, b):\n"
         "    if __path_coverage__(0, a if b else True):\n"
         "        return 1\n"
-        "    while __path_coverage__(1, 0) and __path_coverage__(2, a) or __path_coverage__(3, b):\n"
+        "    while __path_coverage__(1, 0) and __path_coverage__(2, a)"
+        " or __path_coverage__(3, b):\n"
         "        break"
     )
     predicate, values = found.shapes["k.py:2:4"], found.shapes["k.py:4:20"]
@@ -254,7 +282,10 @@ def test_4a8c2e16():
     The while's test is tested once, as plain Python tests it: the call
     recording its passes tests it, and gives back the truth for the while
     to test."""
-    tree, recorder, _ = _rewritten("def drain(queue):\n    while queue:\n        return 1\n    return 0\n", "rewrite")
+    tree, recorder, _ = _rewritten(
+        "def drain(queue):\n    while queue:\n        return 1\n    return 0\n",
+        "rewrite",
+    )
     namespace = _ran(tree, recorder)
     queue = _Flag()
     assert namespace["drain"](queue) == 1
@@ -268,17 +299,47 @@ def test_4a8c2e16():
         ("def f(flag):\n    while flag:\n        return 1\n    return 0\n", 0),
         ("def f(flag):\n    return 1 if flag else 0\n", 0),
         ("def f(flag):\n    return [1 for each in [flag] if each]\n", 0),
-        ("def f(flag):\n    match 1:\n        case 1 if flag:\n            return 1\n    return 0\n", 0),
+        (
+            "def f(flag):\n"
+            "    match 1:\n"
+            "        case 1 if flag:\n"
+            "            return 1\n"
+            "    return 0\n",
+            0,
+        ),
         ("def f(flag):\n    if not flag:\n        return 0\n    return 1\n", 0),
         ("def f(flag):\n    return any(each for each in [flag])\n", 0),
         ("def f(flag):\n    return all(each for each in [flag])\n", 0),
-        ("def f(flag):\n    if flag or 0:\n        return 1\n    return 0\n", 0),
-        ("def f(flag):\n    if (seen := flag):\n        return seen\n    return 0\n", 0),
+        (
+            "def f(flag):\n    if flag or 0:\n        return 1\n    return 0\n",
+            0,
+        ),
+        (
+            "def f(flag):\n"
+            "    if (seen := flag):\n"
+            "        return seen\n"
+            "    return 0\n",
+            0,
+        ),
         ("def f(flag):\n    return any(each or 0 for each in [flag])\n", 1),
         ("def f(flag):\n    return any(each and 1 for each in [flag])\n", 1),
         ("def f(flag):\n    return flag or 0\n", 1),
     ],
-    ids=["if", "while", "ternary", "filter", "guard", "not", "any", "all", "if-or", "walrus", "any-or", "any-and", "value"],
+    ids=[
+        "if",
+        "while",
+        "ternary",
+        "filter",
+        "guard",
+        "not",
+        "any",
+        "all",
+        "if-or",
+        "walrus",
+        "any-or",
+        "any-and",
+        "value",
+    ],
 )
 def test_4a8c2e17(source, extra):
     """Example: f, testing the truth of flag, a value counting truth
@@ -315,7 +376,8 @@ def test_4a8c2e05():
         "    __path_coverage__(6)\n"
         "    for order in __path_coverage__(4, orders):\n"
         "        __path_coverage__(5)\n"
-        "        if __path_coverage__(2, __path_coverage__(0, user.member) and __path_coverage__(1, order.paid)):\n"
+        "        if __path_coverage__(2, __path_coverage__(0, user.member)"
+        " and __path_coverage__(1, order.paid)):\n"
         "            __path_coverage__(3)\n"
         "            return 5\n"
         "    __path_coverage__(7)\n"
@@ -325,7 +387,11 @@ def test_4a8c2e05():
     assert recorder.records == [
         Leaf((Outcome(both, 0, False),), (Outcome(both, 0, True),), True),
         Leaf((Outcome(both, 1, False),), (Outcome(both, 1, True),), True),
-        Leaf((Outcome(predicate, 0, False),), (Outcome(predicate, 0, True),), True),
+        Leaf(
+            (Outcome(predicate, 0, False),),
+            (Outcome(predicate, 0, True),),
+            True,
+        ),
         Mark((Reach("k.py:5:12"),)),
         Items((Pass("k.py:3:4"),), (Exhausted("k.py:3:4"),)),
         Mark((Count("k.py:4:8"),)),
@@ -344,7 +410,11 @@ def test_4a8c2e06():
     _, recorder, _ = _rewritten(FEE, "rewrite")
     assert list(recorder.record(4, ["o1", "o2"])) == ["o1", "o2"]
     passed, exhausted = (Pass("k.py:3:4"),), (Exhausted("k.py:3:4"),)
-    assert recorder.evaluations.log == [(_here(), passed), (_here(), passed), (_here(), exhausted)]
+    assert recorder.evaluations.log == [
+        (_here(), passed),
+        (_here(), passed),
+        (_here(), exhausted),
+    ]
 
 
 SIZE = (
@@ -383,7 +453,11 @@ def test_4a8c2e08():
     matched = Matched(shape, 1, (0,))
     assert recorder.records[1:3] + recorder.records[4:7] == [
         Mark((Matched(shape, 0, ()),)),
-        Leaf((matched, Outcome(shape, 2, False)), (matched, Outcome(shape, 2, True)), True),
+        Leaf(
+            (matched, Outcome(shape, 2, False)),
+            (matched, Outcome(shape, 2, True)),
+            True,
+        ),
         Mark((Opened(shape),)),
         Mark((Count("k.py:2:4"),)),
         Mark((Unmatched(shape, (0, 1)),)),
@@ -395,7 +469,9 @@ def test_4a8c2e09():
     It gives back the subject unchanged, having opened the match."""
     _, recorder, found = _rewritten(SIZE, "rewrite")
     assert recorder.record(4, 3) == 3
-    assert recorder.evaluations.log == [(_here(), (Opened(found.shapes["k.py:2:4"]),))]
+    assert recorder.evaluations.log == [
+        (_here(), (Opened(found.shapes["k.py:2:4"]),))
+    ]
 
 
 LATE = "def late(orders):\n    return any(o.late for o in orders)\n"
@@ -408,18 +484,25 @@ def test_4a8c2e14():
     a call as its first iterable is wrapped beginning it and giving each
     item, as any other element and iterable are. A call as its filter is
     no part of the block call, so is wrapped only as a leaf."""
-    source = "def late(orders):\n    return any(overdue(o) for o in pending(orders) if is_open(o))\n"
+    source = (
+        "def late(orders):\n"
+        "    return any(overdue(o) for o in pending(orders) if is_open(o))\n"
+    )
     tree, recorder, found = _rewritten(source, "rewrite")
     assert ast.unparse(tree) == (
         "def late(orders):\n"
         "    __path_coverage__(5)\n"
         "    __path_coverage__(4)\n"
         "    return __path_coverage__(3, any((__path_coverage__(2, overdue(o))"
-        " for o in __path_coverage__(0, pending(orders)) if __path_coverage__(1, is_open(o)))))"
+        " for o in __path_coverage__(0, pending(orders))"
+        " if __path_coverage__(1, is_open(o)))))"
     )
     shape = found.shapes["k.py:2:11"]
     blocks = [recorder.records[0], *recorder.records[2:4]]
-    assert (blocks, type(recorder.records[1])) == ([BlockItems(shape), BlockAnswer(shape), Mark((End(shape),))], Leaf)
+    assert (blocks, type(recorder.records[1])) == (
+        [BlockItems(shape), BlockAnswer(shape), Mark((End(shape),))],
+        Leaf,
+    )
 
 
 def test_4a8c2e15():
@@ -435,7 +518,10 @@ def test_4a8c2e15():
         "    return sum(price(o) for o in pending)\n"
     )
     tree, recorder, _ = _rewritten(source, "rewrite")
-    assert (ast.unparse(tree), [type(record) for record in recorder.records]) == (
+    assert (
+        ast.unparse(tree),
+        [type(record) for record in recorder.records],
+    ) == (
         "def total(orders):\n"
         "    __path_coverage__(2)\n"
         "    __path_coverage__(0)\n"
@@ -457,10 +543,15 @@ def test_4a8c2e0a():
         "def late(orders):\n"
         "    __path_coverage__(4)\n"
         "    __path_coverage__(3)\n"
-        "    return __path_coverage__(2, any((__path_coverage__(1, o.late) for o in __path_coverage__(0, orders))))"
+        "    return __path_coverage__(2, any((__path_coverage__(1, o.late)"
+        " for o in __path_coverage__(0, orders))))"
     )
     shape = found.shapes["k.py:2:11"]
-    assert recorder.records[:3] == [BlockItems(shape), BlockAnswer(shape), Mark((End(shape),))]
+    assert recorder.records[:3] == [
+        BlockItems(shape),
+        BlockAnswer(shape),
+        Mark((End(shape),)),
+    ]
 
 
 def test_4a8c2e0b():
@@ -471,7 +562,9 @@ def test_4a8c2e0b():
     by the iterable's, made there; each answer by the frame that resumed
     the generator; and the end by the call's."""
     _, recorder, found = _rewritten(LATE, "rewrite")
-    items = recorder.record(0, [SimpleNamespace(late=True), SimpleNamespace(late=False)])
+    items = recorder.record(
+        0, [SimpleNamespace(late=True), SimpleNamespace(late=False)]
+    )
     answers = (recorder.record(1, order.late) for order in items)
     assert recorder.record(2, next(answers)) is True
     shape = found.shapes["k.py:2:11"]
@@ -488,10 +581,17 @@ def test_4a8c2e0c():
     Code on no kept line gets no record: first_paid runs as plain Python,
     no entry, no reach and no pass of its loop recorded."""
     source = FIRST_PAID_OPENING + "    return None\n"
-    found = source_map.Source(File.of("k.py", source),scopes.lines(source, "paid"))
+    found = source_map.Source(
+        File.of("k.py", source), scopes.lines(source, "paid")
+    )
     recorder = inserted_records.Recorder(Evaluations())
-    tree = inserted_records.rewrite(ast.parse(source), found, recorder, "rewrite")
-    assert ast.unparse(tree).split("\n\n")[1] == ast.unparse(ast.parse(source)).split("\n\n")[1]
+    tree = inserted_records.rewrite(
+        ast.parse(source), found, recorder, "rewrite"
+    )
+    assert (
+        ast.unparse(tree).split("\n\n")[1]
+        == ast.unparse(ast.parse(source)).split("\n\n")[1]
+    )
 
 
 def test_4a8c2e0d():
@@ -563,7 +663,8 @@ def test_4a8c2e0f():
         "    __path_coverage__(8)\n"
         "    __path_coverage__(6)\n"
         "    taken = 0\n"
-        "    while __path_coverage__(4, __path_coverage__(0, queue) and __path_coverage__(1, taken < limit)):\n"
+        "    while __path_coverage__(4, __path_coverage__(0, queue)"
+        " and __path_coverage__(1, taken < limit)):\n"
         "        __path_coverage__(5)\n"
         "        if __path_coverage__(2, queue.pop()):\n"
         "            __path_coverage__(3)\n"
@@ -573,16 +674,35 @@ def test_4a8c2e0f():
     )
     namespace = _ran(tree, recorder)
     evaluations = recorder.evaluations
-    evaluations.loops.update(source_map.Source(File.of("k.py", DRAIN),scopes.whole(DRAIN)).loops)
-    evaluations.repeats.update(source_map.Source(File.of("k.py", DRAIN),scopes.whole(DRAIN)).repeats)
+    evaluations.loops.update(
+        source_map.Source(File.of("k.py", DRAIN), scopes.whole(DRAIN)).loops
+    )
+    evaluations.repeats.update(
+        source_map.Source(File.of("k.py", DRAIN), scopes.whole(DRAIN)).repeats
+    )
     assert [namespace["drain"]([1, 2], 5), namespace["drain"]([], 5)] == [2, 0]
     evaluations.flush()
     evaluations.close()
-    possible = method_machine.ways(File.of("k.py", DRAIN), loops=True)["k.py:1:0"]["possible"]
-    taken = [witnessed for way in evaluations.ways["k.py:1:0"] for witnessed in method_machine.witnessed(way, loops=True)]
+    possible = method_machine.ways(File.of("k.py", DRAIN), loops=True)[
+        "k.py:1:0"
+    ]["possible"]
+    taken = [
+        witnessed
+        for way in evaluations.ways["k.py:1:0"]
+        for witnessed in method_machine.witnessed(way, loops=True)
+    ]
     assert sorted(taken) == [
-        (("k.py:3:16", (False, None)), ("k.py:3:4", ("0 items",)), ("k.py:6:4",)),
-        (("k.py:3:16", (True, True)), ("k.py:3:4", ("1+ items",)), ("k.py:4:8", (True,)), ("k.py:6:4",)),
+        (
+            ("k.py:3:16", (False, None)),
+            ("k.py:3:4", ("0 items",)),
+            ("k.py:6:4",),
+        ),
+        (
+            ("k.py:3:16", (True, True)),
+            ("k.py:3:4", ("1+ items",)),
+            ("k.py:4:8", (True,)),
+            ("k.py:6:4",),
+        ),
     ]
     assert set(taken) <= set(possible)
 
@@ -600,6 +720,12 @@ def test_4a8c2e10():
     A leaf in a conditional expression's arm is tested as that expression
     is: the while tests only its truth, so a's and b's calls give back
     their truth, as c's does, c being the expression's own test."""
-    _, recorder, _ = _rewritten("def f(a, b, c, d):\n    while (a or b) if c else d: break\n", "rewrite")
-    leaves = [record for record in recorder.records if isinstance(record, Leaf) and isinstance(record.truthy[0], Outcome)]
+    _, recorder, _ = _rewritten(
+        "def f(a, b, c, d):\n    while (a or b) if c else d: break\n", "rewrite"
+    )
+    leaves = [
+        record
+        for record in recorder.records
+        if isinstance(record, Leaf) and isinstance(record.truthy[0], Outcome)
+    ]
     assert [leaf.tested for leaf in leaves] == [True, True, True]

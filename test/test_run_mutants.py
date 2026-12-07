@@ -12,7 +12,9 @@ SPEC.loader.exec_module(run_mutants)
 
 # Two mutants' keys, as mutmut names them and bin/plan_mutants.py plans them.
 ADD_MUTANT = "path_coverage.tally.x_add__mutmut_3"
-TOTAL_MUTANT = "path_coverage.tally.x{0}Tally{0}total__mutmut_1".format(chr(0x01C1))
+TOTAL_MUTANT = "path_coverage.tally.x{0}Tally{0}total__mutmut_1".format(
+    chr(0x01C1)
+)
 
 
 def test_5d29a701(tmp_path):
@@ -30,7 +32,10 @@ def test_5d29a702(tmp_path):
     run = run_mutants.RunDirectory.fresh(tmp_path)
     run.record(ADD_MUTANT, 1)
     run.record(TOTAL_MUTANT, 0)
-    assert run_mutants.RunDirectory(run.path).recorded() == {ADD_MUTANT: 1, TOTAL_MUTANT: 0}
+    assert run_mutants.RunDirectory(run.path).recorded() == {
+        ADD_MUTANT: 1,
+        TOTAL_MUTANT: 0,
+    }
 
 
 def test_5d29a703(tmp_path):
@@ -55,7 +60,9 @@ def test_5d29a704(tmp_path):
     run = run_mutants.RunDirectory.fresh(tmp_path)
     logs = [run.log(ADD_MUTANT), run.log(TOTAL_MUTANT)]
     assert logs[0] != logs[1]
-    assert all(log.parent.is_dir() and log.is_relative_to(run.path) for log in logs)
+    assert all(
+        log.parent.is_dir() and log.is_relative_to(run.path) for log in logs
+    )
 
 
 def test_5d29a707(tmp_path, monkeypatch):
@@ -102,9 +109,24 @@ def test_5d29a709(tmp_path):
     assert run.pending(["clean"]) == ["clean"]
 
 
-ADD_NONE = "src/path_coverage/tally.py: add\n-    if counted is None:\n+    if counted is not None:"
-TOTAL_NONE = "src/path_coverage/tally.py: Tally.total\n-        return sum(self.by_test.values())\n+        return sum(None)"
-ADD_ZERO = "src/path_coverage/tally.py: add\n-    counted.add(test, 1)\n+    counted.add(test, 0)"
+def _tally_mutant(name, removed, added):
+    """The finding text of a mutant of tally.py's function name, as the
+    run prints it: its file and function, then its removed line and the
+    line added in its place."""
+    return f"src/path_coverage/tally.py: {name}\n-{removed}\n+{added}"
+
+
+ADD_NONE = _tally_mutant(
+    "add", "    if counted is None:", "    if counted is not None:"
+)
+TOTAL_NONE = _tally_mutant(
+    "Tally.total",
+    "        return sum(self.by_test.values())",
+    "        return sum(None)",
+)
+ADD_ZERO = _tally_mutant(
+    "add", "    counted.add(test, 1)", "    counted.add(test, 0)"
+)
 
 
 def test_5d29a70b():
@@ -115,7 +137,9 @@ def test_5d29a70b():
     change in one function. A survivor beyond the baseline is new; a
     baseline entry beyond the survivors is stale, killed now, and must
     leave the baseline, so the baseline names exactly what survives."""
-    new, stale = run_mutants.against_baseline([ADD_NONE, TOTAL_NONE, ADD_NONE], [ADD_NONE, ADD_ZERO])
+    new, stale = run_mutants.against_baseline(
+        [ADD_NONE, TOTAL_NONE, ADD_NONE], [ADD_NONE, ADD_ZERO]
+    )
     assert (new, stale) == ([ADD_NONE, TOTAL_NONE], [ADD_ZERO])
 
 
@@ -126,7 +150,9 @@ def test_5d29a70c():
     from mutmut.stats import status_by_exit_code
 
     statuses = {*status_by_exit_code.values(), "no tests", "harness failed"}
-    assert {each for each in statuses if not run_mutants.fails(each)} == {"killed"}
+    assert {each for each in statuses if not run_mutants.fails(each)} == {
+        "killed"
+    }
     assert run_mutants.fails("timeout")
 
 

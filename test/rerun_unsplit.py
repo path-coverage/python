@@ -22,7 +22,10 @@ def pytest_runtest_protocol(item, nextitem):
     the test is run."""
     hook = item.ihook
     hook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
-    reports = runs_with_each_version(lambda: runtestprotocol(item, nextitem=nextitem, log=False), UNPROVEN_SPLITS)
+    reports = runs_with_each_version(
+        lambda: runtestprotocol(item, nextitem=nextitem, log=False),
+        UNPROVEN_SPLITS,
+    )
     for report in reports:
         hook.pytest_runtest_logreport(report=report)
     hook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)

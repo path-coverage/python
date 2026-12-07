@@ -48,5 +48,7 @@ def test_4b7e2a07():
 def test_4b7e2a08():
     """A line inside no statement is refused, naming the file and line, as
     no mutant can change one and a caller asking for it has lost track."""
-    with pytest.raises(ValueError, match=r"src/path_coverage/tally.py:7 is in no statement"):
+    with pytest.raises(
+        ValueError, match=r"src/path_coverage/tally.py:7 is in no statement"
+    ):
         reached_by(REPORT, PATH, SOURCE, [7])

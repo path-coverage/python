@@ -23,13 +23,29 @@ def lines(flows, texts, parents):
         if "taken" not in flow:
             continue
         if "gaps" not in flow:
-            out += [f"{where} has {flow['ways']} paths, more than --max-paths allows.", TOO_MANY]
+            out += [
+                f"{where} has {flow['ways']} paths,"
+                " more than --max-paths allows.",
+                TOO_MANY,
+            ]
             continue
         decisions = {row["at"]: row["decision"] for row in flow["rows"]}
-        named = functools.partial(_choices, decisions=decisions, texts=texts, parents=parents)
+        named = functools.partial(
+            _choices, decisions=decisions, texts=texts, parents=parents
+        )
         gaps, taken = flow["gaps"], flow["impossible_taken"]
-        out += _section(f"{where} has {_paths(len(gaps), 'untested ')}.", UNTESTED, gaps, named)
-        out += _section(f"{where} took {_paths(len(taken), '')} declared impossible.", DECLARED, taken, named)
+        out += _section(
+            f"{where} has {_paths(len(gaps), 'untested ')}.",
+            UNTESTED,
+            gaps,
+            named,
+        )
+        out += _section(
+            f"{where} took {_paths(len(taken), '')} declared impossible.",
+            DECLARED,
+            taken,
+            named,
+        )
     return out
 
 
@@ -46,7 +62,11 @@ def _section(heading, instruction, ways, named):
     named gives them; no lines at all when ways is empty."""
     if not ways:
         return []
-    return [heading, instruction, *(f"  {number}. {named(way)}" for number, way in enumerate(ways, 1))]
+    return [
+        heading,
+        instruction,
+        *(f"  {number}. {named(way)}" for number, way in enumerate(ways, 1)),
+    ]
 
 
 def _paths(count, kind):
@@ -60,7 +80,9 @@ def _choices(gap, decisions, texts, parents):
     them; each loop, a step at no row, by its line and how many items it
     ran. A step with no choice is left out."""
     stepped = [step for step in gap if "path" in step]
-    chosen = [decisions[step["at"]] for step in stepped if step["at"] in decisions]
+    chosen = [
+        decisions[step["at"]] for step in stepped if step["at"] in decisions
+    ]
     implied = {parents[decision] for decision in chosen if decision in parents}
     return ", then ".join(
         _choice(step, decisions, texts)
@@ -74,7 +96,9 @@ def _choice(step, decisions, texts):
     a loop's items."""
     line, _ = naming.place_parts(step["at"])
     if step["at"] in decisions:
-        return f"line {line} {steps(step['path'], texts[decisions[step['at']]])}"
+        return (
+            f"line {line} {steps(step['path'], texts[decisions[step['at']]])}"
+        )
     else:
         return f"line {line} loop: {step['path'][0]}"
 

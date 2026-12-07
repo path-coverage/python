@@ -8,7 +8,10 @@ def of(paths, files):
     ["line:col", "line:col"] span, so a tool can recover each leaf exactly.
     files is {path: source_file.File}."""
     spans = _each_decision(files, _spans)
-    return {decision: {"leaves": spans[decision], "taken": taken} for decision, taken in paths.items()}
+    return {
+        decision: {"leaves": spans[decision], "taken": taken}
+        for decision, taken in paths.items()
+    }
 
 
 def texts(files):
@@ -29,7 +32,10 @@ def _each_decision(files, of_leaf):
 def _spans(file, leaf):
     """leaf's ["line:col", "line:col"] in file, each column counted in
     characters from 0, as decision names count them."""
-    return [file.columns.place(leaf.line, leaf.col), file.columns.place(leaf.end_line, leaf.end_col)]
+    return [
+        file.columns.place(leaf.line, leaf.col),
+        file.columns.place(leaf.end_line, leaf.end_col),
+    ]
 
 
 def _segment(source, leaf):
@@ -43,5 +49,9 @@ def segment(source, line, col, end_line, end_col):
     lines = source.encode().splitlines(keepends=True)
     if line == end_line:
         return lines[line - 1][col:end_col].decode()
-    parts = [lines[line - 1][col:], *lines[line : end_line - 1], lines[end_line - 1][:end_col]]
+    parts = [
+        lines[line - 1][col:],
+        *lines[line : end_line - 1],
+        lines[end_line - 1][:end_col],
+    ]
     return b"".join(parts).decode()

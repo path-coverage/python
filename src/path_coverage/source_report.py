@@ -20,20 +20,32 @@ def of(files, paths, flows, groups):
     headed by its row's top."""
     rows = [row for flow in flows.values() for row in flow["rows"]]
     tops = {row["decision"]: row["top"] for row in rows}
-    shown = {path: _file(file.text, file.decisions, paths, tops) for path, file in files.items()}
+    shown = {
+        path: _file(file.text, file.decisions, paths, tops)
+        for path, file in files.items()
+    }
     return {
         "$schema": SCHEMA_URL,
         "schema": SCHEMA,
         "ignored": [],
-        "groups": {name: [path for path in shown if summary.matches(path, globs)] for name, globs in (groups or {}).items()},
-        "labels": {top: code_tokens.label_code(top) for top in dict.fromkeys(row["top"] for row in rows)},
+        "groups": {
+            name: [path for path in shown if summary.matches(path, globs)]
+            for name, globs in (groups or {}).items()
+        },
+        "labels": {
+            top: code_tokens.label_code(top)
+            for top in dict.fromkeys(row["top"] for row in rows)
+        },
         "files": shown,
     }
 
 
 def _file(source, decisions, paths, tops):
     """One file's lines and decisions."""
-    shown = {name: decision(source, decisions, name, paths[name], tops[name]) for name in decisions}
+    shown = {
+        name: decision(source, decisions, name, paths[name], tops[name])
+        for name in decisions
+    }
     return {"lines": lines(source), "decisions": shown}
 
 
@@ -57,8 +69,16 @@ def decision(source, decisions, name, paths, top):
 def _fold(source, condition, paths, top):
     """The rows of condition's fold, headed by top, its decision row with no
     counts."""
-    tree = decision_tree.node(source, condition, [taken["path"] for taken in paths])
+    tree = decision_tree.node(
+        source, condition, [taken["path"] for taken in paths]
+    )
     located = decision_locations.located(source, condition, tree)
     else_at = decision_locations.else_at(source, condition)
-    own, *rest = fold_rows.rows({**located, "counts": None, "else_at": else_at, "label": top}, code_tokens.colours(source))
-    return [{key: value for key, value in own.items() if key != "counts"}, *rest]
+    own, *rest = fold_rows.rows(
+        {**located, "counts": None, "else_at": else_at, "label": top},
+        code_tokens.colours(source),
+    )
+    return [
+        {key: value for key, value in own.items() if key != "counts"},
+        *rest,
+    ]

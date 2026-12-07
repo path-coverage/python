@@ -11,7 +11,9 @@ def measured_run(instrument, source, calls, path="k.py"):
     has been handed the module's namespace to call what it defines, every
     event rebuilt and every open run closed."""
     evaluations = Evaluations()
-    code, record = instrument(source, path, path, evaluations, monitor.compiled, scopes.whole(source))
+    code, record = instrument(
+        source, path, path, evaluations, monitor.compiled, scopes.whole(source)
+    )
     namespace = {inserted_records.NAME: record}
     exec(code, namespace)  # noqa: S102 - running the measured code is the point
     calls(namespace)

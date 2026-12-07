@@ -41,7 +41,9 @@ CLIENT_TIMEOUT = 5
 # directory, so a report sent now could be saved.
 PROBES = {
     "/alive": lambda directory: True,
-    "/ready": lambda directory: directory.is_dir() and os.access(directory, os.W_OK),
+    "/ready": lambda directory: (
+        directory.is_dir() and os.access(directory, os.W_OK)
+    ),
 }
 
 
@@ -83,7 +85,9 @@ def _receive(client, directory, name):
     method, _, rest = headers[0].partition(" ")
     probe = PROBES.get(rest.split(" ")[0]) if method == "GET" else None
     if probe:
-        _reply(client, "200 OK" if probe(directory) else "503 Service Unavailable")
+        _reply(
+            client, "200 OK" if probe(directory) else "503 Service Unavailable"
+        )
         return False
     else:
         return _answer(client, reader, headers, directory / name)
@@ -96,7 +100,8 @@ def _answer(client, reader, headers, path):
     died mid-send, is answered 400 and not saved. A save that fails is
     answered 500. Returns whether it was saved."""
     length = sum(
-        int(value) for name, _, value in (h.partition(":") for h in headers[1:])
+        int(value)
+        for name, _, value in (h.partition(":") for h in headers[1:])
         if name.strip().lower() == "content-length"
     )
     body = reader.read(length)

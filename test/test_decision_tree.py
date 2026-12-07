@@ -6,12 +6,15 @@ from tallies import untested
 
 
 def _tree(source, counts, decision=None):
-    """The tree of the decision named decision in source, or of its one decision when
-    none is named. Its possible paths are taken counts times each, in possible
-    order."""
+    """The tree of the decision named decision in source, or of its one
+    decision when none is named. Its possible paths are taken counts times
+    each, in possible order."""
     found = decisions(source, "k.py")
     [condition] = [found[decision]] if decision else found.values()
-    paths = [{"path": path, "tests": untested(count)} for path, count in zip(possible(condition), counts)]
+    paths = [
+        {"path": path, "tests": untested(count)}
+        for path, count in zip(possible(condition), counts)
+    ]
     return tree_of(source, condition, paths)
 
 
@@ -27,7 +30,16 @@ def test_1a6c3e04():
         "counts": [0, 0, 1, 1, 1],
         "cells": [True, True, False, False, False],
         "operands": [
-            {"text": "orders", "cells": ["1 item", "2+ items", "0 items", "1 item", "2+ items"]},
+            {
+                "text": "orders",
+                "cells": [
+                    "1 item",
+                    "2+ items",
+                    "0 items",
+                    "1 item",
+                    "2+ items",
+                ],
+            },
             {"text": "o.late", "cells": [True, True, None, False, False]},
         ],
     }
@@ -59,7 +71,10 @@ def test_1a6c3e02():
     is plain, so its tree is None.
     The ternary's value on a path is its taken arm's, None for a plain
     arm."""
-    source = 'def kata(id):\n    while new(id) or len(id) == 6 if ok(id) else "no": break\n'
+    source = (
+        "def kata(id):\n"
+        '    while new(id) or len(id) == 6 if ok(id) else "no": break\n'
+    )
     tree = _tree(source, [1, 0, 2, 3])
     assert tree["counts"] == [0, 1, 2, 3]
     assert tree["cells"] == [True, True, False, None]
@@ -69,7 +84,13 @@ def test_1a6c3e02():
     assert then_arm["text"] == "new(id) or len(id) == 6"
     assert then_arm["cells"] == [True, True, True, False]
     assert then_arm["body"]["operator"] == "or"
-    assert else_arm == {"arm": "else", "text": '"no"', "leaving": None, "cells": [False, False, False, True], "body": None}
+    assert else_arm == {
+        "arm": "else",
+        "text": '"no"',
+        "leaving": None,
+        "cells": [False, False, False, True],
+        "body": None,
+    }
 
 
 def test_1a6c3e05():

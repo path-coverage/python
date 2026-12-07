@@ -19,7 +19,11 @@ def test_0d9b5501():
     span, even an or named at its keyword on its second line."""
     assert lines_of(File.of("src/model/flow.py", SOURCE)) == [
         {"number": 1, "text": "def can_attest(user, flow):", "span": None},
-        {"number": 2, "text": "    if user.active and user.admin:", "span": (2, 2)},
+        {
+            "number": 2,
+            "text": "    if user.active and user.admin:",
+            "span": (2, 2),
+        },
         {"number": 3, "text": "        return True", "span": None},
         {"number": 4, "text": "    while (", "span": None},
         {"number": 5, "text": "        flow.public", "span": (5, 6)},

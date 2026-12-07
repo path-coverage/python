@@ -1,4 +1,5 @@
 from path_coverage import manifest, decision_paths, source_report
+from sources import SIZE_OF_N_OPENING
 from tallies import untested
 
 
@@ -8,13 +9,8 @@ def test_7d61a401():
     The guarded case is a condition nested in the match, its pattern then
     its guard, so its fold row is placed at its code, from its pattern to
     its guard's end, as every other row of a fold is."""
-    source = (
-        "def size(n):\n"
-        "    match n:\n"
-        "        case 0:\n"
-        '            return "none"\n'
-        "        case count if count > 10:\n"
-        '            return "many"\n'
+    source = SIZE_OF_N_OPENING + (
+        '        case count if count > 10:\n            return "many"\n'
     )
     rows = _fold(source, "k.py:2:4", "match")
     [case] = [row for row in rows if row["kind"] == "subtree"]
@@ -28,15 +24,14 @@ def test_7d61a403():
     that else can open the fold, as hovering its if does. Its else arm
     returns, so it has a return row, placed at that return."""
     source = (
-        "def pick(a):\n"
-        "    if a:\n"
-        "        a = 2\n"
-        "    else:\n"
-        "        return 2\n"
+        "def pick(a):\n    if a:\n        a = 2\n    else:\n        return 2\n"
     )
     rows = _fold(source, "k.py:2:4", "if/else")
     [leaves] = [row for row in rows if row["kind"] == "leaves"]
-    assert rows[0]["label"] == {"text": "if/else", "tokens": [[0, 2, "k"], [3, 7, "k"]]}
+    assert rows[0]["label"] == {
+        "text": "if/else",
+        "tokens": [[0, 2, "k"], [3, 7, "k"]],
+    }
     assert [rows[0]["else"], leaves["at"]] == [[4, 4, 4, 8], [5, 8, 5, 16]]
 
 
@@ -58,7 +53,10 @@ def test_7d61a404():
         "    else:  # the rest\n"
         "        return 2\n"
     )
-    elses = [_fold(source, decision, "if")[0]["else"] for decision in ("k.py:2:4", "k.py:7:4")]
+    elses = [
+        _fold(source, decision, "if")[0]["else"]
+        for decision in ("k.py:2:4", "k.py:7:4")
+    ]
     assert elses == [None, None]
 
 
@@ -68,7 +66,9 @@ def test_7d61a405():
     operands, under the else arm whose row stands for the or."""
     source = "def pick(a, b, c):\n    while 1 if a else (b or c): break\n"
     rows = _fold(source, "k.py:2:12", "ternary")
-    placed = [(row["kind"], row["label"]["text"], row["at"]) for row in rows[1:]]
+    placed = [
+        (row["kind"], row["label"]["text"], row["at"]) for row in rows[1:]
+    ]
     assert placed == [
         ("operand", "a", [2, 15, 2, 16]),
         ("arm", "? 1", [2, 10, 2, 11]),
@@ -84,7 +84,10 @@ def test_7d61a406():
     its fold is its predicate, placed at its code."""
     source = "def active(users):\n    return [u for u in users if u.active]\n"
     rows = _fold(source, "k.py:2:29", "filter")
-    assert [(row["kind"], row["at"]) for row in rows] == [("decision", [2, 29, 2, 40]), ("operand", [2, 32, 2, 40])]
+    assert [(row["kind"], row["at"]) for row in rows] == [
+        ("decision", [2, 29, 2, 40]),
+        ("operand", [2, 32, 2, 40]),
+    ]
 
 
 def test_7d61a407():
@@ -99,5 +102,10 @@ def _fold(source, decision, top):
     source report has them, headed by top, a column for each of its
     possible paths."""
     decisions = manifest.decisions(source, "k.py")
-    paths = [{"path": path, "tests": untested(0)} for path in decision_paths.possible(decisions[decision])]
-    return source_report.decision(source, decisions, decision, paths, top)["fold"]
+    paths = [
+        {"path": path, "tests": untested(0)}
+        for path in decision_paths.possible(decisions[decision])
+    ]
+    return source_report.decision(source, decisions, decision, paths, top)[
+        "fold"
+    ]

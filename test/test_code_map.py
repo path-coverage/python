@@ -13,16 +13,29 @@ from sources import COPIED, FIRST_SMALL, KIND, SIZE
 def _said(action):
     """action as a tuple of its type's name then its fields, a Shape by its
     decision's name, so a test can read it."""
-    fields = [getattr(action, field.name) for field in dataclasses.fields(action)]
-    return (type(action).__name__, *[field.name if isinstance(field, Shape) else field for field in fields])
+    fields = [
+        getattr(action, field.name) for field in dataclasses.fields(action)
+    ]
+    return (
+        type(action).__name__,
+        *[
+            field.name if isinstance(field, Shape) else field
+            for field in fields
+        ],
+    )
 
 
 def _rewritten(source):
     """(the source_map.Source of source, the file k.py, its tree as
     path_coverage rewrites it before compiling, each leaf manifest.wrapped
     names wrapped)."""
-    found = source_map.Source(File.of("k.py", source),scopes.whole(source))
-    return found, inserted_records.rewrite(ast.parse(source), found, inserted_records.Recorder(Evaluations()), "monitoring")
+    found = source_map.Source(File.of("k.py", source), scopes.whole(source))
+    return found, inserted_records.rewrite(
+        ast.parse(source),
+        found,
+        inserted_records.Recorder(Evaluations()),
+        "monitoring",
+    )
 
 
 def _module(source):
@@ -34,14 +47,23 @@ def _tables(source):
     """{code name: Table} for each code object compiled from source, a file
     k.py, as code_map maps them."""
     module = _module(source)
-    return {code.co_name: table for code, table in code_map.tables(module, source_map.Source(File.of("k.py", source),scopes.whole(source))).items()}
+    return {
+        code.co_name: table
+        for code, table in code_map.tables(
+            module,
+            source_map.Source(File.of("k.py", source), scopes.whole(source)),
+        ).items()
+    }
 
 
 def _branches(table):
     """table's branches in offset order, each (its left actions, its right
     actions). Each action is as _said gives it."""
     return [
-        ([_said(a) for a in table.left[offset]], [_said(a) for a in table.right[offset][1]])
+        (
+            [_said(a) for a in table.left[offset]],
+            [_said(a) for a in table.right[offset][1]],
+        )
         for offset in sorted(table.left)
     ]
 
@@ -49,7 +71,10 @@ def _branches(table):
 def _marks(table):
     """table's instruction marks in offset order, each its actions as _said
     gives them."""
-    return [[_said(a) for a in actions] for _, actions in sorted(table.marks.items())]
+    return [
+        [_said(a) for a in actions]
+        for _, actions in sorted(table.marks.items())
+    ]
 
 
 FEE = (
@@ -72,9 +97,21 @@ def test_7b20d401():
     where it starts, as no step of fee's way."""
     fee = _tables(FEE)["fee"]
     assert _branches(fee) == [
-        ([("Outcome", "k.py:3:19", 0, True)], [("Outcome", "k.py:3:19", 0, False), ("Outcome", "k.py:3:4", 0, False)]),
-        ([("Outcome", "k.py:3:4", 0, True)], [("Outcome", "k.py:3:4", 0, False)]),
-        ([("Outcome", "k.py:5:4", 0, True)], [("Outcome", "k.py:5:4", 0, False)]),
+        (
+            [("Outcome", "k.py:3:19", 0, True)],
+            [
+                ("Outcome", "k.py:3:19", 0, False),
+                ("Outcome", "k.py:3:4", 0, False),
+            ],
+        ),
+        (
+            [("Outcome", "k.py:3:4", 0, True)],
+            [("Outcome", "k.py:3:4", 0, False)],
+        ),
+        (
+            [("Outcome", "k.py:5:4", 0, True)],
+            [("Outcome", "k.py:5:4", 0, False)],
+        ),
     ]
     assert _marks(fee) == [
         [("Count", "k.py:2:4")],
@@ -94,8 +131,14 @@ def test_7b20d402():
     take."""
     module = _module(FEE)
     fee = module.co_consts[0]
-    tables = code_map.tables(module, source_map.Source(File.of("k.py", FEE),scopes.whole(FEE)))
-    jump = next(ins for ins in dis.get_instructions(fee) if ins.opname.startswith("POP_JUMP"))
+    tables = code_map.tables(
+        module, source_map.Source(File.of("k.py", FEE), scopes.whole(FEE))
+    )
+    jump = next(
+        ins
+        for ins in dis.get_instructions(fee)
+        if ins.opname.startswith("POP_JUMP")
+    )
     assert tables[fee].right[jump.offset][0] == jump.argval
 
 
@@ -122,12 +165,30 @@ def test_7b20d403():
     from its first jump, as its value's own test tells the outcome once."""
     check = _tables(CHECK)["check"]
     assert _branches(check) == [
-        ([("Outcome", "k.py:2:4", 0, True)], [("Outcome", "k.py:2:4", 0, False)]),
-        ([("Outcome", "k.py:4:4", 0, True)], [("Outcome", "k.py:4:4", 0, False)]),
+        (
+            [("Outcome", "k.py:2:4", 0, True)],
+            [("Outcome", "k.py:2:4", 0, False)],
+        ),
+        (
+            [("Outcome", "k.py:4:4", 0, True)],
+            [("Outcome", "k.py:4:4", 0, False)],
+        ),
         ([], [("Outcome", "k.py:6:17", 0, False)]),
-        ([("Outcome", "k.py:6:17", 0, False)], [("Outcome", "k.py:6:17", 0, True), ("Outcome", "k.py:6:4", 0, True)]),
-        ([("Outcome", "k.py:6:4", 0, True)], [("Outcome", "k.py:6:4", 0, False)]),
-        ([("Outcome", "k.py:8:20", 0, False)], [("Outcome", "k.py:8:20", 0, True)]),
+        (
+            [("Outcome", "k.py:6:17", 0, False)],
+            [
+                ("Outcome", "k.py:6:17", 0, True),
+                ("Outcome", "k.py:6:4", 0, True),
+            ],
+        ),
+        (
+            [("Outcome", "k.py:6:4", 0, True)],
+            [("Outcome", "k.py:6:4", 0, False)],
+        ),
+        (
+            [("Outcome", "k.py:8:20", 0, False)],
+            [("Outcome", "k.py:8:20", 0, True)],
+        ),
     ]
 
 
@@ -148,12 +209,31 @@ def test_7b20d404():
     counted where it starts, the return too, its row a decision."""
     member = _tables(MEMBER)["member"]
     assert _branches(member) == [
-        ([("Outcome", "k.py:2:16", 0, True)], [("Outcome", "k.py:2:16", 0, False)]),
-        ([("Outcome", "k.py:3:20", 0, False)], [("Outcome", "k.py:3:20", 0, True)]),
-        ([("Outcome", "k.py:4:23", 0, True)], [("Outcome", "k.py:4:23", 0, False), ("Outcome", "k.py:4:13", 0, False)]),
-        ([("Outcome", "k.py:4:13", 0, True)], [("Outcome", "k.py:4:13", 0, False)]),
+        (
+            [("Outcome", "k.py:2:16", 0, True)],
+            [("Outcome", "k.py:2:16", 0, False)],
+        ),
+        (
+            [("Outcome", "k.py:3:20", 0, False)],
+            [("Outcome", "k.py:3:20", 0, True)],
+        ),
+        (
+            [("Outcome", "k.py:4:23", 0, True)],
+            [
+                ("Outcome", "k.py:4:23", 0, False),
+                ("Outcome", "k.py:4:13", 0, False),
+            ],
+        ),
+        (
+            [("Outcome", "k.py:4:13", 0, True)],
+            [("Outcome", "k.py:4:13", 0, False)],
+        ),
     ]
-    assert _marks(member) == [[("Count", "k.py:2:4")], [("Count", "k.py:3:4")], [("Count", "k.py:4:4")]]
+    assert _marks(member) == [
+        [("Count", "k.py:2:4")],
+        [("Count", "k.py:3:4")],
+        [("Count", "k.py:4:4")],
+    ]
 
 
 def test_7b20d406():
@@ -162,11 +242,24 @@ def test_7b20d406():
     counted by the calls around them. So their branches give only the
     outcomes of the leaves holding them: the ternary's test b's, and the
     second if's predicate's when 0 is false."""
-    f = _tables("def f(a, b):\n    if a if b else True:\n        return 1\n    if 0 and a:\n        return 2\n    return 3\n")["f"]
+    f = _tables(
+        "def f(a, b):\n"
+        "    if a if b else True:\n"
+        "        return 1\n"
+        "    if 0 and a:\n"
+        "        return 2\n"
+        "    return 3\n"
+    )["f"]
     assert _branches(f) == [
-        ([("Outcome", "k.py:2:9", 0, True)], [("Outcome", "k.py:2:9", 0, False)]),
+        (
+            [("Outcome", "k.py:2:9", 0, True)],
+            [("Outcome", "k.py:2:9", 0, False)],
+        ),
         ([], [("Outcome", "k.py:4:4", 0, False)]),
-        ([("Outcome", "k.py:4:4", 0, True)], [("Outcome", "k.py:4:4", 0, False)]),
+        (
+            [("Outcome", "k.py:4:4", 0, True)],
+            [("Outcome", "k.py:4:4", 0, False)],
+        ),
     ]
 
 
@@ -177,7 +270,12 @@ def test_7b20d407():
     branch gives the guard's outcome; no pattern's own branch gives
     anything."""
     size = _tables(SIZE)["size"]
-    assert _branches(size) == [([("Outcome", "k.py:2:4", 3, True)], [("Outcome", "k.py:2:4", 3, False)])]
+    assert _branches(size) == [
+        (
+            [("Outcome", "k.py:2:4", 3, True)],
+            [("Outcome", "k.py:2:4", 3, False)],
+        )
+    ]
     assert _marks(size) == [
         [("Count", "k.py:2:4")],
         [("Opened", "k.py:2:4")],
@@ -243,7 +341,10 @@ def test_7b20d409():
     assert _branches(tables["any_late"]) == [
         ([("Begin", "k.py:2:11")], []),
         ([("Item", "k.py:2:11")], [("End", "k.py:2:11")]),
-        ([("Answer", "k.py:2:11", False)], [("Answer", "k.py:2:11", True), ("End", "k.py:2:11")]),
+        (
+            [("Answer", "k.py:2:11", False)],
+            [("Answer", "k.py:2:11", True), ("End", "k.py:2:11")],
+        ),
     ]
     assert _branches(tables["<genexpr>"]) == []
 
@@ -255,12 +356,20 @@ def test_7b20d40b():
     POP_ITER after its END_FOR. Each is found there as well."""
     module = compile(LATE, "k.py", "exec")
     late = module.co_consts[0]
-    table = code_map.tables(module, source_map.Source(File.of("k.py", LATE),scopes.whole(LATE)))[late]
+    table = code_map.tables(
+        module, source_map.Source(File.of("k.py", LATE), scopes.whole(LATE))
+    )[late]
     listed = list(dis.get_instructions(late))
     after = {ins.offset: listed[at + 1] for at, ins in enumerate(listed[:-1])}
-    jumps = [offset for offset in sorted(table.left) if after[offset].opname == "NOT_TAKEN"]
+    jumps = [
+        offset
+        for offset in sorted(table.left)
+        if after[offset].opname == "NOT_TAKEN"
+    ]
     loop = next(ins for ins in listed if ins.opname == "FOR_ITER")
-    assert table.left_aliases == {after[offset].offset: offset for offset in jumps}
+    assert table.left_aliases == {
+        after[offset].offset: offset for offset in jumps
+    }
     assert table.right_aliases == {after[loop.argval].offset: loop.offset}
     assert after[loop.argval].opname == "POP_ITER"
     assert len(jumps) == 2
@@ -296,15 +405,35 @@ def test_7b20d40c():
     Each list comprehension, run in the function's frame, is a loop: its
     item given, a pass, its items done, its end."""
     tables = _tables(SHAPES)
-    assert _branches(tables["<genexpr>"]) == [([("Outcome", "k.py:2:36", 0, False)], [("Outcome", "k.py:2:36", 0, True)])]
+    assert _branches(tables["<genexpr>"]) == [
+        (
+            [("Outcome", "k.py:2:36", 0, False)],
+            [("Outcome", "k.py:2:36", 0, True)],
+        )
+    ]
     assert _branches(tables["shapes"]) == [
         ([("Pass", "k.py:3:27")], [("Exhausted", "k.py:3:27")]),
-        ([("Outcome", "k.py:3:18", 0, True)], [("Outcome", "k.py:3:18", 0, False)]),
-        ([("Outcome", "k.py:7:10", 0, True)], [("Outcome", "k.py:7:10", 0, False)]),
+        (
+            [("Outcome", "k.py:3:18", 0, True)],
+            [("Outcome", "k.py:3:18", 0, False)],
+        ),
+        (
+            [("Outcome", "k.py:7:10", 0, True)],
+            [("Outcome", "k.py:7:10", 0, False)],
+        ),
         ([("Pass", "k.py:10:18")], [("Exhausted", "k.py:10:18")]),
-        ([("Outcome", "k.py:10:36", 0, False)], [("Outcome", "k.py:10:36", 0, True)]),
-        ([("Outcome", "k.py:11:32", 0, True)], [("Outcome", "k.py:11:32", 0, False)]),
-        ([("Outcome", "k.py:12:19", 0, True)], [("Outcome", "k.py:12:19", 0, False)]),
+        (
+            [("Outcome", "k.py:10:36", 0, False)],
+            [("Outcome", "k.py:10:36", 0, True)],
+        ),
+        (
+            [("Outcome", "k.py:11:32", 0, True)],
+            [("Outcome", "k.py:11:32", 0, False)],
+        ),
+        (
+            [("Outcome", "k.py:12:19", 0, True)],
+            [("Outcome", "k.py:12:19", 0, False)],
+        ),
     ]
 
 
@@ -324,11 +453,17 @@ def test_7b20d410():
     iterable, and the key, which a dict's element starts with."""
     assert _branches(_tables(NESTED)["nested"]) == [
         ([("Pass", "k.py:2:17")], [("Exhausted", "k.py:2:17")]),
-        ([("Outcome", "k.py:2:50", 0, False)], [("Outcome", "k.py:2:50", 0, True)]),
+        (
+            [("Outcome", "k.py:2:50", 0, False)],
+            [("Outcome", "k.py:2:50", 0, True)],
+        ),
         ([("Pass", "k.py:2:33")], [("Exhausted", "k.py:2:33")]),
         ([("Pass", "k.py:2:56")], [("Exhausted", "k.py:2:56")]),
         ([("Pass", "k.py:3:30")], [("Exhausted", "k.py:3:30")]),
-        ([("Outcome", "k.py:3:18", 0, False)], [("Outcome", "k.py:3:18", 0, True)]),
+        (
+            [("Outcome", "k.py:3:18", 0, False)],
+            [("Outcome", "k.py:3:18", 0, True)],
+        ),
     ]
 
 
@@ -340,16 +475,29 @@ def test_7b20d411():
     source = "def test_total(tally):\n    assert tally.total() == 3\n"
     found, tree = _rewritten(source)
     rewrite_asserts(tree, source.encode())
-    tables = {code.co_name: table for code, table in code_map.tables(compile(tree, "k.py", "exec"), found).items()}
+    tables = {
+        code.co_name: table
+        for code, table in code_map.tables(
+            compile(tree, "k.py", "exec"), found
+        ).items()
+    }
     assert _branches(tables["test_total"]) == []
 
 
 def test_7b20d412():
     """Example: if x is not None. Python jumps past the if's body when x is
     None, so a jump that x is None is the test being false."""
-    source = "def present(x):\n    if x is not None:\n        return 1\n    return 2\n"
+    source = (
+        "def present(x):\n"
+        "    if x is not None:\n"
+        "        return 1\n"
+        "    return 2\n"
+    )
     assert _branches(_tables(source)["present"]) == [
-        ([("Outcome", "k.py:2:4", 0, True)], [("Outcome", "k.py:2:4", 0, False)]),
+        (
+            [("Outcome", "k.py:2:4", 0, True)],
+            [("Outcome", "k.py:2:4", 0, False)],
+        ),
     ]
 
 
@@ -357,11 +505,31 @@ def test_7b20d413():
     """Example: if a and b and c. An operand that is true decides the and
     only when it is the last; one that is false decides it false, the
     middle one as the first."""
-    source = "def all_three(a, b, c):\n    if a and b and c:\n        return 1\n    return 2\n"
+    source = (
+        "def all_three(a, b, c):\n"
+        "    if a and b and c:\n"
+        "        return 1\n"
+        "    return 2\n"
+    )
     assert _branches(_tables(source)["all_three"]) == [
-        ([("Outcome", "k.py:2:9", 0, True)], [("Outcome", "k.py:2:9", 0, False), ("Outcome", "k.py:2:4", 0, False)]),
-        ([("Outcome", "k.py:2:9", 1, True)], [("Outcome", "k.py:2:9", 1, False), ("Outcome", "k.py:2:4", 0, False)]),
-        ([("Outcome", "k.py:2:4", 0, True)], [("Outcome", "k.py:2:4", 0, False)]),
+        (
+            [("Outcome", "k.py:2:9", 0, True)],
+            [
+                ("Outcome", "k.py:2:9", 0, False),
+                ("Outcome", "k.py:2:4", 0, False),
+            ],
+        ),
+        (
+            [("Outcome", "k.py:2:9", 1, True)],
+            [
+                ("Outcome", "k.py:2:9", 1, False),
+                ("Outcome", "k.py:2:4", 0, False),
+            ],
+        ),
+        (
+            [("Outcome", "k.py:2:4", 0, True)],
+            [("Outcome", "k.py:2:4", 0, False)],
+        ),
     ]
 
 
@@ -369,7 +537,9 @@ def test_7b20d414():
     """Example: a match at a module's top level. The module's code, which no
     def or class makes, has the match's marks: where it opens and where
     each case is reached."""
-    source = "match k:\n    case 1:\n        x = 1\n    case _:\n        x = 2\n"
+    source = (
+        "match k:\n    case 1:\n        x = 1\n    case _:\n        x = 2\n"
+    )
     assert _marks(_tables(source)["<module>"]) == [
         [("Opened", "k.py:1:0")],
         [("Matched", "k.py:1:0", 0, ())],
@@ -432,10 +602,28 @@ def test_7b20d417():
     lambda; and one whose case body holds a generator expression.
     A lambda's or a generator expression's code is a scope of its own, so
     none of the match's marks is put in it; each stays in the module's."""
-    guarded = "match KIND:\n    case 1 if (lambda: FAST)():\n        RATE = 1\n    case _:\n        RATE = 2\n"
-    looped = "match KIND:\n    case 1:\n        RATE = next(x for x in [1, 2] if x)\n    case _:\n        RATE = 2\n"
-    found = [{name: len(table.marks) for name, table in _tables(source).items()} for source in (guarded, looped)]
-    assert found == [{"<module>": 3, "<lambda>": 0}, {"<module>": 3, "<genexpr>": 0}]
+    guarded = (
+        "match KIND:\n"
+        "    case 1 if (lambda: FAST)():\n"
+        "        RATE = 1\n"
+        "    case _:\n"
+        "        RATE = 2\n"
+    )
+    looped = (
+        "match KIND:\n"
+        "    case 1:\n"
+        "        RATE = next(x for x in [1, 2] if x)\n"
+        "    case _:\n"
+        "        RATE = 2\n"
+    )
+    found = [
+        {name: len(table.marks) for name, table in _tables(source).items()}
+        for source in (guarded, looped)
+    ]
+    assert found == [
+        {"<module>": 3, "<lambda>": 0},
+        {"<module>": 3, "<genexpr>": 0},
+    ]
 
 
 READY = (
@@ -452,7 +640,12 @@ def test_7b20d40d():
     Its one case matches anything but for its guard, whose outcome ends
     every evaluation, so no mark is needed where no case is taken."""
     ready = _tables(READY)["ready"]
-    assert _branches(ready) == [([("Outcome", "k.py:2:4", 1, True)], [("Outcome", "k.py:2:4", 1, False)])]
+    assert _branches(ready) == [
+        (
+            [("Outcome", "k.py:2:4", 1, True)],
+            [("Outcome", "k.py:2:4", 1, False)],
+        )
+    ]
     assert _marks(ready) == [*GUARDED_FIRST_CASE_MARKS, [("Reach", "k.py:5:4")]]
 
 
@@ -463,20 +656,33 @@ def test_7b20d40e():
     the case is reached, and its raise run, at each copy. The first case's
     body is reached once, though its if's false branch lands back inside
     it."""
-    marks = [action for actions in _marks(_tables(COPIED)["run"]) for action in actions]
-    assert [marks.count(action) for action in (
-        ("Matched", "k.py:2:4", 0, ()),
-        ("Matched", "k.py:2:4", 1, (0,)),
-        ("Reach", "k.py:4:19"),
-        ("Reach", "k.py:6:12"),
-        ("Reach", "k.py:7:4"),
-    )] == [1, 2, 1, 2, 1]
+    marks = [
+        action
+        for actions in _marks(_tables(COPIED)["run"])
+        for action in actions
+    ]
+    assert [
+        marks.count(action)
+        for action in (
+            ("Matched", "k.py:2:4", 0, ()),
+            ("Matched", "k.py:2:4", 1, (0,)),
+            ("Reach", "k.py:4:19"),
+            ("Reach", "k.py:6:12"),
+            ("Reach", "k.py:7:4"),
+        )
+    ] == [1, 2, 1, 2, 1]
 
 
 def test_7b20d40a():
     """Example: a decorated function, f, and a lambda.
     A function's entry is counted by its def's decision, decorators or
     not; a lambda's is not counted, as it has no flow."""
-    tables = _tables("import functools\n\n@functools.cache\ndef f(a):\n    return lambda: a\n")
+    tables = _tables(
+        "import functools\n"
+        "\n"
+        "@functools.cache\n"
+        "def f(a):\n"
+        "    return lambda: a\n"
+    )
     assert tables["f"].entry == "k.py:4:0"
     assert tables["<lambda>"].entry is None

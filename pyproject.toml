@@ -49,14 +49,21 @@ path_coverage = ["html/*"]
 
 [tool.ruff]
 target-version = "py314"
+# A line fits an 80-column terminal or a side-by-side diff unwrapped.
+line-length = 80
+
+[tool.ruff.format]
+# The projects' sources are fixtures whose lines and columns tests pin.
+exclude = ["test/projects"]
 
 [tool.ruff.lint]
-# Only rules whose hits are almost always real bugs, never style, as
-# kosli-dev/server selects them, each commented with the bug it catches;
-# select, not extend-select, so a ruff release that adds default rules adds
-# none here. ARG, an unused argument, is left off: most here are signatures
-# a caller fixes, eg a dispatch table's.
+# Rules whose hits are almost always real bugs, as kosli-dev/server selects
+# them, each commented with the bug it catches, and E501, the one style rule,
+# holding every line to line-length; select, not extend-select, so a ruff
+# release that adds default rules adds none here. ARG, an unused argument, is
+# left off: most here are signatures a caller fixes, eg a dispatch table's.
 select = [
+    "E501",     # a line longer than line-length
     "S",        # security, eg exec of a string, a bind to every interface
     "BLE",      # except Exception, which catches the bugs it should let through
     "B023",     # a closure over a loop variable, which sees only its last value

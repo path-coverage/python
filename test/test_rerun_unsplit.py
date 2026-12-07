@@ -43,7 +43,9 @@ def test_c41d7e01():
     registered as split from _total_skipping_first.
     While any split is registered every run runs again, with its original
     live, even one reaching no split, which gives the same answer."""
-    results = runs_with_each_version(lambda: [round(10 * 0.9, 2)], [(total, _total_skipping_first)])
+    results = runs_with_each_version(
+        lambda: [round(10 * 0.9, 2)], [(total, _total_skipping_first)]
+    )
     assert results == [9.0, 9.0]
 
 
@@ -52,7 +54,9 @@ def test_c41d7e02():
     _total_skipping_first.
     When a run reaches a split, it runs again with its original live, so
     the original's different answer, 4, follows the split's 7."""
-    results = runs_with_each_version(lambda: [total([3, 4])], [(total, _total_skipping_first)])
+    results = runs_with_each_version(
+        lambda: [total([3, 4])], [(total, _total_skipping_first)]
+    )
     assert results == [7, 4]
 
 
@@ -61,7 +65,9 @@ def test_c41d7e03():
     _total_looped.
     A split that behaves as its original did gives the same answer with
     each live."""
-    results = runs_with_each_version(lambda: [total([3, 4])], [(total, _total_looped)])
+    results = runs_with_each_version(
+        lambda: [total([3, 4])], [(total, _total_looped)]
+    )
     assert results == [7, 7]
 
 
@@ -69,7 +75,9 @@ def test_c41d7e04():
     """Example: total called after a run of total([3, 4]) that reran it with
     _total_skipping_first live.
     The split's own code is live again once the rerun ends."""
-    runs_with_each_version(lambda: [total([3, 4])], [(total, _total_skipping_first)])
+    runs_with_each_version(
+        lambda: [total([3, 4])], [(total, _total_skipping_first)]
+    )
     assert (total.__code__.co_name, total([3, 4])) == ("total", 7)
 
 
@@ -86,7 +94,9 @@ def test_c41d7e06():
     The rerun's error propagates, and the split's own code is live again
     after it."""
     with pytest.raises(ValueError, match=r"no total of \[3, 4\]"):
-        runs_with_each_version(lambda: [total([3, 4])], [(total, _total_refusing)])
+        runs_with_each_version(
+            lambda: [total([3, 4])], [(total, _total_refusing)]
+        )
     assert total.__code__.co_name == "total"
 
 
@@ -96,5 +106,11 @@ def test_c41d7e07():
     The rerun has every original live at once, and each split's own code
     is live again after it."""
     pairs = [(total, _total_skipping_first), (items, _items_doubled)]
-    results = runs_with_each_version(lambda: [total([3, 4]), items([3, 4])], pairs)
-    assert (results, total.__code__.co_name, items.__code__.co_name) == ([7, 2, 4, 4], "total", "items")
+    results = runs_with_each_version(
+        lambda: [total([3, 4]), items([3, 4])], pairs
+    )
+    assert (results, total.__code__.co_name, items.__code__.co_name) == (
+        [7, 2, 4, 4],
+        "total",
+        "items",
+    )

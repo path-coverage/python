@@ -5,7 +5,12 @@ def test_2f8b6c01():
     """Example: ship, a def on lines 1 and 2, then bill, a def on line 3.
     A cover naming ship keeps its lines alone, from its def line to its
     last, not the line of the def after it."""
-    source = "def ship(order):\n    return order.paid\ndef bill(order):\n    return order.total\n"
+    source = (
+        "def ship(order):\n"
+        "    return order.paid\n"
+        "def bill(order):\n"
+        "    return order.total\n"
+    )
     assert scopes.lines(source, "ship") == frozenset({1, 2})
 
 

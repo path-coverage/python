@@ -17,12 +17,35 @@ def located(source, condition, tree):
         if isinstance(operand, Condition):
             node = located(source, operand, node)
         elif isinstance(operand, Arm):
-            body = located(source, operand.body, node["body"]) if operand.body else None
-            node = {**node, "body": body, "at": position(source, *operand.extent) if operand.extent else None}
+            body = (
+                located(source, operand.body, node["body"])
+                if operand.body
+                else None
+            )
+            node = {
+                **node,
+                "body": body,
+                "at": position(source, *operand.extent)
+                if operand.extent
+                else None,
+            }
         else:
-            node = {**node, "at": position(source, operand.line, operand.col, operand.end_line, operand.end_col)}
+            node = {
+                **node,
+                "at": position(
+                    source,
+                    operand.line,
+                    operand.col,
+                    operand.end_line,
+                    operand.end_col,
+                ),
+            }
         operands.append(node)
-    return {**tree, "at": position(source, *condition.extent), "operands": operands}
+    return {
+        **tree,
+        "at": position(source, *condition.extent),
+        "operands": operands,
+    }
 
 
 def else_at(source, condition):
@@ -30,7 +53,11 @@ def else_at(source, condition):
     source, so hovering it can open its fold, as hovering its if does. It
     is None for any other condition, for an if with no else, and for one
     whose else arm is an elif, as an elif is a decision of its own."""
-    arms = [operand for operand in condition.operands if isinstance(operand, Arm) and operand.kind == "else"]
+    arms = [
+        operand
+        for operand in condition.operands
+        if isinstance(operand, Arm) and operand.kind == "else"
+    ]
     if condition.operator != "if" or not arms:
         return None
     line, col = arms[0].extent[:2]
@@ -49,4 +76,9 @@ def position(source, line, col, end_line, end_col):
     """[line, col, end_line, end_col] with the byte columns ast gives as
     character columns."""
     columns = Columns(source)
-    return [line, columns.char(line, col), end_line, columns.char(end_line, end_col)]
+    return [
+        line,
+        columns.char(line, col),
+        end_line,
+        columns.char(end_line, end_col),
+    ]

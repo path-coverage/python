@@ -72,12 +72,23 @@ DRAIN = (
     "            taken += 1\n"
     "    return taken\n"
 )
+# DRAIN's loops, {row's name: the names of the loops holding it}: the
+# while's body is held by it; its test, first run before any pass, is not.
+DRAIN_LOOPS = {
+    "k.py:3:16": (),
+    "k.py:4:8": ("k.py:3:4",),
+    "k.py:6:4": (),
+    "k.py:3:4": (),
+}
+
+# size, a match on n whose first case, 0, returns 'none'.
+SIZE_OF_N_OPENING = (
+    "def size(n):\n    match n:\n        case 0:\n            return 'none'\n"
+)
 
 # paid, an and, as the function a cover keeps, then a blank line.
 PAID_OPENING = (
-    "def paid(order):\n"
-    "    return order.paid and not order.refunded\n"
-    "\n"
+    "def paid(order):\n    return order.paid and not order.refunded\n\n"
 )
 
 # PAID_OPENING, then first_paid, a for calling paid in its if.
@@ -90,16 +101,11 @@ FIRST_PAID_OPENING = PAID_OPENING + (
 
 # fee, an if whose predicate is an and, its arm returning 5.
 FEE_OPENING = (
-    "def fee(order):\n"
-    "    if order.big and order.new:\n"
-    "        return 5\n"
+    "def fee(order):\n    if order.big and order.new:\n        return 5\n"
 )
 
 # FEE_OPENING, then an else returning 7.
-FEE_ELSE = FEE_OPENING + (
-    "    else:\n"
-    "        return 7\n"
-)
+FEE_ELSE = FEE_OPENING + ("    else:\n        return 7\n")
 
 # total_of, an if on pickup whose arm lowers total and returns it.
 TOTAL_OF_OPENING = (
@@ -123,15 +129,11 @@ SAVE = (
 )
 
 # ship's if logging order's id when log is verbose.
-SHIP_LOGGING = (
-    "    if log.verbose:\n"
-    "        log.lines.append(order['id'])\n"
-)
+SHIP_LOGGING = "    if log.verbose:\n        log.lines.append(order['id'])\n"
 
 # SHIP_LOGGING after # path: disable and the reason it is not analysed.
 SHIP_LOGGING_DISABLED = (
-    "    # path: disable\n"
-    "    # reason: logging is not under test\n"
+    "    # path: disable\n    # reason: logging is not under test\n"
 ) + SHIP_LOGGING
 
 # ship, an if on express, then SHIP_LOGGING between # path: disable and

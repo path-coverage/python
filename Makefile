@@ -78,15 +78,18 @@ check_mutants: plan_mutants
 mutants_baseline: plan_mutants
 	${PYTHON} ${PWD}/bin/run_mutants.py run ${PWD}/mutants/plan.json --baseline ${PWD}/mutants_baseline.json --write-baseline
 
-# Fails when ruff finds a likely bug in src/, test/ or bin/, by the rules
-# pyproject.toml's [tool.ruff.lint] selects. It writes every finding to
-# reports/ruff/findings.json, which the ruff badge counts; when there are
-# any, or ruff fails, a second run prints them, and its error, and fails.
+# Fails when ruff finds a likely bug, or a line over 80 columns, in src/,
+# test/ or bin/, by the rules pyproject.toml's [tool.ruff.lint] selects. It
+# writes every finding to reports/ruff/findings.json, which the ruff badge
+# counts; when there are any, or ruff fails, a second run prints them, and
+# its error, and fails. It then fails when ruff format would change a file,
+# printing the change.
 check_lint: ${INSTALLED}
 	mkdir -p ${PWD}/reports/ruff
 	${VENV}/bin/ruff check --output-format json --output-file ${PWD}/reports/ruff/findings.json ${PWD}/src ${PWD}/test ${PWD}/bin \
 	  && echo "ruff: no finding" \
 	  || ${VENV}/bin/ruff check ${PWD}/src ${PWD}/test ${PWD}/bin
+	${VENV}/bin/ruff format --check --diff ${PWD}/src ${PWD}/test ${PWD}/bin
 
 # Writes the README's badges, path-coverage, max-paths, duplication and
 # ruff, into reports/badges, from the reports the last check_tests,

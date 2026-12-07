@@ -25,10 +25,16 @@ def cases_picked(condition):
     lasts = []
     for operand in condition.operands:
         first = lasts[-1] + 1 if lasts else 0
-        lasts.append(first + (len(operand.leaves()) if isinstance(operand, Condition) else 1) - 1)
+        lasts.append(
+            first
+            + (len(operand.leaves()) if isinstance(operand, Condition) else 1)
+            - 1
+        )
     picked = []
     for path in possible(condition):
-        reached = max(index for index, outcome in enumerate(path) if outcome is not None)
+        reached = max(
+            index for index, outcome in enumerate(path) if outcome is not None
+        )
         picked.append(lasts.index(reached) if path[reached] is True else None)
     return picked
 

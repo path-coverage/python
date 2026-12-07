@@ -8,7 +8,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from path_coverage import code_map, frames, inserted_records, monitor, rewrite, scopes, source_map
+from path_coverage import (
+    code_map,
+    frames,
+    inserted_records,
+    monitor,
+    rewrite,
+    scopes,
+    source_map,
+)
 from path_coverage.evaluations import Enter, Evaluations
 from path_coverage.source_file import File
 from measured_runs import measured_run
@@ -22,7 +30,9 @@ def _measured(source, name, path="k.py"):
     """(the function named name, the Evaluations measuring it) once source,
     the file path, is instrumented and has run as a module."""
     evaluations = Evaluations()
-    code, record = monitor.instrument(source, path, path, evaluations, monitor.compiled, scopes.whole(source))
+    code, record = monitor.instrument(
+        source, path, path, evaluations, monitor.compiled, scopes.whole(source)
+    )
     namespace = {inserted_records.NAME: record}
     exec(code, namespace)  # noqa: S102 - running the measured code is the point
     return namespace[name], evaluations
@@ -34,7 +44,15 @@ def _rebuilt(evaluations):
     return evaluations
 
 
-CAN_ATTEST = "def can_attest(user, flow):\n    return user.active and (user.admin or flow.public)\n"
+def _labelled(label, orders):
+    """What label gives each of orders, (kind, big), as an order."""
+    return [label(SimpleNamespace(kind=kind, big=big)) for kind, big in orders]
+
+
+CAN_ATTEST = (
+    "def can_attest(user, flow):\n"
+    "    return user.active and (user.admin or flow.public)\n"
+)
 
 
 def test_d86a1f01():
@@ -43,18 +61,32 @@ def test_d86a1f01():
     Each leaf a branch tests gives its outcome. flow.public, the last
     operand, is returned, its truth tested by no branch, so it is no
     leaf. The value is unchanged."""
-    can_attest, evaluations = _measured(CAN_ATTEST, "can_attest", "src/model/flow.py")
-    assert can_attest(SimpleNamespace(active=True, admin=False), SimpleNamespace(public="yes")) == "yes"
-    assert _rebuilt(evaluations).decision_paths == {"src/model/flow.py:2:23": {(True, False): untested(1)}}
+    can_attest, evaluations = _measured(
+        CAN_ATTEST, "can_attest", "src/model/flow.py"
+    )
+    assert (
+        can_attest(
+            SimpleNamespace(active=True, admin=False),
+            SimpleNamespace(public="yes"),
+        )
+        == "yes"
+    )
+    assert _rebuilt(evaluations).decision_paths == {
+        "src/model/flow.py:2:23": {(True, False): untested(1)}
+    }
 
 
 def test_d86a1f02():
     """Example: the same condition with an inactive user.
     The condition short-circuits after its first leaf, so the leaves it
     skips are never counted, and stay None on its path."""
-    can_attest, evaluations = _measured(CAN_ATTEST, "can_attest", "src/model/flow.py")
+    can_attest, evaluations = _measured(
+        CAN_ATTEST, "can_attest", "src/model/flow.py"
+    )
     assert can_attest(SimpleNamespace(active=False, admin=True), None) is False
-    assert _rebuilt(evaluations).decision_paths == {"src/model/flow.py:2:23": {(False, None): untested(1)}}
+    assert _rebuilt(evaluations).decision_paths == {
+        "src/model/flow.py:2:23": {(False, None): untested(1)}
+    }
     assert list(evaluations.counts) == [("src/model/flow.py:2:23", 0)]
 
 
@@ -64,13 +96,19 @@ def test_d86a1f03():
     The conditional expression is one decision: its predicate leaf 0, the
     then arm's `or` leaf 1, its last operand being returned, so no leaf.
     The values that it returns are unchanged."""
-    source = "def can_see(user, flow):\n    return user.admin or flow.public if user.active else False\n"
+    source = (
+        "def can_see(user, flow):\n"
+        "    return user.admin or flow.public if user.active else False\n"
+    )
     can_see, evaluations = _measured(source, "can_see", "src/model/flow.py")
     flow = SimpleNamespace(public="yes")
     assert can_see(SimpleNamespace(active=True, admin=False), flow) == "yes"
     assert can_see(SimpleNamespace(active=False, admin=True), flow) is False
     assert _rebuilt(evaluations).decision_paths == {
-        "src/model/flow.py:2:37": {(True, False): untested(1), (False, None): untested(1)},
+        "src/model/flow.py:2:37": {
+            (True, False): untested(1),
+            (False, None): untested(1),
+        },
     }
 
 
@@ -81,16 +119,20 @@ def test_d86a1f04():
     decision of its own. The elif is a decision of its own. An arm that
     returns still has its path counted."""
     source = FEE_OPENING + (
-        "    elif order.vip:\n"
-        "        return 6\n"
-        "    return 7\n"
+        "    elif order.vip:\n        return 6\n    return 7\n"
     )
     fee, evaluations = _measured(source, "fee")
     orders = [(True, True, False), (False, False, True), (True, False, False)]
-    assert [fee(SimpleNamespace(big=b, new=n, vip=v)) for b, n, v in orders] == [5, 6, 7]
+    assert [
+        fee(SimpleNamespace(big=b, new=n, vip=v)) for b, n, v in orders
+    ] == [5, 6, 7]
     assert _rebuilt(evaluations).decision_paths == {
         "k.py:2:4": {(True,): untested(1), (False,): untested(2)},
-        "k.py:2:17": {(True, True): untested(1), (False, None): untested(1), (True, False): untested(1)},
+        "k.py:2:17": {
+            (True, True): untested(1),
+            (False, None): untested(1),
+            (True, False): untested(1),
+        },
         "k.py:4:4": {(True,): untested(1), (False,): untested(1)},
     }
 
@@ -101,7 +143,10 @@ def test_d86a1f05():
     Each item's path is counted under the filter's if keyword, its test
     one leaf, the and a decision of its own. The names that it keeps are
     unchanged."""
-    source = "def admins(users):\n    return [u.name for u in users if u.active and u.admin]\n"
+    source = (
+        "def admins(users):\n"
+        "    return [u.name for u in users if u.active and u.admin]\n"
+    )
     admins, evaluations = _measured(source, "admins")
     users = [
         SimpleNamespace(name="ann", active=True, admin=True),
@@ -111,7 +156,11 @@ def test_d86a1f05():
     assert admins(users) == ["ann"]
     assert _rebuilt(evaluations).decision_paths == {
         "k.py:2:34": {(True,): untested(1), (False,): untested(2)},
-        "k.py:2:46": {(True, True): untested(1), (False, None): untested(1), (True, False): untested(1)},
+        "k.py:2:46": {
+            (True, True): untested(1),
+            (False, None): untested(1),
+            (True, False): untested(1),
+        },
     }
 
 
@@ -122,8 +171,13 @@ def test_d86a1f06():
     A small gold order matches gold, fails its guard, then matches nothing;
     a bronze order matches nothing at all. The labels are unchanged."""
     label, evaluations = _measured(KIND_OPENING, "label")
-    orders = [("gold", True), ("gold", False), ("silver", False), ("bronze", True)]
-    assert [label(SimpleNamespace(kind=kind, big=big)) for kind, big in orders] == [1, None, 2, None]
+    orders = [
+        ("gold", True),
+        ("gold", False),
+        ("silver", False),
+        ("bronze", True),
+    ]
+    assert _labelled(label, orders) == [1, None, 2, None]
     assert _rebuilt(evaluations).decision_paths == {
         "k.py:2:4": {
             (True, True, None): untested(1),
@@ -138,9 +192,13 @@ def test_d86a1f07():
     """Example: the same match with case _ in place of case "silver", for a
     small gold order.
     It is taken, so the path ends with its pattern matched."""
-    label, evaluations = _measured(KIND_OPENING.replace("case 'silver'", "case _"), "label")
+    label, evaluations = _measured(
+        KIND_OPENING.replace("case 'silver'", "case _"), "label"
+    )
     assert label(SimpleNamespace(kind="gold", big=False)) == 2
-    assert _rebuilt(evaluations).decision_paths == {"k.py:2:4": {(True, False, True): untested(1)}}
+    assert _rebuilt(evaluations).decision_paths == {
+        "k.py:2:4": {(True, False, True): untested(1)}
+    }
 
 
 def test_d86a1f08():
@@ -148,9 +206,13 @@ def test_d86a1f08():
     "silver", for a bronze order.
     A last case that names its match still matches only silver, so the
     bronze order's path, no case taken, is counted."""
-    label, evaluations = _measured(KIND_OPENING.replace("case 'silver'", "case 'silver' as kind"), "label")
+    label, evaluations = _measured(
+        KIND_OPENING.replace("case 'silver'", "case 'silver' as kind"), "label"
+    )
     assert label(SimpleNamespace(kind="bronze", big=True)) is None
-    assert _rebuilt(evaluations).decision_paths == {"k.py:2:4": {(False, None, False): untested(1)}}
+    assert _rebuilt(evaluations).decision_paths == {
+        "k.py:2:4": {(False, None, False): untested(1)}
+    }
 
 
 def test_d86a1f09():
@@ -168,7 +230,10 @@ def test_d86a1f09():
     thread.start()
     thread.join(5)
     assert answers == ["yes"]
-    assert _rebuilt(evaluations).decision_paths == {"k.py:2:4": {(True,): untested(1)}, "k.py:2:9": {(True, True): untested(1)}}
+    assert _rebuilt(evaluations).decision_paths == {
+        "k.py:2:4": {(True,): untested(1)},
+        "k.py:2:9": {(True, True): untested(1)},
+    }
 
 
 def test_d86a1f18():
@@ -179,7 +244,9 @@ def test_d86a1f18():
     first_small, evaluations = _measured(FIRST_SMALL, "first_small")
     orders = [SimpleNamespace(size=2), SimpleNamespace(size=1)]
     assert first_small(orders) is orders[1]
-    assert _rebuilt(evaluations).decision_paths == {"k.py:3:8": {(False,): untested(1), (True,): untested(1)}}
+    assert _rebuilt(evaluations).decision_paths == {
+        "k.py:3:8": {(False,): untested(1), (True,): untested(1)}
+    }
 
 
 SMALL = (
@@ -197,8 +264,14 @@ def test_d86a1f19():
     The first alternative failing goes on to the second, so only size 3,
     failing both, takes no case. Each path is counted."""
     small, evaluations = _measured(SMALL, "small")
-    assert [small(SimpleNamespace(size=size)) for size in (1, 2, 3)] == [True, True, False]
-    assert _rebuilt(evaluations).decision_paths == {"k.py:2:4": {(True,): untested(2), (False,): untested(1)}}
+    assert [small(SimpleNamespace(size=size)) for size in (1, 2, 3)] == [
+        True,
+        True,
+        False,
+    ]
+    assert _rebuilt(evaluations).decision_paths == {
+        "k.py:2:4": {(True,): untested(2), (False,): untested(1)}
+    }
 
 
 LABEL = (
@@ -218,8 +291,13 @@ def test_d86a1f1a():
     The small silver order fails the last guard, the bronze order its
     pattern, so each takes no case. Each path is counted."""
     label, evaluations = _measured(LABEL, "label")
-    orders = [("gold", True), ("silver", True), ("silver", False), ("bronze", True)]
-    assert [label(SimpleNamespace(kind=kind, big=big)) for kind, big in orders] == [1, 2, 3, 3]
+    orders = [
+        ("gold", True),
+        ("silver", True),
+        ("silver", False),
+        ("bronze", True),
+    ]
+    assert _labelled(label, orders) == [1, 2, 3, 3]
     assert _rebuilt(evaluations).decision_paths == {
         "k.py:2:4": {
             (True, None, None): untested(1),
@@ -240,9 +318,17 @@ def test_d86a1f0a():
     stopped. The values that it returns are unchanged."""
     late, evaluations = _measured(LATE, "late")
     on_time, overdue = SimpleNamespace(late=False), SimpleNamespace(late=True)
-    assert [late([]), late([on_time, on_time]), late([overdue])] == [False, False, True]
+    assert [late([]), late([on_time, on_time]), late([overdue])] == [
+        False,
+        False,
+        True,
+    ]
     assert _rebuilt(evaluations).decision_paths == {
-        "k.py:2:11": {("0 items", None): untested(1), ("2+ items", False): untested(1), ("1 item", True): untested(1)},
+        "k.py:2:11": {
+            ("0 items", None): untested(1),
+            ("2+ items", False): untested(1),
+            ("1 item", True): untested(1),
+        },
     }
 
 
@@ -290,7 +376,10 @@ def test_d86a1f0c():
         "k.py:7:8": untested(1),
         "k.py:8:4": untested(2),
     }
-    assert evaluations.decision_paths["k.py:6:4"] == {(True,): untested(1), (False,): untested(1)}
+    assert evaluations.decision_paths["k.py:6:4"] == {
+        (True,): untested(1),
+        (False,): untested(1),
+    }
 
 
 def test_d86a1f0d():
@@ -311,7 +400,8 @@ def test_d86a1f0d():
         "    except ValueError:\n"
         "        return False\n"
         "def depth(n):\n"
-        "    return True if check(n) and attempt(lambda: depth(n - 1)) else False\n"
+        "    return True if check(n) and attempt(lambda: depth(n - 1))"
+        " else False\n"
     )
     depth, evaluations = _measured(source, "depth")
     assert depth(1) is False
@@ -326,11 +416,16 @@ def test_d86a1f0e():
     """Example: describe, a function whose body is its docstring alone,
     called once, and stub, whose body is ... alone.
     Each call is counted at the function's entry."""
-    source = 'def describe():\n    """Describes nothing."""\ndef stub():\n    ...\n'
+    source = (
+        'def describe():\n    """Describes nothing."""\ndef stub():\n    ...\n'
+    )
     describe, evaluations = _measured(source, "describe")
     describe()
     describe.__globals__["stub"]()
-    assert _rebuilt(evaluations).reached == {"k.py:1:0": untested(1), "k.py:3:0": untested(1)}
+    assert _rebuilt(evaluations).reached == {
+        "k.py:1:0": untested(1),
+        "k.py:3:0": untested(1),
+    }
 
 
 def test_d86a1f0f():
@@ -339,7 +434,9 @@ def test_d86a1f0f():
     The and that is the outer conditional expression's whole predicate is
     a decision of its own, as is the conditional expression in its else
     arm, each as the manifest names it."""
-    source = "def pick(a, b, c):\n    return 1 if a and b else (2 if c else 3)\n"
+    source = (
+        "def pick(a, b, c):\n    return 1 if a and b else (2 if c else 3)\n"
+    )
     pick, evaluations = _measured(source, "pick")
     assert [pick(True, True, False), pick(False, True, True)] == [1, 2]
     assert _rebuilt(evaluations).decision_paths == {
@@ -354,10 +451,14 @@ def test_d86a1f10():
     and b true
     b, the last operand, is written, its truth tested by no branch, so it
     is no leaf: the and's path is a's alone."""
-    source = "FLAG = None\n\ndef flag(a, b):\n    global FLAG\n    FLAG = a and b\n"
+    source = (
+        "FLAG = None\n\ndef flag(a, b):\n    global FLAG\n    FLAG = a and b\n"
+    )
     flag, evaluations = _measured(source, "flag")
     flag(True, "yes")
-    assert _rebuilt(evaluations).decision_paths == {"k.py:5:13": {(True,): untested(1)}}
+    assert _rebuilt(evaluations).decision_paths == {
+        "k.py:5:13": {(True,): untested(1)}
+    }
 
 
 def test_d86a1f15():
@@ -366,14 +467,24 @@ def test_d86a1f15():
     An and/or's last operand, inside an f-string or a write, is no leaf,
     its truth tested by no branch; a chained comparison whose value is an
     and/or's operand is counted once, by that and/or's test of it."""
-    source = "def run(a, b, t):\n    t += len(f\"{a or b}\")\n    t += (0 < t < 3) or b\n    return t\n"
+    source = (
+        "def run(a, b, t):\n"
+        '    t += len(f"{a or b}")\n'
+        "    t += (0 < t < 3) or b\n"
+        "    return t\n"
+    )
     run, evaluations = _measured(source, "run")
     assert [run(False, True, 0), run(True, False, 1)] == [5, 5]
     assert _rebuilt(evaluations).decision_paths == {
         "k.py:2:18": {(False,): untested(1), (True,): untested(1)},
         "k.py:3:21": {(False,): untested(2)},
     }
-    assert evaluations.reached == {"k.py:1:0": untested(2), "k.py:2:4": untested(2), "k.py:3:4": untested(2), "k.py:4:4": untested(2)}
+    assert evaluations.reached == {
+        "k.py:1:0": untested(2),
+        "k.py:2:4": untested(2),
+        "k.py:3:4": untested(2),
+        "k.py:4:4": untested(2),
+    }
 
 
 def test_d86a1f16():
@@ -391,7 +502,10 @@ def test_d86a1f16():
         except ValueError:
             returned.append("raised")
     assert returned == [1, "raised", "raised"]
-    assert _rebuilt(evaluations).decision_paths == {"k.py:2:4": {(True, None): untested(1), (False, True): untested(2)}, "k.py:4:12": {(False,): untested(1)}}
+    assert _rebuilt(evaluations).decision_paths == {
+        "k.py:2:4": {(True, None): untested(1), (False, True): untested(2)},
+        "k.py:4:12": {(False,): untested(1)},
+    }
     assert evaluations.reached == {
         "k.py:1:0": untested(3),
         "k.py:2:4": untested(3),
@@ -416,8 +530,16 @@ def _codes(source):
     k.py, once measured, logging on the Evaluations returned third."""
     module = compile(source, "k.py", "exec")
     evaluations = Evaluations()
-    monitor.measure(module, source_map.Source(File.of("k.py", source),scopes.whole(source)), evaluations)
-    functions = {const.co_name: const for const in module.co_consts if hasattr(const, "co_code")}
+    monitor.measure(
+        module,
+        source_map.Source(File.of("k.py", source), scopes.whole(source)),
+        evaluations,
+    )
+    functions = {
+        const.co_name: const
+        for const in module.co_consts
+        if hasattr(const, "co_code")
+    }
     return module, functions, evaluations
 
 
@@ -467,7 +589,7 @@ def _inside(module, name, callbacks, *args):
         return value
 
     namespace = {"probe": probe}
-    exec(module, namespace)  # noqa: S102 - running the measured code is the point
+    exec(module, namespace)  # noqa: S102 - the test runs the measured code
     namespace[name](*args)
     [result] = found
     return result
@@ -482,8 +604,13 @@ def test_d86a1f11():
     happens; a right branch that goes where its jump does not is ignored."""
     module, functions, evaluations = _codes(MEMBER)
     member, fee = functions["member"], functions["fee"]
-    tables = code_map.tables(compile(MEMBER, "k.py", "exec"), source_map.Source(File.of("k.py", MEMBER),scopes.whole(MEMBER)))
-    member_table, fee_table = (table for code, table in tables.items() if code.co_name in functions)
+    tables = code_map.tables(
+        compile(MEMBER, "k.py", "exec"),
+        source_map.Source(File.of("k.py", MEMBER), scopes.whole(MEMBER)),
+    )
+    member_table, fee_table = (
+        table for code, table in tables.items() if code.co_name in functions
+    )
     jump = min(member_table.left)
     goes_to, _ = member_table.right[jump]
     in_member, member_frame = _inside(
@@ -500,10 +627,21 @@ def test_d86a1f11():
         True,
         True,
     )
-    in_fee, fee_frame = _inside(module, "fee", lambda: [monitor._instruction(fee, min(fee_table.marks))], 100)
+    in_fee, fee_frame = _inside(
+        module,
+        "fee",
+        lambda: [monitor._instruction(fee, min(fee_table.marks))],
+        100,
+    )
     assert [in_member, in_fee] == [[None] * 3 + [DISABLE] * 3, [None]]
-    assert [frame for frame, _ in evaluations.log] == [(member_frame, id(member)), (member_frame, id(member)), (fee_frame, id(fee))]
-    assert _rebuilt(evaluations).decision_paths == {"k.py:2:16": {(False,): untested(1), (True,): untested(1)}}
+    assert [frame for frame, _ in evaluations.log] == [
+        (member_frame, id(member)),
+        (member_frame, id(member)),
+        (fee_frame, id(fee)),
+    ]
+    assert _rebuilt(evaluations).decision_paths == {
+        "k.py:2:16": {(False,): untested(1), (True,): untested(1)}
+    }
     assert evaluations.reached == {"k.py:6:4": untested(1)}
 
 
@@ -517,10 +655,23 @@ def test_d86a1f14():
     anywhere else, as at the frame running fee's call of probe."""
     module, functions, _ = _codes(MEMBER)
     fee = functions["fee"]
-    tables = code_map.tables(compile(MEMBER, "k.py", "exec"), source_map.Source(File.of("k.py", MEMBER),scopes.whole(MEMBER)))
-    mark = min(next(table for code, table in tables.items() if code.co_name == "fee").marks)
-    line_started, _ = _inside(module, "fee", lambda: monitor._line_started(fee, 6), 100)
-    assert [monitor._kept(fee, mark), monitor._kept(fee, 0), line_started] == [None, DISABLE, DISABLE]
+    tables = code_map.tables(
+        compile(MEMBER, "k.py", "exec"),
+        source_map.Source(File.of("k.py", MEMBER), scopes.whole(MEMBER)),
+    )
+    mark = min(
+        next(
+            table for code, table in tables.items() if code.co_name == "fee"
+        ).marks
+    )
+    line_started, _ = _inside(
+        module, "fee", lambda: monitor._line_started(fee, 6), 100
+    )
+    assert [monitor._kept(fee, mark), monitor._kept(fee, 0), line_started] == [
+        None,
+        DISABLE,
+        DISABLE,
+    ]
 
 
 def test_d86a1f13():
@@ -532,7 +683,13 @@ def test_d86a1f13():
     never measured is refused loudly, as no run can send one."""
     module, functions, evaluations = _codes(MEMBER)
     unmeasured = compile("RATE = 3\n", "k.py", "exec")
-    member_started, _ = _inside(module, "member", lambda: monitor._started(functions["member"], 0), True, True)
+    member_started, _ = _inside(
+        module,
+        "member",
+        lambda: monitor._started(functions["member"], 0),
+        True,
+        True,
+    )
     started = [member_started, monitor._started(module, 0)]
     assert [started, [actions for _, actions in evaluations.log]] == [
         [None, DISABLE],
@@ -555,7 +712,11 @@ def test_d86a1f17():
         '    """parts as a tuple, each None as -1."""\n'
         "    return tuple(-1 if part is None else part for part in parts)\n"
     )
-    [genexpr] = [const for const in functions["span"].co_consts if hasattr(const, "co_code")]
+    [genexpr] = [
+        const
+        for const in functions["span"].co_consts
+        if hasattr(const, "co_code")
+    ]
     assert [monitor._started(genexpr, 0), evaluations.log] == [DISABLE, []]
 
 
@@ -571,7 +732,9 @@ CLOSINGS = {
     "chained comparison tested": "if 0 < a < 2:\n    t = 1\n",
     "chained comparison as a value": "t = (0 < a < 2) or b\n",
     "match": "match a:\n    case True:\n        t = 1\n",
-    "match with a wildcard": "match a:\n    case True:\n        t = 1\n    case _:\n        t = 2\n",
+    "match with a wildcard": (
+        "match a:\n    case True:\n        t = 1\n    case _:\n        t = 2\n"
+    ),
     "any": "t = any(x for x in (a, b))\n",
 }
 
@@ -631,7 +794,9 @@ def _every_way(namespace):
             pass
 
 
-@pytest.mark.parametrize("holder", FINALLY_HOLDERS.values(), ids=FINALLY_HOLDERS.keys())
+@pytest.mark.parametrize(
+    "holder", FINALLY_HOLDERS.values(), ids=FINALLY_HOLDERS.keys()
+)
 @pytest.mark.parametrize("closing", CLOSINGS.values(), ids=CLOSINGS.keys())
 def test_d86a1f20(holder, closing):
     """Example: run, a try going on, returning or raising, by way, whose
@@ -641,6 +806,10 @@ def test_d86a1f20(holder, closing):
     counts each decision's paths, each statement's runs and each call's
     ways exactly as rewrite mode does."""
     filled = holder.replace("<closing>", textwrap.indent(closing, " " * 8))
-    filled = filled.replace("<deep closing>", textwrap.indent(closing, " " * 12))
+    filled = filled.replace(
+        "<deep closing>", textwrap.indent(closing, " " * 12)
+    )
     source = "class Stop(Exception):\n    pass\ndef run(a, b, way):\n" + filled
-    assert _counted(monitor.instrument, source) == _counted(rewrite.instrument, source)
+    assert _counted(monitor.instrument, source) == _counted(
+        rewrite.instrument, source
+    )

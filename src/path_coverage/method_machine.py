@@ -8,6 +8,7 @@ import builtins
 from dataclasses import dataclass, replace
 
 from . import decision_paths, manifest, method_statements, naming, stable_names
+from .parents import parents
 from .spans import holds, span
 
 
@@ -66,14 +67,20 @@ def paths(file, loops=False):
     source_file.File: every path its machine's dry run gives, each its
     steps as Evaluations.ways has a way's; a loop is no fork, as
     _Built._loop says, unless loops is True."""
-    return {decision: _distinct(entry) for decision, (_, entry) in _machines(file, loop_forks=loops).items()}
+    return {
+        decision: _distinct(entry)
+        for decision, (_, entry) in _machines(file, loop_forks=loops).items()
+    }
 
 
 def counts(file, loops=False):
     """{def decision: how many paths} of each function in file, loops as
     paths has them: counted over its machine's states, each once, so a
     function of billions of paths is counted without walking them."""
-    return {decision: _count(entry, {}) for decision, (_, entry) in _machines(file, loop_forks=loops).items()}
+    return {
+        decision: _count(entry, {})
+        for decision, (_, entry) in _machines(file, loop_forks=loops).items()
+    }
 
 
 def ways(file, skipping=frozenset(), loops=False):
@@ -82,16 +89,22 @@ def ways(file, skipping=frozenset(), loops=False):
     are as paths gives them, loops as there: impossible those giving a
     stable name, as stable_names finds it, both outcomes."""
     machines = _machines(file, loop_forks=loops)
-    leaves = {name: _spans(condition) for name, condition in file.decisions.items()}
+    leaves = {
+        name: _spans(condition) for name, condition in file.decisions.items()
+    }
     never_empty = _never_empty_lines(file.text)
     found = {}
     for decision, (function, entry) in machines.items():
         if decision in skipping:
             continue
-        stable = stable_names.of(function, [span for spans in leaves.values() for span in spans])
+        stable = stable_names.of(
+            function, [span for spans in leaves.values() for span in spans]
+        )
         split = {"possible": [], "impossible": []}
         for way in _distinct(entry):
-            impossible = _contradicts(way, leaves, stable) or _empties(way, never_empty)
+            impossible = _contradicts(way, leaves, stable) or _empties(
+                way, never_empty
+            )
             split["impossible" if impossible else "possible"].append(way)
         found[decision] = split
     return found
@@ -109,10 +122,16 @@ def witnessed(way, loops=False):
         if len(step) < 3:
             found = {each + (step,) for each in found}
         elif not step[2]:
-            found = {each + ((step[0], ("0 items",)),) for each in found} if loops else found
+            found = (
+                {each + ((step[0], ("0 items",)),) for each in found}
+                if loops
+                else found
+            )
         else:
             entered = ((step[0], ("1+ items",)),) if loops else ()
-            bodies = {body for taken in step[2] for body in witnessed(taken, loops)}
+            bodies = {
+                body for taken in step[2] for body in witnessed(taken, loops)
+            }
             found = {each + entered + body for each in found for body in bodies}
     return found
 
@@ -122,7 +141,12 @@ def _machines(file, loop_forks):
     function in file, its loops forks only when loop_forks is True."""
     built = _build(file, loop_forks)
     return {
-        file.columns.name(file.path, node.lineno, node.col_offset): (node, built.block(node.body, END, _Exits(_uncaught, END, None, None, None)))
+        file.columns.name(file.path, node.lineno, node.col_offset): (
+            node,
+            built.block(
+                node.body, END, _Exits(_uncaught, END, None, None, None)
+            ),
+        )
         for node in ast.walk(file.tree)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
@@ -138,7 +162,13 @@ def top_counter(file):
     def count(rows):
         """How many ways one run can go through rows, as top_counter says."""
         names = [row.decision for row in rows]
-        outermost = [name for name in names if not any(built.holds(other, name) for other in names if other != name)]
+        outermost = [
+            name
+            for name in names
+            if not any(
+                built.holds(other, name) for other in names if other != name
+            )
+        ]
         state = END
         for name in reversed(outermost):
             state = built.decision(name, state)
@@ -152,9 +182,15 @@ def _build(file, loop_forks):
     when loop_forks is True."""
     columns, path = file.columns, file.path
     rows = set(method_statements.reaches(file))
-    loops = {id(node): columns.name(path, *place) for node, place in manifest.loop_places(file.text, file.tree).items()}
+    loops = {
+        id(node): columns.name(path, *place)
+        for node, place in manifest.loop_places(file.text, file.tree).items()
+    }
     return _Built(
-        (file.decisions, file.nodes, loops), file.tree, rows, lambda node: columns.name(path, node.lineno, node.col_offset),
+        (file.decisions, file.nodes, loops),
+        file.tree,
+        rows,
+        lambda node: columns.name(path, node.lineno, node.col_offset),
         (loop_forks, file.disabled),
     )
 
@@ -171,7 +207,9 @@ def _choices(node, condition):
     if isinstance(node, ast.BoolOp):
         yield node, condition
     if isinstance(node, ast.IfExp):
-        for arm, written in zip(condition.operands[1:], (node.body, node.orelse)):
+        for arm, written in zip(
+            condition.operands[1:], (node.body, node.orelse)
+        ):
             if arm.body is not None:
                 yield written, arm.body
 
@@ -183,15 +221,26 @@ def _undecided(held, condition, path):
     if held.operator not in _UNDECIDING:
         return False
     mine = {id(leaf) for leaf in held.leaves()}
-    reached = tuple(outcome for leaf, outcome in zip(condition.leaves(), path) if id(leaf) in mine)
-    values = [value for outcomes, value in decision_paths.walk(held) if tuple(outcomes.get(id(leaf)) for leaf in held.leaves()) == reached]
+    reached = tuple(
+        outcome
+        for leaf, outcome in zip(condition.leaves(), path)
+        if id(leaf) in mine
+    )
+    values = [
+        value
+        for outcomes, value in decision_paths.walk(held)
+        if tuple(outcomes.get(id(leaf)) for leaf in held.leaves()) == reached
+    ]
     return values == [_UNDECIDING[held.operator]]
 
 
 def _spans(condition):
     """The (line, col, end_line, end_col) of each leaf of condition, in
     order."""
-    return [(leaf.line, leaf.col, leaf.end_line, leaf.end_col) for leaf in condition.leaves()]
+    return [
+        (leaf.line, leaf.col, leaf.end_line, leaf.end_col)
+        for leaf in condition.leaves()
+    ]
 
 
 # The comment on a loop's line declaring it is never given no items.
@@ -200,12 +249,19 @@ NEVER_EMPTY = "# path: impossible 0 items"
 
 def _never_empty_lines(source):
     """The line numbers of source whose line carries NEVER_EMPTY."""
-    return {number for number, line in enumerate(source.splitlines(), 1) if NEVER_EMPTY in line}
+    return {
+        number
+        for number, line in enumerate(source.splitlines(), 1)
+        if NEVER_EMPTY in line
+    }
 
 
 def _empties(way, lines):
     """Whether way gives no items to a loop on one of lines."""
-    return any(step[1:] == (("0 items",),) and naming.line_of(step[0]) in lines for step in way)
+    return any(
+        step[1:] == (("0 items",),) and naming.line_of(step[0]) in lines
+        for step in way
+    )
 
 
 def _contradicts(way, leaves, stable):
@@ -213,10 +269,14 @@ def _contradicts(way, leaves, stable):
     decision's leaf spans, stable as stable_names.of gives it."""
     given = {}
     for step in way:
-        for at, outcome in zip(leaves.get(step[0], []), step[1] if len(step) > 1 else ()):
+        for at, outcome in zip(
+            leaves.get(step[0], []), step[1] if len(step) > 1 else ()
+        ):
             if at in stable and isinstance(outcome, bool):
                 name, flipped = stable[at]
-                if given.setdefault(name, outcome != flipped) != (outcome != flipped):
+                if given.setdefault(name, outcome != flipped) != (
+                    outcome != flipped
+                ):
                     return True
     return False
 
@@ -235,8 +295,12 @@ class _Built:
         self.conditions, self.nodes, self.loops = found
         self.loop_forks, self.disabled = settings
         self.filters, self.names = manifest.roles(self.conditions, self.nodes)
-        self.spans = {span(node): node for node in ast.walk(tree) if isinstance(node, ast.expr)}
-        self.parents = {id(child): parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+        self.spans = {
+            span(node): node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.expr)
+        }
+        self.parents = parents(tree)
         self.rows = rows
         self.named = named
 
@@ -278,27 +342,44 @@ class _Built:
         runs, after the steps before it, as expression says. A statement
         on a line not analysed takes no step, so can raise only before
         going on to then."""
-        if statement.lineno in self.disabled or isinstance(statement, manifest.UNMEASURED):
+        if statement.lineno in self.disabled or isinstance(
+            statement, manifest.UNMEASURED
+        ):
             return _raising(then, exits.implicit) if _loud(statement) else then
         elif isinstance(statement, ast.If):
             return self._if(statement, then, exits)
         elif isinstance(statement, ast.Return):
-            return self._reached(statement, self.expression(statement, exits.returned, raising=exits.implicit))
+            return self._reached(
+                statement,
+                self.expression(
+                    statement, exits.returned, raising=exits.implicit
+                ),
+            )
         elif isinstance(statement, ast.Raise):
             raised = exits.raised(_raised_class(statement))
-            return self._reached(statement, self._raise(statement, raised, exits.implicit))
+            return self._reached(
+                statement, self._raise(statement, raised, exits.implicit)
+            )
         elif isinstance(statement, (ast.Try, ast.TryStar)):
             return self._try(statement, then, exits)
         elif isinstance(statement, ast.Match):
             return self._match(statement, then, exits)
         elif isinstance(statement, (ast.With, ast.AsyncWith)):
-            return self._in_order(statement.items, self.block(statement.body, then, exits), exits.implicit)
+            return self._in_order(
+                statement.items,
+                self.block(statement.body, then, exits),
+                exits.implicit,
+            )
         elif isinstance(statement, ast.For):
-            return self._loop(statement, statement.iter, (then, exits), self.loop_forks)
+            return self._loop(
+                statement, statement.iter, (then, exits), self.loop_forks
+            )
         elif isinstance(statement, ast.AsyncFor):
             return self._loop(statement, statement.iter, (then, exits), False)
         elif isinstance(statement, ast.While):
-            return self._loop(statement, statement.test, (then, exits), self.loop_forks)
+            return self._loop(
+                statement, statement.test, (then, exits), self.loop_forks
+            )
         elif isinstance(statement, ast.Break):
             return exits.broke
         elif isinstance(statement, ast.Continue):
@@ -317,7 +398,10 @@ class _Built:
         if statement.cause is not None:
             then = self.expression(statement.cause, then, raising=raising)
         if isinstance(exc, ast.Call):
-            return self.expression(exc.func, self._in_order([*exc.args, *exc.keywords], then, raising))
+            return self.expression(
+                exc.func,
+                self._in_order([*exc.args, *exc.keywords], then, raising),
+            )
         else:
             return then if exc is None else self.expression(exc, then)
 
@@ -334,8 +418,15 @@ class _Built:
         is walked once, inline."""
         then, exits = onward
         orelse = self.block(statement.orelse, then, exits)
-        body = self.block(statement.body, orelse, replace(exits, broke=then, continued=orelse))
-        return self._passes(first, (self.named(statement), forks), (orelse, body), exits.implicit)
+        body = self.block(
+            statement.body, orelse, replace(exits, broke=then, continued=orelse)
+        )
+        return self._passes(
+            first,
+            (self.named(statement), forks),
+            (orelse, body),
+            exits.implicit,
+        )
 
     def _passes(self, first, loop, onward, raising):
         """The state running first, a loop's iterable or test, code in it
@@ -347,7 +438,12 @@ class _Built:
         none, some = onward
         if not forks:
             return self.expression(first, some, raising=raising)
-        passes = Fork((Step((name, ("0 items",)), none), Step((name, ("1+ items",)), some)))
+        passes = Fork(
+            (
+                Step((name, ("0 items",)), none),
+                Step((name, ("1+ items",)), some),
+            )
+        )
         return self.expression(first, passes, raising=raising)
 
     def _match(self, statement, then, exits):
@@ -357,20 +453,34 @@ class _Built:
         then. A subject that can raise, as _loud says, goes out by
         exits.implicit before any case is picked."""
         name = self.names[statement]
-        bodies = [self.block(case.body, then, exits) for case in statement.cases]
+        bodies = [
+            self.block(case.body, then, exits) for case in statement.cases
+        ]
         condition = self.conditions[name]
-        picked = dict(zip(map(tuple, decision_paths.possible(condition)), decision_paths.cases_picked(condition)))
-        decided = self._decided(
-            name, lambda each: then if picked[each] is None else bodies[picked[each]], raising=exits.implicit
+        picked = dict(
+            zip(
+                map(tuple, decision_paths.possible(condition)),
+                decision_paths.cases_picked(condition),
+            )
         )
-        return _raising(decided, exits.implicit) if _loud(statement.subject) else decided
+        decided = self._decided(
+            name,
+            lambda each: then if picked[each] is None else bodies[picked[each]],
+            raising=exits.implicit,
+        )
+        return (
+            _raising(decided, exits.implicit)
+            if _loud(statement.subject)
+            else decided
+        )
 
     def _try(self, statement, then, exits):
         """The state running the try statement, then going on to then. Its
         body raises to the first handler catching the raise; a raise that no
         statement writes goes to any handler. Raising nothing, the body goes
-        on to its else, which its handlers do not guard. Its finally runs on each way out of the rest, then goes on out that
-        way; a raise or return in the finally itself goes out by exits."""
+        on to its else, which its handlers do not guard. Its finally runs on
+        each way out of the rest, then goes on out that way; a raise or
+        return in the finally itself goes out by exits."""
 
         def finally_then(onward):
             """The state running the finally, then going on to onward."""
@@ -389,8 +499,18 @@ class _Built:
             through(exits.continued),
             through(exits.implicit),
         )
-        handlers = [(handler.type, self.block(handler.body, finally_then(then), guarded)) for handler in statement.handlers]
-        implicit = Fork(tuple(state for _, state in handlers)) if handlers else guarded.implicit
+        handlers = [
+            (
+                handler.type,
+                self.block(handler.body, finally_then(then), guarded),
+            )
+            for handler in statement.handlers
+        ]
+        implicit = (
+            Fork(tuple(state for _, state in handlers))
+            if handlers
+            else guarded.implicit
+        )
 
         def caught(raised_class):
             """The state a raise in the body of the class named raised_class
@@ -401,7 +521,11 @@ class _Built:
             return guarded.raised(raised_class)
 
         orelse = self.block(statement.orelse, finally_then(then), guarded)
-        return self.block(statement.body, orelse, replace(guarded, raised=caught, implicit=implicit))
+        return self.block(
+            statement.body,
+            orelse,
+            replace(guarded, raised=caught, implicit=implicit),
+        )
 
     def _reached(self, statement, then):
         """The state of reaching statement, then going on to then: a step
@@ -413,8 +537,15 @@ class _Built:
         """The state running the if statement, then going on to then: on a
         path whose test is true its body, else its else, a decision in its
         test decided first, as _decided says."""
-        arms = {True: self.block(statement.body, then, exits), False: self.block(statement.orelse, then, exits)}
-        return self._decided(self.names[statement], lambda each: arms[each[0]], raising=exits.implicit)
+        arms = {
+            True: self.block(statement.body, then, exits),
+            False: self.block(statement.orelse, then, exits),
+        }
+        return self._decided(
+            self.names[statement],
+            lambda each: arms[each[0]],
+            raising=exits.implicit,
+        )
 
     def expression(self, node, then, gives=None, raising=None):
         """The state running node, then going on to then. A decision takes
@@ -427,13 +558,15 @@ class _Built:
         them, as _evaluated gives it, then its own code. A node that is not
         quiet, as _QUIET says, holds code that can raise with no raise
         written. That code goes out by raising where it runs: a def's,
-        class's or lambda's making, any other's own code after its children's, so
-        after the steps they take, and a decision's in its leaves, before
-        it steps. raising is None outside a try's body."""
+        class's or lambda's making, any other's own code after its
+        children's, so after the steps they take, and a decision's in its
+        leaves, before it steps. raising is None outside a try's body."""
         if isinstance(node, _OWN_FRAMES):
             return _raising(then, raising)
         if isinstance(node, ast.GeneratorExp):
-            return self.expression(node.generators[0].iter, then, raising=raising)
+            return self.expression(
+                node.generators[0].iter, then, raising=raising
+            )
         if isinstance(node, manifest.INLINED):
             return self._comprehension(node, node.generators, then, raising)
         name = self.names.get(node)
@@ -450,7 +583,14 @@ class _Built:
         then, raising = onward
         if isinstance(node, ast.IfExp):
             condition = self.conditions[name]
-            return self._decided(name, lambda each: self._arm(node, condition, each[0], (then, raising)), gives, raising)
+            return self._decided(
+                name,
+                lambda each: self._arm(
+                    node, condition, each[0], (then, raising)
+                ),
+                gives,
+                raising,
+            )
         else:
             return self._decided(name, lambda _each: then, gives, raising)
 
@@ -461,7 +601,12 @@ class _Built:
         children, in order, then its own code, which goes out by raising
         unless it is quiet."""
         if _is_not(node):
-            return self.expression(node.operand, then, None if gives is None else not gives, raising)
+            return self.expression(
+                node.operand,
+                then,
+                None if gives is None else not gives,
+                raising,
+            )
         own = then if isinstance(node, _QUIET) else _raising(then, raising)
         return self._in_order(_evaluated(node), own, raising)
 
@@ -472,8 +617,16 @@ class _Built:
         run after the expression steps; an arm that is part of condition has
         its decisions among condition's leaves."""
         then, raising = onward
-        arm, written = (condition.operands[1], node.body) if tested else (condition.operands[2], node.orelse)
-        return self.expression(written, then, raising=raising) if arm.body is None else then
+        arm, written = (
+            (condition.operands[1], node.body)
+            if tested
+            else (condition.operands[2], node.orelse)
+        )
+        return (
+            self.expression(written, then, raising=raising)
+            if arm.body is None
+            else then
+        )
 
     def _decided(self, name, onward, gives=None, raising=None):
         """The state of the decision named name taking one of its paths,
@@ -482,17 +635,26 @@ class _Built:
         each is decided before the decision is. One that is the whole leaf
         steps only on its paths giving the leaf the path's outcome. Code in
         it able to raise goes out by raising, as expression says. Then the
-        decision steps. Only its paths whose value is gives, unless gives or that
-        value is None."""
+        decision steps. Only its paths whose value is gives, unless gives or
+        that value is None."""
         condition = self.conditions[name]
         branches = []
-        for each, value in zip(decision_paths.possible(condition), decision_paths.values(condition)):
+        for each, value in zip(
+            decision_paths.possible(condition), decision_paths.values(condition)
+        ):
             if None not in (gives, value) and value != gives:
                 continue
-            state = Step((name, tuple(each)), self._untested(name, tuple(each), onward(tuple(each)), raising))
+            state = Step(
+                (name, tuple(each)),
+                self._untested(name, tuple(each), onward(tuple(each)), raising),
+            )
             for at, outcome in reversed(list(zip(_spans(condition), each))):
                 node = self.spans.get(at)
-                if outcome is not None and node is not None and not self._elsewhere(node, self.nodes[name]):
+                if (
+                    outcome is not None
+                    and node is not None
+                    and not self._elsewhere(node, self.nodes[name])
+                ):
                     state = self.expression(node, state, outcome, raising)
             branches.append(state)
         return Fork(tuple(branches))
@@ -506,7 +668,7 @@ class _Built:
         condition = self.conditions[name]
         for node, held in _choices(self.nodes[name], condition):
             if _undecided(held, condition, path):
-                for operand in node.values[len(held.operands):]:
+                for operand in node.values[len(held.operands) :]:
                     then = self.expression(operand, then, raising=raising)
         return then
 
@@ -515,32 +677,46 @@ class _Built:
         own: inside a generator expression inside decision, as a block
         call's element does, but for its first iterable. No leaf is inside
         a def, class or lambda."""
-        child, parent = node, self.parents[id(node)]
+        child, parent = node, self.parents[node]
         while child is not decision:
-            if isinstance(parent, ast.GeneratorExp) and child is not parent.generators[0]:
+            if (
+                isinstance(parent, ast.GeneratorExp)
+                and child is not parent.generators[0]
+            ):
                 return True
-            child, parent = parent, self.parents.get(id(parent))
+            child, parent = parent, self.parents.get(parent)
         return False
 
     def _comprehension(self, node, generators, then, raising):
         """The state running generators, the rest of node's, a list, set or
         dict comprehension's, then going on to then. Each is a loop, as a
         for statement is: its iterable's decisions, then a fork by its for
-        keyword. The fork is no pass, or one, its filters stepping in order, a false
-        one ending the pass, then the next generator; with none left, the
-        element's decisions. Without loop_forks no generator is a fork or
-        takes a step: each pass is walked once, inline. Code in any of
-        them able to raise goes out by raising, as expression says."""
+        keyword. The fork is no pass, or one, its filters stepping in
+        order, a false one ending the pass, then the next generator; with
+        none left, the element's decisions. Without loop_forks no generator
+        is a fork or takes a step: each pass is walked once, inline. Code in
+        any of them able to raise goes out by raising, as expression says."""
         if not generators:
-            elements = [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
+            elements = (
+                [node.key, node.value]
+                if isinstance(node, ast.DictComp)
+                else [node.elt]
+            )
             return self._in_order(elements, then, raising)
         generator = generators[0]
         state = self._comprehension(node, generators[1:], then, raising)
         for test in reversed(generator.ifs):
             state = self._decided(
-                self.filters[test], lambda each, onward=state: onward if each[0] else then, raising=raising
+                self.filters[test],
+                lambda each, onward=state: onward if each[0] else then,
+                raising=raising,
             )
-        return self._passes(generator.iter, (self.loops[id(generator)], self.loop_forks), (then, state), raising)
+        return self._passes(
+            generator.iter,
+            (self.loops[id(generator)], self.loop_forks),
+            (then, state),
+            raising,
+        )
 
     def _in_order(self, nodes, then, raising=None):
         """The state running the decisions of each of nodes, one after
@@ -584,7 +760,9 @@ def _loud(node):
 def _quiet(node):
     """Whether node's own code cannot raise: it is _QUIET, or a not, which
     only tests its operand."""
-    return isinstance(node, _QUIET) or (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not))
+    return isinstance(node, _QUIET) or (
+        isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not)
+    )
 
 
 def _loud_child(node):
@@ -609,7 +787,9 @@ def _raising(then, raising):
     raising. It is then itself when raising is None, in no try's body. It
     is then itself too when then already goes on, or out to raising, with
     no step between, as a raise there takes the same way."""
-    if raising is None or (isinstance(then, _OrRaise) and then.states[1] is raising):
+    if raising is None or (
+        isinstance(then, _OrRaise) and then.states[1] is raising
+    ):
         return then
     return _OrRaise((then, raising))
 
@@ -642,7 +822,11 @@ def _raised_class(statement):
     KeyError for raise KeyError(sku) and yaml.YAMLError for raise
     yaml.YAMLError(text); None for a class it does not name, eg a bare
     raise or raise errors[0]."""
-    exc = statement.exc.func if isinstance(statement.exc, ast.Call) else statement.exc
+    exc = (
+        statement.exc.func
+        if isinstance(statement.exc, ast.Call)
+        else statement.exc
+    )
     return _class_name(exc)
 
 
@@ -672,7 +856,10 @@ def _catches(named, raised_class):
     handled_class = _class_name(named)
     if handled_class is None or raised_class is None:
         return False
-    handled, raised = getattr(builtins, handled_class, None), getattr(builtins, raised_class, None)
+    handled, raised = (
+        getattr(builtins, handled_class, None),
+        getattr(builtins, raised_class, None),
+    )
     if isinstance(handled, type) and isinstance(raised, type):
         return issubclass(raised, handled)
     else:

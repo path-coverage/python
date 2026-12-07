@@ -24,13 +24,19 @@ IF_LINE = "    if counted is None: counted = tallies[at] = Tally()"
 
 def test_c84f1d01():
     """A function's mutant key gives its name in the module mutmut wrote."""
-    assert plan_mutants.mutant_name("path_coverage.tally.x_add__mutmut_3") == "x_add__mutmut_3"
+    assert (
+        plan_mutants.mutant_name("path_coverage.tally.x_add__mutmut_3")
+        == "x_add__mutmut_3"
+    )
 
 
 def test_c84f1d02():
     """A method's mutant key, in a package's __init__, gives its
     class-mangled name, the package's own name being no part of it."""
-    assert plan_mutants.mutant_name(f"path_coverage.collector.{TOTAL_MUTANT}") == TOTAL_MUTANT
+    assert (
+        plan_mutants.mutant_name(f"path_coverage.collector.{TOTAL_MUTANT}")
+        == TOTAL_MUTANT
+    )
 
 
 def test_c84f1d03():
@@ -48,7 +54,9 @@ def test_c84f1d04():
 def test_c84f1d05():
     """A mutant is described by where in src it changed which function,
     then the lines it took out and those it put in."""
-    assert plan_mutants.description(PATH, SOURCE, MODULE, "x_add__mutmut_3") == "\n".join(
+    assert plan_mutants.description(
+        PATH, SOURCE, MODULE, "x_add__mutmut_3"
+    ) == "\n".join(
         [
             "src/path_coverage/tally.py:4: add",
             f"-{IF_LINE}",
@@ -68,7 +76,9 @@ def test_c84f1d06():
         (PATH, "path_coverage.tally.x_add__mutmut_4"),
         (PATH, f"path_coverage.tally.{TOTAL_MUTANT}"),
     ]
-    planned = plan_mutants.plan(mutants, {PATH: SOURCE}.get, {PATH: MODULE}.get, REPORT)
+    planned = plan_mutants.plan(
+        mutants, {PATH: SOURCE}.get, {PATH: MODULE}.get, REPORT
+    )
     assert planned == [
         {
             "key": "path_coverage.tally.x_add__mutmut_4",

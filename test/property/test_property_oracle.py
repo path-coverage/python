@@ -26,7 +26,10 @@ def _generated(root, seeds, held=False):
 def _calls(run, grammar):
     """[value, trace] of run, the function grammar generated, on every
     combination of its leaf parameters' values, each with spies."""
-    return [oracle.traced(run, grammar.spies, values) for values in oracle.combinations(grammar.leaves)]
+    return [
+        oracle.traced(run, grammar.spies, values)
+        for values in oracle.combinations(grammar.leaves)
+    ]
 
 
 def _plainly(source):
@@ -42,7 +45,13 @@ def _covered(root, seeds):
     each module then taken out of sys.modules."""
     exits = []
     names = [f"generated_{seed}" for seed in seeds]
-    path_coverage.start(root=root, cover=["*.py"], coverage_dir=root, report=[], on_exit=exits.append)
+    path_coverage.start(
+        root=root,
+        cover=["*.py"],
+        coverage_dir=root,
+        report=[],
+        on_exit=exits.append,
+    )
     sys.path.insert(0, str(root))
     try:
         runs = {seed: __import__(name).run for seed, name in zip(seeds, names)}
@@ -75,9 +84,15 @@ def _assert_runs_as_plainly(generated, root):
     """Each of generated, imported from root under path coverage, called on
     every combination of its leaves' values, returns or raises and logs
     exactly as it does compiled plainly."""
-    plain = {seed: _calls(_plainly(source), grammar) for seed, (grammar, source) in generated.items()}
+    plain = {
+        seed: _calls(_plainly(source), grammar)
+        for seed, (grammar, source) in generated.items()
+    }
     runs, _ = _covered(root, list(generated))
-    assert {seed: _calls(runs[seed], grammar) for seed, (grammar, _) in generated.items()} == plain
+    assert {
+        seed: _calls(runs[seed], grammar)
+        for seed, (grammar, _) in generated.items()
+    } == plain
 
 
 def test_b61d3f02(tmp_path):
@@ -107,15 +122,31 @@ def _assert_counted_exactly(generated, tmp_path):
     oracles = []
     for seed, (grammar, source) in generated.items():
         oracles.append(oracle.Oracle(source, f"generated_{seed}.py"))
-        for values, (_, trace) in zip(oracle.combinations(grammar.leaves), _calls(runs[seed], grammar)):
+        for values, (_, trace) in zip(
+            oracle.combinations(grammar.leaves), _calls(runs[seed], grammar)
+        ):
             oracles[-1].add(values, trace)
     write()
     report = json.loads((tmp_path / "path_coverage.json").read_text())
     taken = {
-        decision: {tuple(path["path"]): sum(path["tests"].values()) for path in each["taken"] if path["tests"]}
+        decision: {
+            tuple(path["path"]): sum(path["tests"].values())
+            for path in each["taken"]
+            if path["tests"]
+        }
         for decision, each in report["paths"].items()
     }
-    counted = {name: sum(tallied.values()) for name, tallied in report["reached"].items()}
-    derived = {name: dict(counts) for each in oracles for name, counts in each.counts.items()}
+    counted = {
+        name: sum(tallied.values())
+        for name, tallied in report["reached"].items()
+    }
+    derived = {
+        name: dict(counts)
+        for each in oracles
+        for name, counts in each.counts.items()
+    }
     reached = sum((each.reached for each in oracles), Counter())
-    assert ({decision: paths for decision, paths in taken.items() if paths}, counted) == (derived, dict(reached))
+    assert (
+        {decision: paths for decision, paths in taken.items() if paths},
+        counted,
+    ) == (derived, dict(reached))

@@ -53,7 +53,9 @@ def main(argv):
     if argv == ["-h"]:
         print(__doc__)
         return 0
-    paths = [path for tree in TREES for path in sorted((ROOT / tree).rglob("*.py"))]
+    paths = [
+        path for tree in TREES for path in sorted((ROOT / tree).rglob("*.py"))
+    ]
     texts = {path: path.read_text() for path in paths}
     lines = [
         f"{path.relative_to(ROOT)}:{line} {name}: {problem}"
@@ -65,8 +67,15 @@ def main(argv):
     if lines:
         return 1
     else:
-        count = sum(isinstance(node, DEFS) for text in texts.values() for node in ast.walk(ast.parse(text)))
-        print(f"Docstrings: {count} defs and classes in {len(paths)} files, no problem.")
+        count = sum(
+            isinstance(node, DEFS)
+            for text in texts.values()
+            for node in ast.walk(ast.parse(text))
+        )
+        print(
+            f"Docstrings: {count} defs and classes in {len(paths)} files,"
+            " no problem."
+        )
         return 0
 
 

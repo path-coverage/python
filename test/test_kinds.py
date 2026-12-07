@@ -13,16 +13,39 @@ def test_4b7a2e01():
     ternary, if and filter are choices.
     match is a Case.
     any and all are Blocks."""
-    operators = ["and", "or", "case", "ternary", "if", "filter", "match", "any", "all"]
+    operators = [
+        "and",
+        "or",
+        "case",
+        "ternary",
+        "if",
+        "filter",
+        "match",
+        "any",
+        "all",
+    ]
     found = [type(kinds.of(operator)) for operator in operators]
-    assert found == [Chain, Chain, Chain, Choice, Choice, Choice, Case, Block, Block]
+    assert found == [
+        Chain,
+        Chain,
+        Chain,
+        Choice,
+        Choice,
+        Choice,
+        Case,
+        Block,
+        Block,
+    ]
 
 
 def test_4b7a2e03():
     """Example: the arms of the ternary "big" if total > 100 else "small".
     Each is marked as Python writes it: ? for its then arm, : for its
     else arm."""
-    arms = [{"arm": arm, "text": text, "cells": [True], "body": None} for arm, text in (("then", '"big"'), ("else", '"small"'))]
+    arms = [
+        {"arm": arm, "text": text, "cells": [True], "body": None}
+        for arm, text in (("then", '"big"'), ("else", '"small"'))
+    ]
     assert [kinds.of("ternary").arm_mark(arm) for arm in arms] == ["?", ":"]
 
 

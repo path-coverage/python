@@ -12,7 +12,9 @@ def _places(source):
     def on line 1, as if source were k.py."""
     rows = paths_tree.of(File.of("k.py", source))["k.py:1:0"]
     keys = ("parent", "in", "on", "leaf", "gives")
-    return {key: tuple(place[name] for name in keys) for key, place in rows.items()}
+    return {
+        key: tuple(place[name] for name in keys) for key, place in rows.items()
+    }
 
 
 def test_5be7c008():
@@ -91,12 +93,16 @@ def test_5be7c003():
 def test_5be7c004():
     """Example: each_if, an and of a and a conditional expression of b
     whose else arm is an any.
-    A row inside an arm of a decision runs only on that decision's paths that take
-    the arm: the any runs where b was false. The conditional expression
-    itself is a row, the whole of the and's second leaf, giving it a value
-    not known on each of its paths, as neither arm's truthiness is noted.
+    A row inside an arm of a decision runs only on that decision's paths
+    that take the arm: the any runs where b was false. The conditional
+    expression itself is a row, the whole of the and's second leaf, giving
+    it a value not known on each of its paths, as neither arm's truthiness
+    is noted.
     The any is in an arm, in no leaf, so gives nothing."""
-    source = "def each_if(a, b, xs):\n    while a and (3 if b else any(x for x in xs)): break\n"
+    source = (
+        "def each_if(a, b, xs):\n"
+        "    while a and (3 if b else any(x for x in xs)): break\n"
+    )
     assert _places(source) == {
         "2:12": TOP,
         "2:19": ("2:12", None, [0, 1], 1, [None, None]),
@@ -106,10 +112,13 @@ def test_5be7c004():
 
 def test_5be7c006():
     """Example: size, a conditional expression whose else arm is another.
-    The inner conditional expression is a decision of its own, not part of the
-    outer one's, so it is a row of its own, placed in the outer's else arm,
-    on its false path."""
-    source = 'def size(n, big):\n    return "big" if big else ("some" if n > 1 else "none")\n'
+    The inner conditional expression is a decision of its own, not part of
+    the outer one's, so it is a row of its own, placed in the outer's else
+    arm, on its false path."""
+    source = (
+        "def size(n, big):\n"
+        '    return "big" if big else ("some" if n > 1 else "none")\n'
+    )
     assert _places(source) == {
         "2:17": TOP,
         "2:37": ("2:17", "else", [1], None, None),
@@ -123,7 +132,10 @@ def test_5be7c007():
     expression's third. So it runs only on the paths that take the else
     arm and evaluate that leaf: where a and b were both false. It is the
     whole of its leaf, so gives the leaf its value."""
-    source = "def pick(a, b, xs):\n    while 1 if a else (b or any(x for x in xs)): break\n"
+    source = (
+        "def pick(a, b, xs):\n"
+        "    while 1 if a else (b or any(x for x in xs)): break\n"
+    )
     assert _places(source) == {
         "2:12": TOP,
         "2:28": ("2:12", "else", [2, 3], 2, [False, True, False, True, False]),
@@ -151,8 +163,13 @@ def test_5be7c005():
     row hangs from nothing, or runs on no path. And no row is its own
     ancestor: following parents from any row reaches the top."""
     root = Path(__file__).resolve().parent.parent
-    files = sorted([*root.glob("src/path_coverage/**/*.py"), *root.glob("test/*.py")])
-    misplaced = {str(path.relative_to(root)): _misplaced(path.read_text()) for path in files}
+    files = sorted(
+        [*root.glob("src/path_coverage/**/*.py"), *root.glob("test/*.py")]
+    )
+    misplaced = {
+        str(path.relative_to(root)): _misplaced(path.read_text())
+        for path in files
+    }
     assert misplaced == {name: [] for name in misplaced}
 
 
@@ -167,7 +184,9 @@ def _misplaced(source):
         inner = [place for place in rows.values() if place["parent"]]
         for place in inner:
             parent = place["parent"]
-            possible = range(len(decision_paths.possible(decisions[f"k.py:{parent}"])))
+            possible = range(
+                len(decision_paths.possible(decisions[f"k.py:{parent}"]))
+            )
             found += sorted({parent} - set(rows))
             found += ["no path"] * (place["on"] == [])
             found += sorted(set(place["on"]) - set(possible))

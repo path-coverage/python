@@ -10,7 +10,9 @@ def failed(report):
     a path no test took, a path taken that was declared impossible, or
     more paths than its max_paths."""
     listed, over = _functions(report)
-    return bool(over) or any(flow["gaps"] or flow["impossible_taken"] for flow in listed)
+    return bool(over) or any(
+        flow["gaps"] or flow["impossible_taken"] for flow in listed
+    )
 
 
 def lines(report):
@@ -20,14 +22,21 @@ def lines(report):
     listed, over = _functions(report)
     covered = sum(len(flow["covered"]) for flow in listed)
     ways = sum(flow["ways"] for flow in listed)
-    return [f"Paths: {figure([covered, ways])}", f"Functions over --max-paths={report['max_paths']}: {len(over)}"]
+    return [
+        f"Paths: {figure([covered, ways])}",
+        f"Functions over --max-paths={report['max_paths']}: {len(over)}",
+    ]
 
 
 def over(report):
     """{where: flow} of report's functions with more paths than its
     max_paths, which list none of their ways. A top flow, run by no call,
     has no taken ways, so is no function."""
-    return {where: flow for where, flow in report["flows"].items() if "taken" in flow and "covered" not in flow}
+    return {
+        where: flow
+        for where, flow in report["flows"].items()
+        if "taken" in flow and "covered" not in flow
+    }
 
 
 def _functions(report):

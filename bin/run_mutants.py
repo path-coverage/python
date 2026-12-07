@@ -35,8 +35,10 @@ example:
   bin/run_mutants.py generate
   bin/plan_mutants.py reports/paths/path_coverage.json mutants/plan.json
   bin/run_mutants.py run mutants/plan.json --baseline mutants_baseline.json
-  bin/run_mutants.py run mutants/plan.json --baseline mutants_baseline.json --resume mutants/runs/20261207T101500.123456
-  bin/run_mutants.py run mutants/plan.json --baseline mutants_baseline.json --write-baseline
+  bin/run_mutants.py run mutants/plan.json --baseline mutants_baseline.json \\
+      --resume mutants/runs/20261207T101500.123456
+  bin/run_mutants.py run mutants/plan.json --baseline mutants_baseline.json \\
+      --write-baseline
 """
 
 # The exit code of a job whose harness raised, which no pytest exit gives.
@@ -66,31 +68,47 @@ def main(argv):
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("generate", help="write every mutant of src/ into mutants/")
-    running = commands.add_parser("run", help="run each mutant of a plan against its tests")
+    commands.add_parser(
+        "generate", help="write every mutant of src/ into mutants/"
+    )
+    running = commands.add_parser(
+        "run", help="run each mutant of a plan against its tests"
+    )
     running.add_argument("plan", help="the plan bin/plan_mutants.py wrote")
     running.add_argument(
         "--resume",
         metavar="RUN_DIR",
-        help="the directory of an earlier run of the plan: run only its jobs with no exit recorded",
+        help="the directory of an earlier run of the plan:"
+        " run only its jobs with no exit recorded",
     )
     running.add_argument(
         "--baseline",
         metavar="FILE",
         required=True,
-        help="the identities of the mutants recorded as failing: the run fails on any other, and on any killed now",
+        help="the identities of the mutants recorded as failing:"
+        " the run fails on any other, and on any killed now",
     )
     running.add_argument(
         "--write-baseline",
         action="store_true",
-        help="write the identities of this run's failing mutants to the baseline instead of checking against it",
+        help="write the identities of this run's failing mutants"
+        " to the baseline instead of checking against it",
     )
     args = parser.parse_args(argv)
     if args.command == "generate":
         generate()
     else:
-        run_dir = RunDirectory(args.resume) if args.resume else RunDirectory.fresh(RUNS)
-        run(json.loads(Path(args.plan).read_text()), run_dir, Path(args.baseline), args.write_baseline)
+        run_dir = (
+            RunDirectory(args.resume)
+            if args.resume
+            else RunDirectory.fresh(RUNS)
+        )
+        run(
+            json.loads(Path(args.plan).read_text()),
+            run_dir,
+            Path(args.baseline),
+            args.write_baseline,
+        )
 
 
 def generate():
@@ -118,9 +136,14 @@ def run(planned, run_dir, baseline, write_baseline):
     baseline, a path. Otherwise it prints each one not killed that baseline
     does not list, and each baseline entry killed now, and exits 1 when
     there is any, or when the tests cannot tell any mutant apart."""
-    imported = sorted(name for name in sys.modules if name.split(".")[0] == "path_coverage")
+    imported = sorted(
+        name for name in sys.modules if name.split(".")[0] == "path_coverage"
+    )
     if imported:
-        sys.exit(f"path_coverage is imported before its mutants run: {', '.join(imported)}")
+        sys.exit(
+            "path_coverage is imported before its mutants run:"
+            f" {', '.join(imported)}"
+        )
     from mutmut.__main__ import setup_source_paths
 
     setup_source_paths()
@@ -132,7 +155,12 @@ def run(planned, run_dir, baseline, write_baseline):
     exits = jobs.run(
         "Running each mutant against the tests that reached its lines",
         [
-            (each["key"], each["key"], each["tests"], sum(durations[test] for test in each["tests"]))
+            (
+                each["key"],
+                each["key"],
+                each["tests"],
+                sum(durations[test] for test in each["tests"]),
+            )
             for each in planned
             if each["tests"]
         ],
@@ -151,12 +179,18 @@ def run(planned, run_dir, baseline, write_baseline):
         print(f"{len(identities)} failing mutants written to {baseline}")
         return
     new, stale = against_baseline(identities, json.loads(baseline.read_text()))
-    described = {each["identity"]: f"{each['description']}\n  {statuses[each['key']]}" for each in failing}
+    described = {
+        each["identity"]: f"{each['description']}\n  {statuses[each['key']]}"
+        for each in failing
+    }
     for identity in new:
         print(f"{described[identity]}\n")
     for identity in stale:
         print(f"{identity}\n  killed now: take it out of {baseline}\n")
-    print(f"new failing mutants: {len(new)}, baseline entries killed now: {len(stale)}")
+    print(
+        f"new failing mutants: {len(new)},"
+        f" baseline entries killed now: {len(stale)}"
+    )
     if new or stale:
         sys.exit(1)
 
@@ -166,7 +200,9 @@ def against_baseline(failing, baseline):
     against baseline, those recorded as failing, each counted, as two
     mutants can make one change: new, those beyond the baseline; stale,
     the baseline's beyond the failing, killed now."""
-    return list((Counter(failing) - Counter(baseline)).elements()), list((Counter(baseline) - Counter(failing)).elements())
+    return list((Counter(failing) - Counter(baseline)).elements()), list(
+        (Counter(baseline) - Counter(failing)).elements()
+    )
 
 
 def wall_limit(seconds):
@@ -322,7 +358,9 @@ class Jobs:
         if exits["clean"] != 0:
             self._stop("clean", "The tests fail with no mutant on")
         if exits["forced-fail"] == 0:
-            self._stop("forced-fail", "A test passes with mutmut's forced failure on")
+            self._stop(
+                "forced-fail", "A test passes with mutmut's forced failure on"
+            )
         return json.loads(self.run_dir.durations.read_text())
 
     def run(self, title, jobs):
@@ -335,7 +373,8 @@ class Jobs:
         pending = set(self.run_dir.pending(labels))
         waiting = [job for job in jobs if job[0] in pending]
         print(
-            f"{title} ({len(jobs)}, {len(jobs) - len(waiting)} recorded already)",
+            f"{title} ({len(jobs)},"
+            f" {len(jobs) - len(waiting)} recorded already)",
             file=sys.stderr,
             flush=True,
         )
@@ -367,7 +406,9 @@ class Jobs:
             return pid
         code = HARNESS_FAILED
         try:
-            log = os.open(self.run_dir.log(label), os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+            log = os.open(
+                self.run_dir.log(label), os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+            )
             os.dup2(log, 1)
             os.dup2(log, 2)
             self.scratch.enter(label)
@@ -378,11 +419,14 @@ class Jobs:
             from mutmut.utils.file_utils import change_cwd
 
             set_mutant_under_test(mutant)
-            plugins = [Durations(self.run_dir.durations)] if label == "clean" else []
+            plugins = (
+                [Durations(self.run_dir.durations)] if label == "clean" else []
+            )
             with change_cwd("mutants"):
                 try:
                     code = self.runner.execute_pytest(
-                        self.runner._pytest_args_regular_run(tests), plugins=plugins
+                        self.runner._pytest_args_regular_run(tests),
+                        plugins=plugins,
                     )
                 except BadTestExecutionCommandsException:
                     # pytest found a test it could not collect. The clean
@@ -431,7 +475,9 @@ class Durations:
 
     def pytest_runtest_logreport(self, report):
         """Adds the seconds of each phase of a test to its total."""
-        self.seconds[report.nodeid] = self.seconds.get(report.nodeid, 0) + report.duration
+        self.seconds[report.nodeid] = (
+            self.seconds.get(report.nodeid, 0) + report.duration
+        )
 
     def pytest_sessionfinish(self):
         """Writes the totals."""

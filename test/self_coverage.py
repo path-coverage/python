@@ -27,7 +27,9 @@ import suites
 from _pytest.assertion.rewrite import rewrite_asserts
 
 ROOT = Path(__file__).resolve().parent.parent
-REPORTS = Path(os.environ.get("PATH_COVERAGE_SELF_DIR", ROOT / "reports" / "paths"))
+REPORTS = Path(
+    os.environ.get("PATH_COVERAGE_SELF_DIR", ROOT / "reports" / "paths")
+)
 # Each name the copy must not share with the code it measures, and its
 # name in the copy.
 RENAMES = {"__path_coverage__": "__path_coverage_self__"}
@@ -47,7 +49,9 @@ def copy(into):
     every absolute self-import renamed too; returns the copy's dir."""
     package = into / "path_coverage_self"
     shutil.copytree(
-        ROOT / "src" / "path_coverage", package, ignore=shutil.ignore_patterns("__pycache__")
+        ROOT / "src" / "path_coverage",
+        package,
+        ignore=shutil.ignore_patterns("__pycache__"),
     )
     for file in package.rglob("*.py"):
         text = file.read_text()
@@ -78,9 +82,10 @@ def _asserting_loader(kernel):
 def start():
     """Copies the package, then starts the copy covering src/ and test/,
     groups code and test, reporting html and JSON into REPORTS when pytest
-    unconfigures, with MAX_PATHS, in the events mode PATH_COVERAGE_SELF_EVENTS names,
-    monitoring when it is not set. This file and suites.py, loaded before it starts, run
-    outside the measured run, so are skipped; so are the files that the suite
+    unconfigures, with MAX_PATHS, in the events mode
+    PATH_COVERAGE_SELF_EVENTS names, monitoring when it is not set. This
+    file and suites.py, loaded before it starts, run outside the measured
+    run, so are skipped; so are the files that the suite
     leaves out, which never run. Returns the copy's kernel, which counts
     each test under its node id as the test runs."""
     into = Path(tempfile.mkdtemp(prefix="path_coverage_self."))
@@ -93,7 +98,12 @@ def start():
     path_coverage_self.start(
         root=ROOT,
         cover=["src/**/*.py", "test/**/*.py"],
-        skip=["test/projects/**", "test/self_coverage.py", "test/suites.py", *suites.excluded()],
+        skip=[
+            "test/projects/**",
+            "test/self_coverage.py",
+            "test/suites.py",
+            *suites.excluded(),
+        ],
         coverage_dir=REPORTS,
         report=[],
         groups=GROUPS,
@@ -110,7 +120,12 @@ def _write_source(source_view):
     """Writes the source report of the run, as source_view, the copy's
     path_coverage_source, writes it, beside the run's JSON report in
     REPORTS, so the schema check finds both."""
-    source_view.write(ROOT, REPORTS / "path_coverage.json", REPORTS / "path_coverage.source.json", GROUPS)
+    source_view.write(
+        ROOT,
+        REPORTS / "path_coverage.json",
+        REPORTS / "path_coverage.source.json",
+        GROUPS,
+    )
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -130,7 +145,9 @@ def pytest_unconfigure(config):
     _progress("self-coverage: writing the report")
     while _reports:
         _reports.pop(0)()
-    _progress(f"self-coverage: report written in {time.monotonic() - started:.1f}s")
+    _progress(
+        f"self-coverage: report written in {time.monotonic() - started:.1f}s"
+    )
 
 
 def _progress(line):

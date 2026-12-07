@@ -17,7 +17,10 @@ CAN_ATTEST_PATHS = [
 
 def then_taken(count):
     """A ternary's paths, its then taken count times, its else never."""
-    return [{"path": [True], "tests": untested(count)}, {"path": [False], "tests": untested(0)}]
+    return [
+        {"path": [True], "tests": untested(count)},
+        {"path": [False], "tests": untested(0)},
+    ]
 
 
 # sources.SHOP's paths: RATE's then taken once, ship's and true both ways

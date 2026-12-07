@@ -45,7 +45,9 @@ def pytest_load_initial_conftests(early_config, parser, args):
         _reports.append(report)
         early_config.pluginmanager.register(_Tests())
 
-    start_from_env(os.environ, part=os.environ.get("PYTEST_XDIST_WORKER"), on_exit=started)
+    start_from_env(
+        os.environ, part=os.environ.get("PYTEST_XDIST_WORKER"), on_exit=started
+    )
 
 
 def pytest_unconfigure(config):

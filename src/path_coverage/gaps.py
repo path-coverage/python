@@ -14,7 +14,9 @@ def lines(operands, paths, texts):
     return [
         line
         for decision, counts in operands.items()
-        for line in _decision_gaps(decision, counts, paths[decision], texts[decision])
+        for line in _decision_gaps(
+            decision, counts, paths[decision], texts[decision]
+        )
     ]
 
 

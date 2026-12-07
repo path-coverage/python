@@ -2,10 +2,64 @@ import itertools
 
 import pytest
 
-from path_coverage import inserted_records, method_machine, monitor, rewrite, scopes
+from path_coverage import (
+    inserted_records,
+    method_machine,
+    monitor,
+    rewrite,
+    scopes,
+)
 from path_coverage.evaluations import Evaluations
 from path_coverage.source_file import File
-from sources import BACKOFFS_LOOP, RESTOCK, SAVE, SHIP_ASSERTED, SHIP_EXPRESS, SIZE, TOTAL
+from sources import (
+    BACKOFFS_LOOP,
+    RESTOCK,
+    SAVE,
+    SHIP_ASSERTED,
+    SHIP_EXPRESS,
+    SIZE,
+    TOTAL,
+)
+
+
+# The steps of a parse whose try's body opens with if not text: raise,
+# on lines 3 and 4, taken by an empty text.
+EMPTY_TEXT_RAISED = (("k.py:3:8", (True,)), ("k.py:4:12",))
+
+
+def _caught_os_error(head, *body):
+    """Source of the def head whose try runs body, its lines, its handler
+    of OSError returning 0, then a return of 2."""
+    return (
+        f"{head}\n"
+        "    try:\n"
+        + "".join(f"        {line}\n" for line in body)
+        + "    except OSError:\n"
+        "        return 0\n"
+        "    return 2\n"
+    )
+
+
+def _raised_through(head, *clause):
+    """Source of the def head whose try holds a try raising KeyError when
+    strict, then clause, the inner try's own clause, as its lines; the
+    outer try's handler of KeyError returns 0, else 1 is returned."""
+    return (
+        f"{head}\n"
+        "    try:\n"
+        "        try:\n"
+        "            if strict:\n"
+        "                raise KeyError('k')\n"
+        + "".join(f"        {line}\n" for line in clause)
+        + "    except KeyError:\n"
+        "        return 0\n"
+        "    return 1\n"
+    )
+
+
+def _paths(source, **options):
+    """method_machine.paths of source, as the file k.py, with options."""
+    return method_machine.paths(File.of("k.py", source), **options)
 
 
 def test_5b1f3c01():
@@ -21,7 +75,7 @@ def test_5b1f3c01():
         "        return 'k' if upper else 'kw'\n"
         "    return 'name'\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
             (("k.py:2:4", (True,)), ("k.py:3:19", (True,))),
             (("k.py:2:4", (True,)), ("k.py:3:19", (False,))),
@@ -52,9 +106,13 @@ def test_5b1f3c02():
             ("k.py:4:8",) if taken else ("k.py:5:4",),
         )
         for peak in (True, False)
-        for either, taken in (((True, None), True), ((False, True), True), ((False, False), False))
+        for either, taken in (
+            ((True, None), True),
+            ((False, True), True),
+            ((False, False), False),
+        )
     ]
-    assert method_machine.paths(File.of("k.py", source)) == {"k.py:1:0": ways}
+    assert _paths(source) == {"k.py:1:0": ways}
 
 
 def test_5b1f3c03():
@@ -77,10 +135,10 @@ def test_5b1f3c03():
         "        value = 0\n"
         "    return value\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
-            (("k.py:3:8", (True,)), ("k.py:4:12",), ("k.py:7:8", (True,)), ("k.py:8:12",)),
-            (("k.py:3:8", (True,)), ("k.py:4:12",), ("k.py:7:8", (False,)), ("k.py:10:4",)),
+            (*EMPTY_TEXT_RAISED, ("k.py:7:8", (True,)), ("k.py:8:12",)),
+            (*EMPTY_TEXT_RAISED, ("k.py:7:8", (False,)), ("k.py:10:4",)),
             (("k.py:3:8", (False,)), ("k.py:10:4",)),
             (("k.py:3:8", (False,)), ("k.py:7:8", (True,)), ("k.py:8:12",)),
             (("k.py:3:8", (False,)), ("k.py:7:8", (False,)), ("k.py:10:4",)),
@@ -112,23 +170,40 @@ def test_5b1f3c04():
         "    except LookupError:\n"
         "        return 0\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
             (("k.py:3:8", (True,)), ("k.py:4:12",), ("k.py:11:8",)),
             (("k.py:9:8",),),
             (("k.py:11:8",),),
             (("k.py:3:8", (False,)), ("k.py:5:8", (True,)), ("k.py:6:12",)),
             (("k.py:3:8", (False,)), ("k.py:5:8", (False,)), ("k.py:7:8",)),
-            (("k.py:3:8", (False,)), ("k.py:5:8", (False,)), ("k.py:7:8",), ("k.py:9:8",)),
-            (("k.py:3:8", (False,)), ("k.py:5:8", (False,)), ("k.py:7:8",), ("k.py:11:8",)),
+            (
+                ("k.py:3:8", (False,)),
+                ("k.py:5:8", (False,)),
+                ("k.py:7:8",),
+                ("k.py:9:8",),
+            ),
+            (
+                ("k.py:3:8", (False,)),
+                ("k.py:5:8", (False,)),
+                ("k.py:7:8",),
+                ("k.py:11:8",),
+            ),
         ]
     }
 
 
 def _strict_try(head, raised, handlers):
     """Source of the def head whose try runs the raised statement when
-    strict, else returns 1, then handlers: for which handler a raise reaches."""
-    return f"{head}\n    try:\n        if strict:\n            {raised}\n        return 1\n" + handlers
+    strict, else returns 1, then handlers: for which handler a raise
+    reaches."""
+    return (
+        f"{head}\n"
+        "    try:\n"
+        "        if strict:\n"
+        f"            {raised}\n"
+        "        return 1\n" + handlers
+    )
 
 
 def _strict_try_paths(*handled):
@@ -146,8 +221,12 @@ def test_5b1f3c05():
     """Example: load, a try raising ShopError when strict, else returning,
     its handler a bare except, returning.
     A bare except catches every raise, of any class."""
-    source = _strict_try("def load(path, strict):", "raise ShopError(path)", "    except:\n        return 0\n")
-    assert method_machine.paths(File.of("k.py", source)) == _strict_try_paths(("k.py:7:8",))
+    source = _strict_try(
+        "def load(path, strict):",
+        "raise ShopError(path)",
+        "    except:\n        return 0\n",
+    )
+    assert _paths(source) == _strict_try_paths(("k.py:7:8",))
 
 
 def test_5b1f3c06():
@@ -156,8 +235,10 @@ def test_5b1f3c06():
     A handler of a tuple of classes catches a raise any one of them
     catches: KeyError is a LookupError."""
     handlers = "    except (ValueError, LookupError):\n        return 0\n"
-    source = _strict_try("def price(order, strict):", "raise KeyError(order)", handlers)
-    assert method_machine.paths(File.of("k.py", source)) == _strict_try_paths(("k.py:7:8",))
+    source = _strict_try(
+        "def price(order, strict):", "raise KeyError(order)", handlers
+    )
+    assert _paths(source) == _strict_try_paths(("k.py:7:8",))
 
 
 def test_5b1f3c07():
@@ -179,7 +260,7 @@ def test_5b1f3c07():
         "            return 9\n"
         "    return count\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
             (("k.py:3:8", (True,)), ("k.py:4:12",), ("k.py:7:8",)),
             (("k.py:3:8", (False,)), ("k.py:9:8", (True,)), ("k.py:10:12",)),
@@ -209,11 +290,30 @@ def test_5b1f3c08():
         "    return 0\n"
     )
     flushed = [("k.py:8:8", (True,)), ("k.py:8:8", (False,))]
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
-            *[(("k.py:3:8", (True,)), ("k.py:4:12",), each) for each in flushed],
-            *[(("k.py:3:8", (False,)), ("k.py:5:8", (True,)), ("k.py:6:12",), each) for each in flushed],
-            *[(("k.py:3:8", (False,)), ("k.py:5:8", (False,)), each, ("k.py:10:4",)) for each in flushed],
+            *[
+                (("k.py:3:8", (True,)), ("k.py:4:12",), each)
+                for each in flushed
+            ],
+            *[
+                (
+                    ("k.py:3:8", (False,)),
+                    ("k.py:5:8", (True,)),
+                    ("k.py:6:12",),
+                    each,
+                )
+                for each in flushed
+            ],
+            *[
+                (
+                    ("k.py:3:8", (False,)),
+                    ("k.py:5:8", (False,)),
+                    each,
+                    ("k.py:10:4",),
+                )
+                for each in flushed
+            ],
         ]
     }
 
@@ -225,8 +325,11 @@ def test_5b1f3c09():
     reached, its pattern's or its guard's, is the case's and true. A path
     picking no case, its guard false, goes on after the match."""
     # SIZE, its wildcard case made a return after the match.
-    source = SIZE.removesuffix("        case _:\n            return 'medium'\n") + "    return 'medium'\n"
-    assert method_machine.paths(File.of("k.py", source)) == {
+    source = (
+        SIZE.removesuffix("        case _:\n            return 'medium'\n")
+        + "    return 'medium'\n"
+    )
+    assert _paths(source) == {
         "k.py:1:0": [
             (("k.py:2:4", (True, None, None, None)), ("k.py:4:12",)),
             (("k.py:2:4", (False, True, None, None)), ("k.py:6:12",)),
@@ -248,7 +351,7 @@ def test_5b1f3c0a():
         "        text = file.read()\n"
         "    return text if text else None\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
             (("k.py:3:8", (True,)), ("k.py:4:12",)),
             (("k.py:3:8", (False,)), ("k.py:6:16", (True,))),
@@ -272,7 +375,7 @@ def test_5b1f3c0b():
         "    discount = lambda total: total - 1 if total else 0\n"
         "    return apply if rate else discount\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [(("k.py:7:17", (True,)),), (("k.py:7:17", (False,)),)],
         "k.py:2:4": [(("k.py:3:28", (True,)),), (("k.py:3:28", (False,)),)],
     }
@@ -309,9 +412,14 @@ def test_5b1f3c42():
         "        return None\n"
         "    return order\n"
     )
-    left = [(("k.py:2:13", each), ("k.py:2:4", (True,)), ("k.py:3:8",)) for each in ((True, None), (False, True))]
+    left = [
+        (("k.py:2:13", each), ("k.py:2:4", (True,)), ("k.py:3:8",))
+        for each in ((True, None), (False, True))
+    ]
     on = (("k.py:2:13", (False, False)), ("k.py:2:4", (False,)), ("k.py:4:4",))
-    assert method_machine.ways(File.of("k.py", source)) == {"k.py:1:0": {"possible": [*left, on], "impossible": []}}
+    assert method_machine.ways(File.of("k.py", source)) == {
+        "k.py:1:0": {"possible": [*left, on], "impossible": []}
+    }
 
 
 def test_5b1f3c0d():
@@ -330,7 +438,10 @@ def test_5b1f3c0d():
         "    return order\n"
     )
     taking = ((True, None, None), (False, True, None), (False, False, True))
-    left = [(("k.py:2:13", each), ("k.py:2:4", (True,)), ("k.py:3:8",)) for each in taking]
+    left = [
+        (("k.py:2:13", each), ("k.py:2:4", (True,)), ("k.py:3:8",))
+        for each in taking
+    ]
     on = (("k.py:2:13", (False, False, False)), ("k.py:2:4", (False,)))
     assert method_machine.ways(File.of("k.py", source)) == {
         "k.py:1:0": {
@@ -363,7 +474,7 @@ def test_5b1f3c10():
         "def paid(orders, fallback):\n"
         "    return sum(1 for order in (orders or fallback) if order.paid)\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == _return_then_decided_paths("k.py:2:38")
+    assert _paths(source) == _return_then_decided_paths("k.py:2:38")
 
 
 def test_5b1f3c11():
@@ -388,21 +499,33 @@ def test_5b1f3c11():
         "    while f(x if c else y) or z: break\n"
     )
     either = ((True,), (False,))
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
             (("k.py:2:21", (True, None)), ("k.py:2:16", (True,))),
             (("k.py:2:21", (False, True)), ("k.py:2:16", (True,))),
             (("k.py:2:21", (False, False)), ("k.py:2:16", (False,))),
         ],
         "k.py:3:0": [
-            *[(("k.py:4:19", arm), ("k.py:4:12", path)) for path in ((True, True), (True, False)) for arm in either],
+            *[
+                (("k.py:4:19", arm), ("k.py:4:12", path))
+                for path in ((True, True), (True, False))
+                for arm in either
+            ],
             (("k.py:4:12", (False, None)),),
         ],
         "k.py:5:0": [
-            (("k.py:6:12", path),) for path in ((True, None, None), (False, True, True), (False, True, False), (False, False, None))
+            (("k.py:6:12", path),)
+            for path in (
+                (True, None, None),
+                (False, True, True),
+                (False, True, False),
+                (False, False, None),
+            )
         ],
         "k.py:7:0": [
-            (("k.py:8:14", arm), ("k.py:8:27", path)) for path in ((True, None), (False, True), (False, False)) for arm in either
+            (("k.py:8:14", arm), ("k.py:8:27", path))
+            for path in ((True, None), (False, True), (False, False))
+            for arm in either
         ],
     }
 
@@ -419,11 +542,20 @@ def test_5b1f3c12():
         "    while any(x % 2 and x > 1 for x in xs) or not xs: break\n"
     )
     falsy = (("0 items", None), ("1 item", False), ("2+ items", False))
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
-            *[(("k.py:2:10", path), ("k.py:2:43", (True, None))) for path in (("1 item", True), ("2+ items", True))],
-            *[(("k.py:2:10", path), ("k.py:2:43", (False, True))) for path in falsy],
-            *[(("k.py:2:10", path), ("k.py:2:43", (False, False))) for path in falsy],
+            *[
+                (("k.py:2:10", path), ("k.py:2:43", (True, None)))
+                for path in (("1 item", True), ("2+ items", True))
+            ],
+            *[
+                (("k.py:2:10", path), ("k.py:2:43", (False, True)))
+                for path in falsy
+            ],
+            *[
+                (("k.py:2:10", path), ("k.py:2:43", (False, False)))
+                for path in falsy
+            ],
         ]
     }
 
@@ -434,12 +566,9 @@ def test_5b1f3c13():
     a for statement is: its filter steps only on its 1+ items path. A
     filter's decision is its test, which is also its one leaf: the
     decision is not inside its own leaf, so steps once there."""
-    source = (
-        "def keep(xs):\n"
-        "    return [x for x in xs if x]\n"
-    )
+    source = "def keep(xs):\n    return [x for x in xs if x]\n"
     passes = ("k.py:2:14", ("1+ items",))
-    assert method_machine.paths(File.of("k.py", source), loops=True) == {
+    assert _paths(source, loops=True) == {
         "k.py:1:0": [
             (("k.py:2:4",), ("k.py:2:14", ("0 items",))),
             (("k.py:2:4",), passes, ("k.py:2:26", (True,))),
@@ -454,11 +583,15 @@ def test_5b1f3c14():
     pass, its body in no step; on the other at least one, its body walked
     once, each of its body's ways a path of its own. The loop steps first,
     by its for keyword, with 0 items or 1+ items."""
-    assert method_machine.paths(File.of("k.py", TOTAL), loops=True) == {
+    assert _paths(TOTAL, loops=True) == {
         "k.py:1:0": [
             (("k.py:3:4", ("0 items",)), ("k.py:6:4",)),
             (("k.py:3:4", ("1+ items",)), ("k.py:4:8", (True,)), ("k.py:6:4",)),
-            (("k.py:3:4", ("1+ items",)), ("k.py:4:8", (False,)), ("k.py:6:4",)),
+            (
+                ("k.py:3:4", ("1+ items",)),
+                ("k.py:4:8", (False,)),
+                ("k.py:6:4",),
+            ),
         ]
     }
 
@@ -480,12 +613,22 @@ def test_5b1f3c15():
         "    return found\n"
     )
     passes = ("k.py:3:4", ("1+ items",))
-    assert method_machine.paths(File.of("k.py", source), loops=True) == {
+    assert _paths(source, loops=True) == {
         "k.py:1:0": [
             (("k.py:3:4", ("0 items",)), ("k.py:9:4",)),
             (passes, ("k.py:4:8", (True,)), ("k.py:9:4",)),
-            (passes, ("k.py:4:8", (False,)), ("k.py:7:8", (True,)), ("k.py:8:12",)),
-            (passes, ("k.py:4:8", (False,)), ("k.py:7:8", (False,)), ("k.py:9:4",)),
+            (
+                passes,
+                ("k.py:4:8", (False,)),
+                ("k.py:7:8", (True,)),
+                ("k.py:8:12",),
+            ),
+            (
+                passes,
+                ("k.py:4:8", (False,)),
+                ("k.py:7:8", (False,)),
+                ("k.py:9:4",),
+            ),
         ]
     }
 
@@ -495,7 +638,12 @@ def _loop_on_line_2_paths(after_no_pass, *pass_ways):
     on line 2 runs no pass, then steps after_no_pass, or runs 1+ passes,
     then each of pass_ways' steps."""
     passes = ("k.py:2:4", ("1+ items",))
-    return {"k.py:1:0": [(("k.py:2:4", ("0 items",)), after_no_pass), *[(passes, *way) for way in pass_ways]]}
+    return {
+        "k.py:1:0": [
+            (("k.py:2:4", ("0 items",)), after_no_pass),
+            *[(passes, *way) for way in pass_ways],
+        ]
+    }
 
 
 def test_5b1f3c16():
@@ -515,7 +663,7 @@ def test_5b1f3c16():
         "        return None\n"
         "    return order\n"
     )
-    assert method_machine.paths(File.of("k.py", source), loops=True) == _loop_on_line_2_paths(
+    assert _paths(source, loops=True) == _loop_on_line_2_paths(
         ("k.py:8:8",),
         (("k.py:3:8", (True,)), ("k.py:8:8",)),
         (("k.py:3:8", (False,)), ("k.py:5:8", (True,)), ("k.py:9:4",)),
@@ -539,7 +687,7 @@ def test_5b1f3c17():
         "                log.write(job)\n"
         "    return queue\n"
     )
-    assert method_machine.paths(File.of("k.py", source), loops=True) == _loop_on_line_2_paths(
+    assert _paths(source, loops=True) == _loop_on_line_2_paths(
         ("k.py:9:4",),
         *[
             (("k.py:4:12", (done,)), ("k.py:7:12", (logged,)), ("k.py:9:4",))
@@ -562,7 +710,7 @@ def test_5b1f3c18():
         "            queue.log()\n"
         "    return queue\n"
     )
-    assert method_machine.paths(File.of("k.py", source), loops=True) == _loop_on_line_2_paths(
+    assert _paths(source, loops=True) == _loop_on_line_2_paths(
         ("k.py:5:4",),
         (("k.py:3:8", (True,)), ("k.py:5:4",)),
         (("k.py:3:8", (False,)), ("k.py:5:4",)),
@@ -579,7 +727,7 @@ def test_5b1f3c19():
         "    return {item: (5 if member else 10) for item in items}\n"
     )
     passes = ("k.py:2:40", ("1+ items",))
-    assert method_machine.paths(File.of("k.py", source), loops=True) == {
+    assert _paths(source, loops=True) == {
         "k.py:1:0": [
             (("k.py:2:4",), ("k.py:2:40", ("0 items",))),
             (("k.py:2:4",), passes, ("k.py:2:21", (True,))),
@@ -597,9 +745,14 @@ def test_5b1f3c1a():
     way a pass took, then the rest of the call's way."""
     paid, unpaid = (("k.py:4:8", (True,)),), (("k.py:4:8", (False,)),)
     passes = ("k.py:3:4", ("1+ items",))
-    three = (("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})), ("k.py:6:4",))
+    three = (
+        ("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})),
+        ("k.py:6:4",),
+    )
     none = (("k.py:3:4", ("0 items",), frozenset()), ("k.py:6:4",))
-    assert [method_machine.witnessed(way, loops=True) for way in (three, none)] == [
+    assert [
+        method_machine.witnessed(way, loops=True) for way in (three, none)
+    ] == [
         {(passes, *paid, ("k.py:6:4",)), (passes, *unpaid, ("k.py:6:4",))},
         {(("k.py:3:4", ("0 items",)), ("k.py:6:4",))},
     ]
@@ -614,7 +767,12 @@ def test_5b1f3c61():
     inner = (("k.py:3:8", ("1 item",), frozenset({paid})),)
     way = (("k.py:2:4", ("1 item",), frozenset({inner})), ("k.py:6:4",))
     assert method_machine.witnessed(way, loops=True) == {
-        (("k.py:2:4", ("1+ items",)), ("k.py:3:8", ("1+ items",)), *paid, ("k.py:6:4",)),
+        (
+            ("k.py:2:4", ("1+ items",)),
+            ("k.py:3:8", ("1+ items",)),
+            *paid,
+            ("k.py:6:4",),
+        ),
     }
 
 
@@ -624,20 +782,43 @@ def test_5b1f3c62():
     raise of a conditional expression; grade, a match whose case falls
     through to an if.
     A loop's iterable can raise, as a cause can, so each goes to the
-    handler, with loops as forks too, before its loop's step; the ValueError raised is no TypeError, so ends check. The
-    exception raised runs its decisions. A case's body falling off its
-    end goes on after the match."""
+    handler, with loops as forks too, before its loop's step; the
+    ValueError raised is no TypeError, so ends check. The exception raised
+    runs its decisions. A case's body falling off its end goes on after the
+    match."""
     sources = [
-        "def total(load):\n    try:\n        for order in load():\n            if order:\n"
-        "                return 1\n    except OSError:\n        return 0\n    return 2\n",
-        "def check(ok, wrap):\n    try:\n        if not ok:\n            raise ValueError('bad') from wrap(ok)\n"
-        "        return 1\n    except TypeError:\n        return 0\n",
+        _caught_os_error(
+            "def total(load):",
+            "for order in load():",
+            "    if order:",
+            "        return 1",
+        ),
+        (
+            "def check(ok, wrap):\n"
+            "    try:\n"
+            "        if not ok:\n"
+            "            raise ValueError('bad') from wrap(ok)\n"
+            "        return 1\n"
+            "    except TypeError:\n"
+            "        return 0\n"
+        ),
         "def fail(strict):\n    raise ValueError if strict else TypeError\n",
-        "def grade(score, bonus):\n    match score:\n        case 1:\n            score = 2\n"
-        "    if bonus:\n        return score\n    return 0\n",
+        (
+            "def grade(score, bonus):\n"
+            "    match score:\n"
+            "        case 1:\n"
+            "            score = 2\n"
+            "    if bonus:\n"
+            "        return score\n"
+            "    return 0\n"
+        ),
     ]
-    assert [method_machine.paths(File.of("k.py", source))["k.py:1:0"] for source in sources] == [
-        [(("k.py:4:12", (True,)), ("k.py:5:16",)), (("k.py:4:12", (False,)), ("k.py:8:4",)), (("k.py:7:8",),)],
+    assert [_paths(source)["k.py:1:0"] for source in sources] == [
+        [
+            (("k.py:4:12", (True,)), ("k.py:5:16",)),
+            (("k.py:4:12", (False,)), ("k.py:8:4",)),
+            (("k.py:7:8",),),
+        ],
         [
             (("k.py:3:8", (True,)), ("k.py:4:12",)),
             (("k.py:3:8", (True,)), ("k.py:4:12",), ("k.py:7:8",)),
@@ -651,7 +832,7 @@ def test_5b1f3c62():
             (("k.py:2:4", (False,)), ("k.py:5:4", (False,)), ("k.py:7:4",)),
         ],
     ]
-    assert method_machine.paths(File.of("k.py", sources[0]), loops=True)["k.py:1:0"] == [
+    assert _paths(sources[0], loops=True)["k.py:1:0"] == [
         (("k.py:3:8", ("0 items",)), ("k.py:8:4",)),
         (("k.py:3:8", ("1+ items",)), ("k.py:4:12", (True,)), ("k.py:5:16",)),
         (("k.py:3:8", ("1+ items",)), ("k.py:4:12", (False,)), ("k.py:8:4",)),
@@ -670,21 +851,54 @@ def test_5b1f3c63():
     iterable can raise with no raise written, so each goes to the
     handler."""
     sources = [
-        "def size(load):\n    try:\n        match load():\n            case 1:\n                return 1\n"
-        "    except OSError:\n        return 0\n    return 2\n",
-        "def tally(xs, log):\n    for x in xs:\n        try:\n            if x:\n                continue\n"
-        "        finally:\n            log.done = 1\n        if log:\n            return 1\n    return 0\n",
-        "def fetch(strict, log):\n    try:\n        try:\n            if strict:\n                raise KeyError('k')\n"
-        "        finally:\n            log.done = 1\n    except KeyError:\n        return 0\n    return 1\n",
-        "def fetch(strict):\n    try:\n        try:\n            if strict:\n                raise KeyError('k')\n"
-        "        except ValueError:\n            return 2\n    except KeyError:\n        return 0\n    return 1\n",
-        "def wrap(fast):\n    try:\n        def inner():\n            return 1\n"
-        "    except NameError:\n        return 0\n    return inner if fast else None\n",
-        "def firsts(load, fast):\n    try:\n        found = (x for x in load())\n"
-        "    except OSError:\n        return 0\n    return found if fast else None\n",
+        _caught_os_error(
+            "def size(load):",
+            "match load():",
+            "    case 1:",
+            "        return 1",
+        ),
+        (
+            "def tally(xs, log):\n"
+            "    for x in xs:\n"
+            "        try:\n"
+            "            if x:\n"
+            "                continue\n"
+            "        finally:\n"
+            "            log.done = 1\n"
+            "        if log:\n"
+            "            return 1\n"
+            "    return 0\n"
+        ),
+        _raised_through(
+            "def fetch(strict, log):", "finally:", "    log.done = 1"
+        ),
+        _raised_through(
+            "def fetch(strict):", "except ValueError:", "    return 2"
+        ),
+        (
+            "def wrap(fast):\n"
+            "    try:\n"
+            "        def inner():\n"
+            "            return 1\n"
+            "    except NameError:\n"
+            "        return 0\n"
+            "    return inner if fast else None\n"
+        ),
+        (
+            "def firsts(load, fast):\n"
+            "    try:\n"
+            "        found = (x for x in load())\n"
+            "    except OSError:\n"
+            "        return 0\n"
+            "    return found if fast else None\n"
+        ),
     ]
-    assert [method_machine.paths(File.of("k.py", source))["k.py:1:0"] for source in sources] == [
-        [(("k.py:3:8", (True,)), ("k.py:5:16",)), (("k.py:3:8", (False,)), ("k.py:8:4",)), (("k.py:7:8",),)],
+    assert [_paths(source)["k.py:1:0"] for source in sources] == [
+        [
+            (("k.py:3:8", (True,)), ("k.py:5:16",)),
+            (("k.py:3:8", (False,)), ("k.py:8:4",)),
+            (("k.py:7:8",),),
+        ],
         [
             (("k.py:4:12", (True,)), ("k.py:10:4",)),
             (("k.py:4:12", (False,)), ("k.py:8:8", (True,)), ("k.py:9:12",)),
@@ -695,9 +909,20 @@ def test_5b1f3c63():
             (("k.py:4:12", (False,)), ("k.py:10:4",)),
             (("k.py:4:12", (False,)), ("k.py:9:8",)),
         ],
-        [(("k.py:4:12", (True,)), ("k.py:5:16",), ("k.py:9:8",)), (("k.py:4:12", (False,)), ("k.py:10:4",))],
-        [(("k.py:7:17", (True,)),), (("k.py:7:17", (False,)),), (("k.py:6:8",),)],
-        [(("k.py:6:17", (True,)),), (("k.py:6:17", (False,)),), (("k.py:5:8",),)],
+        [
+            (("k.py:4:12", (True,)), ("k.py:5:16",), ("k.py:9:8",)),
+            (("k.py:4:12", (False,)), ("k.py:10:4",)),
+        ],
+        [
+            (("k.py:7:17", (True,)),),
+            (("k.py:7:17", (False,)),),
+            (("k.py:6:8",),),
+        ],
+        [
+            (("k.py:6:17", (True,)),),
+            (("k.py:6:17", (False,)),),
+            (("k.py:5:8",),),
+        ],
     ]
 
 
@@ -710,12 +935,20 @@ def test_5b1f3c64():
     found = []
     for pattern in ("1", "Color.RED"):
         source = (
-            "def size(kind):\n    try:\n        match kind:\n"
+            "def size(kind):\n"
+            "    try:\n"
+            "        match kind:\n"
             f"            case {pattern}:\n"
-            "                return 1\n    except AttributeError:\n        return 0\n    return 2\n"
+            "                return 1\n"
+            "    except AttributeError:\n"
+            "        return 0\n"
+            "    return 2\n"
         )
-        found.append(method_machine.paths(File.of("k.py", source))["k.py:1:0"])
-    taken, missed = (("k.py:3:8", (True,)), ("k.py:5:16",)), (("k.py:3:8", (False,)), ("k.py:8:4",))
+        found.append(_paths(source)["k.py:1:0"])
+    taken, missed = (
+        (("k.py:3:8", (True,)), ("k.py:5:16",)),
+        (("k.py:3:8", (False,)), ("k.py:8:4",)),
+    )
     assert found == [[taken, missed], [taken, (("k.py:7:8",),), missed]]
 
 
@@ -726,18 +959,28 @@ def test_5b1f3c65():
     A call raising inside a comprehension, a test or a not goes to the
     handler, before the conditional expression steps; names only read
     cannot raise, so an arm of them never reaches the handler."""
-    handled = "    except OSError:\n        return 0\n    return 2\n"
     sources = [
-        "def names(load):\n    try:\n        found = [x for x in load()]\n" + handled,
-        "def size(load):\n    try:\n        found = 1 if load() else 0\n" + handled,
-        "def empty(load):\n    try:\n        found = not load()\n" + handled,
-        "def pick(member, gold, silver):\n    try:\n        return (gold or silver) if member else 1\n" + handled,
+        _caught_os_error("def names(load):", "found = [x for x in load()]"),
+        _caught_os_error("def size(load):", "found = 1 if load() else 0"),
+        _caught_os_error("def empty(load):", "found = not load()"),
+        _caught_os_error(
+            "def pick(member, gold, silver):",
+            "return (gold or silver) if member else 1",
+        ),
     ]
-    assert [method_machine.paths(File.of("k.py", source))["k.py:1:0"] for source in sources] == [
+    assert [_paths(source)["k.py:1:0"] for source in sources] == [
         [(("k.py:6:4",),), (("k.py:5:8",),)],
-        [(("k.py:3:18", (True,)), ("k.py:6:4",)), (("k.py:5:8",),), (("k.py:3:18", (False,)), ("k.py:6:4",))],
+        [
+            (("k.py:3:18", (True,)), ("k.py:6:4",)),
+            (("k.py:5:8",),),
+            (("k.py:3:18", (False,)), ("k.py:6:4",)),
+        ],
         [(("k.py:6:4",),), (("k.py:5:8",),)],
-        [(("k.py:3:32", (True, True)),), (("k.py:3:32", (True, False)),), (("k.py:3:32", (False, None)),)],
+        [
+            (("k.py:3:32", (True, True)),),
+            (("k.py:3:32", (True, False)),),
+            (("k.py:3:32", (False, None)),),
+        ],
     ]
 
 
@@ -750,19 +993,37 @@ def test_5b1f3c66():
     A call raising in any part of a comprehension goes to the handler.
     Each generator's filters step, and the element's decisions step only
     after a filter keeps the item."""
-    handled = "    except OSError:\n        return 0\n    return 2\n"
     sources = [
-        "def labels(load, xs):\n    try:\n        found = [load(x) for x in xs]\n" + handled,
-        "def flat(load, xs):\n    try:\n        found = [y for x in xs for y in load(x)]\n" + handled,
-        "def kept(load, xs):\n    try:\n        found = [x for x in xs if load(x)]\n" + handled,
-        "def cells(rows):\n    return [cell for row in rows for cell in row if cell]\n",
-        "def prices(items, member):\n    return [(5 if member else 10) for item in items if item]\n",
+        _caught_os_error(
+            "def labels(load, xs):", "found = [load(x) for x in xs]"
+        ),
+        _caught_os_error(
+            "def flat(load, xs):", "found = [y for x in xs for y in load(x)]"
+        ),
+        _caught_os_error(
+            "def kept(load, xs):", "found = [x for x in xs if load(x)]"
+        ),
+        (
+            "def cells(rows):\n"
+            "    return [cell for row in rows for cell in row if cell]\n"
+        ),
+        (
+            "def prices(items, member):\n"
+            "    return [(5 if member else 10) for item in items if item]\n"
+        ),
     ]
-    assert [method_machine.paths(File.of("k.py", source))["k.py:1:0"] for source in sources] == [
+    assert [_paths(source)["k.py:1:0"] for source in sources] == [
         [(("k.py:6:4",),), (("k.py:5:8",),)],
         [(("k.py:6:4",),), (("k.py:5:8",),)],
-        [(("k.py:3:31", (True,)), ("k.py:6:4",)), (("k.py:5:8",),), (("k.py:3:31", (False,)), ("k.py:6:4",))],
-        [(("k.py:2:4",), ("k.py:2:49", (True,))), (("k.py:2:4",), ("k.py:2:49", (False,)))],
+        [
+            (("k.py:3:31", (True,)), ("k.py:6:4",)),
+            (("k.py:5:8",),),
+            (("k.py:3:31", (False,)), ("k.py:6:4",)),
+        ],
+        [
+            (("k.py:2:4",), ("k.py:2:49", (True,))),
+            (("k.py:2:4",), ("k.py:2:49", (False,))),
+        ],
         [
             (("k.py:2:4",), ("k.py:2:52", (True,)), ("k.py:2:15", (True,))),
             (("k.py:2:4",), ("k.py:2:52", (True,)), ("k.py:2:15", (False,))),
@@ -776,7 +1037,7 @@ def test_5b1f3c67():
     expression.
     A dict's keys run as its values do, so a key's decisions step."""
     source = "def label(fast):\n    return {('quick' if fast else 'slow'): 1}\n"
-    assert method_machine.paths(File.of("k.py", source))["k.py:1:0"] == [
+    assert _paths(source)["k.py:1:0"] == [
         (("k.py:2:21", (True,)),),
         (("k.py:2:21", (False,)),),
     ]
@@ -789,11 +1050,10 @@ def test_5b1f3c1b():
     the and is the filter's whole leaf, so steps first, on each of the
     filter's paths only its paths giving that outcome."""
     source = (
-        "def keep(xs, strict):\n"
-        "    return [x for x in xs if x and strict]\n"
+        "def keep(xs, strict):\n    return [x for x in xs if x and strict]\n"
     )
     entered = (("k.py:2:4",), ("k.py:2:14", ("1+ items",)))
-    assert method_machine.paths(File.of("k.py", source), loops=True) == {
+    assert _paths(source, loops=True) == {
         "k.py:1:0": [
             (("k.py:2:4",), ("k.py:2:14", ("0 items",))),
             (*entered, ("k.py:2:31", (True, True)), ("k.py:2:26", (True,))),
@@ -813,7 +1073,7 @@ def test_5b1f3c1c():
         "    return [item for item in items if item] if strict else items\n"
     )
     taken = (("k.py:2:44", (True,)), ("k.py:2:17", ("1+ items",)))
-    assert method_machine.paths(File.of("k.py", source), loops=True) == {
+    assert _paths(source, loops=True) == {
         "k.py:1:0": [
             (("k.py:2:44", (True,)), ("k.py:2:17", ("0 items",))),
             (*taken, ("k.py:2:35", (True,))),
@@ -838,7 +1098,11 @@ def test_5b1f3c1d():
     either = ((True,), (False,))
     assert method_machine.ways(File.of("k.py", source)) == {
         "k.py:1:0": {
-            "possible": [(("k.py:2:4", first), ("k.py:5:18", second)) for first in either for second in either],
+            "possible": [
+                (("k.py:2:4", first), ("k.py:5:18", second))
+                for first in either
+                for second in either
+            ],
             "impossible": [],
         }
     }
@@ -881,11 +1145,27 @@ def test_5b1f3c1f():
     passes = ("k.py:2:14", ("1+ items",))
     falsy = (("0 items", None), ("1 item", False), ("2+ items", False))
     truthy = (("1 item", True), ("2+ items", True))
-    assert method_machine.paths(File.of("k.py", source), loops=True) == {
+    assert _paths(source, loops=True) == {
         "k.py:1:0": [
             (("k.py:2:4",), ("k.py:2:14", ("0 items",))),
-            *[(("k.py:2:4",), passes, ("k.py:2:33", path), ("k.py:2:26", (True,))) for path in falsy],
-            *[(("k.py:2:4",), passes, ("k.py:2:33", path), ("k.py:2:26", (False,))) for path in truthy],
+            *[
+                (
+                    ("k.py:2:4",),
+                    passes,
+                    ("k.py:2:33", path),
+                    ("k.py:2:26", (True,)),
+                )
+                for path in falsy
+            ],
+            *[
+                (
+                    ("k.py:2:4",),
+                    passes,
+                    ("k.py:2:33", path),
+                    ("k.py:2:26", (False,)),
+                )
+                for path in truthy
+            ],
         ]
     }
 
@@ -895,12 +1175,16 @@ def test_5b1f3c20():
     A not that is no decision's leaf is given no value to give, so its
     operand's decisions take every path: the any steps on each."""
     source = (
-        "def ready(ys):\n"
-        "    done = not any(y for y in ys)\n"
-        "    return done\n"
+        "def ready(ys):\n    done = not any(y for y in ys)\n    return done\n"
     )
-    paths = (("0 items", None), ("1 item", True), ("1 item", False), ("2+ items", True), ("2+ items", False))
-    assert method_machine.paths(File.of("k.py", source)) == {
+    paths = (
+        ("0 items", None),
+        ("1 item", True),
+        ("1 item", False),
+        ("2+ items", True),
+        ("2+ items", False),
+    )
+    assert _paths(source) == {
         "k.py:1:0": [(("k.py:2:15", path), ("k.py:3:4",)) for path in paths]
     }
 
@@ -919,10 +1203,16 @@ def test_5b1f3c21():
     )
     falsy = (("0 items", None), ("1 item", False), ("2+ items", False))
     truthy = (("1 item", True), ("2+ items", True))
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
-            *[(("k.py:2:11", path), ("k.py:2:4", (True,)), ("k.py:3:8",)) for path in falsy],
-            *[(("k.py:2:11", path), ("k.py:2:4", (False,)), ("k.py:4:4",)) for path in truthy],
+            *[
+                (("k.py:2:11", path), ("k.py:2:4", (True,)), ("k.py:3:8",))
+                for path in falsy
+            ],
+            *[
+                (("k.py:2:11", path), ("k.py:2:4", (False,)), ("k.py:4:4",))
+                for path in truthy
+            ],
         ]
     }
 
@@ -944,8 +1234,10 @@ def test_5b1f3c0e():
         "    except (LookupError,):\n"
         "        return 5\n"
     )
-    source = _strict_try("def reprice(order, strict):", "raise KeyError(order)", handlers)
-    assert method_machine.paths(File.of("k.py", source)) == _strict_try_paths(("k.py:13:8",))
+    source = _strict_try(
+        "def reprice(order, strict):", "raise KeyError(order)", handlers
+    )
+    assert _paths(source) == _strict_try_paths(("k.py:13:8",))
 
 
 def test_5b1f3c0f():
@@ -953,8 +1245,12 @@ def test_5b1f3c0f():
     ShopError returning.
     A handler naming a class that is no builtin catches a raise of the
     class it names."""
-    source = _strict_try("def book(order, strict):", "raise ShopError(order)", "    except ShopError:\n        return 0\n")
-    assert method_machine.paths(File.of("k.py", source)) == _strict_try_paths(("k.py:7:8",))
+    source = _strict_try(
+        "def book(order, strict):",
+        "raise ShopError(order)",
+        "    except ShopError:\n        return 0\n",
+    )
+    assert _paths(source) == _strict_try_paths(("k.py:7:8",))
 
 
 def test_5b1f3c30():
@@ -976,15 +1272,28 @@ def test_5b1f3c31():
     over BACKOFFS whose line says # path: impossible 0 items.
     Only the way reaching the loop and giving it no items is impossible;
     the if's returning arm never reaches the loop, so stays possible."""
-    source = "BACKOFFS = (1, 2)\ndef retry(call, quick):\n    if quick:\n        return call\n" + BACKOFFS_LOOP
+    source = (
+        "BACKOFFS = (1, 2)\n"
+        "def retry(call, quick):\n"
+        "    if quick:\n"
+        "        return call\n" + BACKOFFS_LOOP
+    )
     assert method_machine.ways(File.of("k.py", source), loops=True) == {
         "k.py:2:0": {
             "possible": [
                 (("k.py:3:4", (True,)), ("k.py:4:8",)),
-                (("k.py:3:4", (False,)), ("k.py:5:4", ("1+ items",)), ("k.py:7:4",)),
+                (
+                    ("k.py:3:4", (False,)),
+                    ("k.py:5:4", ("1+ items",)),
+                    ("k.py:7:4",),
+                ),
             ],
             "impossible": [
-                (("k.py:3:4", (False,)), ("k.py:5:4", ("0 items",)), ("k.py:7:4",)),
+                (
+                    ("k.py:3:4", (False,)),
+                    ("k.py:5:4", ("0 items",)),
+                    ("k.py:7:4",),
+                ),
             ],
         }
     }
@@ -1013,7 +1322,7 @@ def test_5b1f3c33():
     walked with loops as they are by default, off.
     With loops off a loop is no fork and takes no step: its body is
     walked once, inline, each of its body's ways a path of its own."""
-    assert method_machine.paths(File.of("k.py", TOTAL)) == {
+    assert _paths(TOTAL) == {
         "k.py:1:0": [
             (("k.py:4:8", (True,)), ("k.py:6:4",)),
             (("k.py:4:8", (False,)), ("k.py:6:4",)),
@@ -1052,7 +1361,7 @@ def test_5b1f3c35():
         "def paid(orders):\n"
         "    return [order for order in orders if order['paid']]\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == _return_then_decided_paths("k.py:2:38")
+    assert _paths(source) == _return_then_decided_paths("k.py:2:38")
 
 
 def test_5b1f3c36():
@@ -1062,7 +1371,10 @@ def test_5b1f3c36():
     With loops off a loop takes no step: each way that a pass took follows
     inline, and a loop that made no pass adds nothing."""
     paid, unpaid = (("k.py:4:8", (True,)),), (("k.py:4:8", (False,)),)
-    two = (("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})), ("k.py:6:4",))
+    two = (
+        ("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})),
+        ("k.py:6:4",),
+    )
     none = (("k.py:3:4", ("0 items",), frozenset()), ("k.py:6:4",))
     assert [method_machine.witnessed(way) for way in (two, none)] == [
         {(*paid, ("k.py:6:4",)), (*unpaid, ("k.py:6:4",))},
@@ -1076,7 +1388,7 @@ def test_5b1f3c37():
     Lines between # path: disable and # path: enable are not analysed:
     the if there is no decision and takes no step, so ship's paths are
     its first if's two, each then its return."""
-    assert method_machine.paths(File.of("k.py", SHIP_EXPRESS)) == {
+    assert _paths(SHIP_EXPRESS) == {
         "k.py:1:0": [
             (("k.py:2:4", (True,)), ("k.py:9:4",)),
             (("k.py:2:4", (False,)), ("k.py:9:4",)),
@@ -1090,7 +1402,7 @@ def test_5b1f3c38():
     then a return.
     An assert is not measured: neither its test nor its message takes a
     step, and no path ends at it, so ship's paths are the if's two."""
-    assert method_machine.paths(File.of("k.py", SHIP_ASSERTED)) == {
+    assert _paths(SHIP_ASSERTED) == {
         "k.py:1:0": [
             (("k.py:3:4", (True,)), ("k.py:4:8",)),
             (("k.py:3:4", (False,)), ("k.py:5:4",)),
@@ -1111,7 +1423,7 @@ def test_5b1f3c3b():
         "            return order\n"
         "    return None\n"
     )
-    assert method_machine.paths(File.of("k.py", source), loops=True) == {
+    assert _paths(source, loops=True) == {
         "k.py:1:0": [
             (("k.py:3:8", (True,)), ("k.py:4:12",)),
             (("k.py:3:8", (False,)), ("k.py:5:4",)),
@@ -1134,10 +1446,10 @@ def test_5b1f3c3c():
         "            log.write(text)\n"
         "    return text\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
-            (("k.py:3:8", (True,)), ("k.py:4:12",), ("k.py:6:8", (True,)), ("k.py:8:4",)),
-            (("k.py:3:8", (True,)), ("k.py:4:12",), ("k.py:6:8", (False,)), ("k.py:8:4",)),
+            (*EMPTY_TEXT_RAISED, ("k.py:6:8", (True,)), ("k.py:8:4",)),
+            (*EMPTY_TEXT_RAISED, ("k.py:6:8", (False,)), ("k.py:8:4",)),
             (("k.py:3:8", (False,)), ("k.py:8:4",)),
         ]
     }
@@ -1159,7 +1471,7 @@ def test_5b1f3c3d():
         "            return 'default'\n"
         "    return 'read'\n"
     )
-    assert method_machine.paths(File.of("k.py", source)) == {
+    assert _paths(source) == {
         "k.py:1:0": [
             (("k.py:7:4",),),
             (("k.py:5:8", (True,)), ("k.py:6:12",)),
@@ -1176,9 +1488,11 @@ def test_5b1f3c3e():
     no way runs on from it to the second if. With loops on, the for is a
     fork too: 0 items, or 1+ items and then a pass's 3 ways, so 4."""
     assert method_machine.counts(File.of("k.py", RESTOCK)) == {"k.py:1:0": 3}
-    assert len(method_machine.paths(File.of("k.py", RESTOCK))["k.py:1:0"]) == 3
-    assert method_machine.counts(File.of("k.py", RESTOCK), loops=True) == {"k.py:1:0": 4}
-    assert len(method_machine.paths(File.of("k.py", RESTOCK), loops=True)["k.py:1:0"]) == 4
+    assert len(_paths(RESTOCK)["k.py:1:0"]) == 3
+    assert method_machine.counts(File.of("k.py", RESTOCK), loops=True) == {
+        "k.py:1:0": 4
+    }
+    assert len(_paths(RESTOCK, loops=True)["k.py:1:0"]) == 4
 
 
 def test_5b1f3c3f():
@@ -1208,8 +1522,14 @@ def test_5b1f3c3f():
         "def led(xs):\n"
         "    while any(x % 2 and x > 1 for x in xs) or not xs: break\n"
     )
-    assert method_machine.counts(File.of("k.py", source)) == {"k.py:1:0": 4, "k.py:7:0": 4, "k.py:11:0": 8}
-    skipped = method_machine.ways(File.of("k.py", source), skipping=frozenset({"k.py:1:0"}))
+    assert method_machine.counts(File.of("k.py", source)) == {
+        "k.py:1:0": 4,
+        "k.py:7:0": 4,
+        "k.py:11:0": 8,
+    }
+    skipped = method_machine.ways(
+        File.of("k.py", source), skipping=frozenset({"k.py:1:0"})
+    )
     assert sorted(skipped) == ["k.py:11:0", "k.py:7:0"]
 
 
@@ -1234,7 +1554,11 @@ def test_5b1f3c40():
         "        raise ValueError(a)\n"
         "    return 1 if b else 2\n"
     )
-    assert method_machine.counts(File.of("k.py", source)) == {"k.py:1:0": 3, "k.py:5:0": 3, "k.py:9:0": 3}
+    assert method_machine.counts(File.of("k.py", source)) == {
+        "k.py:1:0": 3,
+        "k.py:5:0": 3,
+        "k.py:9:0": 3,
+    }
 
 
 def test_5b1f3c41():
@@ -1247,7 +1571,7 @@ def test_5b1f3c41():
         "    assert [o for o in orders if o.paid]\n"
         "    return orders\n"
     )
-    assert method_machine.paths(File.of("k.py", source), loops=True) == {"k.py:1:0": [(("k.py:3:4",),)]}
+    assert _paths(source, loops=True) == {"k.py:1:0": [(("k.py:3:4",),)]}
 
 
 @pytest.mark.parametrize(
@@ -1255,7 +1579,11 @@ def test_5b1f3c41():
     [
         ("raise yaml.YAMLError(text)", "except yaml.YAMLError:", True),
         ("raise yaml.YAMLError", "except yaml.YAMLError:", True),
-        ("raise yaml.YAMLError(text)", "except (KeyError, yaml.YAMLError):", True),
+        (
+            "raise yaml.YAMLError(text)",
+            "except (KeyError, yaml.YAMLError):",
+            True,
+        ),
         ("raise yaml.YAMLError(text)", "except json.JSONDecodeError:", False),
         ("raise yaml.YAMLError(text)", "except YAMLError:", False),
         ("raise YAMLError(text)", "except yaml.YAMLError:", False),
@@ -1283,9 +1611,13 @@ def test_5b1f3c50(raised, handler, caught):
     a raise of a class that no name gives, a bare raise or a raise of
     errors[0]. A handler of a class that no name gives catches nothing,
     not even a raise written the same."""
-    source = _strict_try("def load(text, strict, errors):", raised, f"    {handler}\n        return 0\n")
+    source = _strict_try(
+        "def load(text, strict, errors):",
+        raised,
+        f"    {handler}\n        return 0\n",
+    )
     handled = (("k.py:7:8",),) if caught else ()
-    assert method_machine.paths(File.of("k.py", source)) == _strict_try_paths(*handled)
+    assert _paths(source) == _strict_try_paths(*handled)
 
 
 # The module each of RAISING's bodies is the run function of: go(v) gives v,
@@ -1312,12 +1644,7 @@ RAISING_MODULE = (
 
 # The opening of a body of run(a, b, c): t written 0, then a try whose
 # first statement, an if on b, writes t 1.
-TRY_SETTING_T_ON_B = (
-    "    t = 0\n"
-    "    try:\n"
-    "        if b:\n"
-    "            t = 1\n"
-)
+TRY_SETTING_T_ON_B = "    t = 0\n    try:\n        if b:\n            t = 1\n"
 
 # Bodies of run(a, b, c) each holding a try whose body, or handler, has a
 # statement that can raise after some of its own steps, or before any.
@@ -1328,11 +1655,8 @@ RAISING = {
         "    except Boom as exc:\n"
         "        raise Fail(str(exc)) from exc\n"
     ),
-    "return row after other rows, then its value raises": TRY_SETTING_T_ON_B + (
-        "        return go(a) + t\n"
-        "    except Boom:\n"
-        "        raise Fail(b)\n"
-    ),
+    "return row after other rows, then its value raises": TRY_SETTING_T_ON_B
+    + ("        return go(a) + t\n    except Boom:\n        raise Fail(b)\n"),
     "return row, a conditional expression, then its arm raises": (
         "    try:\n"
         "        return go(a) if b else c\n"
@@ -1388,12 +1712,8 @@ RAISING = {
         "    except Boom:\n"
         "        return 0\n"
     ),
-    "an if decided, then the next statement raises": TRY_SETTING_T_ON_B + (
-        "        go(a)\n"
-        "        return t\n"
-        "    except Boom:\n"
-        "        return 0\n"
-    ),
+    "an if decided, then the next statement raises": TRY_SETTING_T_ON_B
+    + ("        go(a)\n        return t\n    except Boom:\n        return 0\n"),
     "an if's test raises before it is decided": (
         "    try:\n"
         "        if go(a) or b:\n"
@@ -1437,7 +1757,8 @@ RAISING = {
         "    except Boom:\n"
         "        return go(c)\n"
     ),
-    "lines not analysed, after a decision, raise in a call": TRY_SETTING_T_ON_B + (
+    "lines not analysed, after a decision, raise in a call": TRY_SETTING_T_ON_B
+    + (
         "        # path: disable\n"
         "        # reason: lines not analysed\n"
         "        go(a)\n"
@@ -1470,7 +1791,8 @@ RAISING = {
         "    except Boom:\n"
         "        return 0\n"
     ),
-    "a conditional expression's arm, an or, raises in its untested last operand": (
+    "a conditional expression's arm, an or,"
+    " raises in its untested last operand": (
         "    try:\n"
         "        return (b or go(c)) if a else 1\n"
         "    except Boom:\n"
@@ -1494,7 +1816,14 @@ def _ways_run_takes(source):
     written at each step, so each copy Python compiles of a finally's body
     records as its source does."""
     evaluations = Evaluations()
-    code, record = rewrite.instrument(source, "k.py", "k.py", evaluations, monitor.compiled, scopes.whole(source))
+    code, record = rewrite.instrument(
+        source,
+        "k.py",
+        "k.py",
+        evaluations,
+        monitor.compiled,
+        scopes.whole(source),
+    )
     namespace = {inserted_records.NAME: record}
     exec(code, namespace)  # noqa: S102 - running the measured code is the point
     for values in itertools.product((True, False, None), repeat=3):
@@ -1520,8 +1849,11 @@ def test_5b1f3c60(body):
     its values.
     A statement can raise after some of its own steps, eg a return's row
     or a decision in its value. So the ways that the machine gives are
-    exactly those that the calls take: each has the steps taken before the raise, then
-    the handler's; and none is impossible."""
+    exactly those that the calls take: each has the steps taken before the
+    raise, then the handler's; and none is impossible."""
     source = RAISING_MODULE + body
     static = method_machine.ways(File.of("k.py", source))[_run_entry(source)]
-    assert (set(static["possible"]), static["impossible"]) == (_ways_run_takes(source), [])
+    assert (set(static["possible"]), static["impossible"]) == (
+        _ways_run_takes(source),
+        [],
+    )

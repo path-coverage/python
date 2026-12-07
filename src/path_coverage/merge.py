@@ -33,7 +33,10 @@ def merge_paths(runs):
                 key = tuple(each["path"])
                 totals[key] = totals.get(key, Tally()) + each["tests"]
     return {
-        decision: [{"path": list(path), "tests": counted} for path, counted in totals.items()]
+        decision: [
+            {"path": list(path), "tests": counted}
+            for path, counted in totals.items()
+        ]
         for decision, totals in merged.items()
     }
 

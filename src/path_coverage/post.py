@@ -15,17 +15,21 @@ def deliver(body, url):
     parts = urlsplit(url)
     path = parts.path or "/"
     try:
-        connection = http.client.HTTPConnection(parts.hostname, parts.port, timeout=1)
+        connection = http.client.HTTPConnection(
+            parts.hostname, parts.port, timeout=1
+        )
         try:
             return _status(connection, path, body)
         finally:
             connection.close()
-    except (OSError, http.client.HTTPException):
+    except OSError, http.client.HTTPException:
         return None
 
 
 def _status(connection, path, body):
     """The status of the reply to POSTing body, JSON text, to path over
     connection."""
-    connection.request("POST", path, body.encode(), {"Content-Type": "application/json"})
+    connection.request(
+        "POST", path, body.encode(), {"Content-Type": "application/json"}
+    )
     return connection.getresponse().status

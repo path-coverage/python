@@ -1,6 +1,6 @@
-"""How the rows of each flow nest: for each row, the decision it runs inside,
-the arm of that decision it is in, and the paths of that decision on which it runs,
-so a reader can tell which paths reach a row."""
+"""How the rows of each flow nest: for each row, the decision it runs
+inside, the arm of that decision it is in, and the paths of that decision on
+which it runs, so a reader can tell which paths reach a row."""
 
 from dataclasses import dataclass
 
@@ -32,7 +32,10 @@ def of(file):
     source_file.File, as nested places its rows. Example: def f(a): if a:
     x = 1 gives the write the if as its parent, in its then arm, on its
     path 0."""
-    return {decision: nested(file, rows) for decision, rows in method_statements.of(file).items()}
+    return {
+        decision: nested(file, rows)
+        for decision, rows in method_statements.of(file).items()
+    }
 
 
 def nested(file, rows):
@@ -53,7 +56,11 @@ def nested(file, rows):
     places = {}
     for row in rows:
         decision = decisions[row.decision] if row.decision else None
-        span = decision.extent if decision else (row.line, row.column, row.line, row.column + 1)
+        span = (
+            decision.extent
+            if decision
+            else (row.line, row.column, row.line, row.column + 1)
+        )
         places[key_of(row)] = _placed(span, regions, decision)
     return places
 
@@ -86,7 +93,9 @@ def _owned(holding):
 def _arm_kind(own):
     """The kind of the innermost arm among own, one decision's regions; None
     when none of them is an arm."""
-    return next((region.arm for region in sorted(own, key=_inward) if region.arm), None)
+    return next(
+        (region.arm for region in sorted(own, key=_inward) if region.arm), None
+    )
 
 
 def _leaf_place(own, decision, span):
@@ -97,7 +106,11 @@ def _leaf_place(own, decision, span):
     that whole leaf; None for each it has not."""
     if not decision:
         return None, None
-    leaves = ((leaf.leaf, _gives(decision, leaf, span)) for leaf in sorted(own, key=_inward) if leaf.arm is None)
+    leaves = (
+        (leaf.leaf, _gives(decision, leaf, span))
+        for leaf in sorted(own, key=_inward)
+        if leaf.arm is None
+    )
     return next(leaves, (None, None))
 
 
@@ -121,7 +134,11 @@ def _regions(source, owner, condition):
     arms', then its leaves'."""
     possible = decision_paths.possible(condition)
     node = decision_tree.node(source, condition, possible)
-    return _arm_regions(owner, condition, node) + _case_regions(owner, condition) + _leaf_regions(owner, condition, possible)
+    return (
+        _arm_regions(owner, condition, node)
+        + _case_regions(owner, condition)
+        + _leaf_regions(owner, condition, possible)
+    )
 
 
 def _case_regions(owner, condition):
@@ -132,7 +149,13 @@ def _case_regions(owner, condition):
         return []
     picked = decision_paths.cases_picked(condition)
     return [
-        Region(owner, body, "case", tuple(i for i, each in enumerate(picked) if each == index), None)
+        Region(
+            owner,
+            body,
+            "case",
+            tuple(i for i, each in enumerate(picked) if each == index),
+            None,
+        )
         for index, body in enumerate(condition.cases)
     ]
 
@@ -145,7 +168,9 @@ def _leaf_regions(owner, condition, possible):
             owner,
             (leaf.line, leaf.col, leaf.end_line, leaf.end_col),
             None,
-            tuple(i for i, path in enumerate(possible) if path[index] is not None),
+            tuple(
+                i for i, path in enumerate(possible) if path[index] is not None
+            ),
             index,
         )
         for index, leaf in enumerate(condition.leaves())

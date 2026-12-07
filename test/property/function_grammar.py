@@ -46,23 +46,38 @@ FLAT = {
     "walrus": "t += (w := <leaf>) or <leaf>",
     "lambda": "t += (lambda: <leaf> or <leaf>)()",
     "fstring": 't += len(f"{<leaf> or <leaf>}")',
-    "starred": "t += len([*([1] if <leaf> else []), *((<leaf> or ()) and [2])])",
+    "starred": (
+        "t += len([*([1] if <leaf> else []), *((<leaf> or ()) and [2])])"
+    ),
     "chained": "t += (0 < t < 3) or <leaf>",
     "filter": "t += len([u for u in (<leaf>, <leaf>) if u and <leaf>])",
     "any": "t += any(u for u in (<leaf>, <leaf>))",
     "all": "t += all(u or <leaf> for u in (<leaf>,))",
 }
 
+
+def _two_cases(first, second):
+    """The template of a match on a leaf with two cases, whose patterns are
+    first and second, each case's body one statement."""
+    return (
+        "match <leaf>:\n"
+        f"    case {first}:\n"
+        "        <body>\n"
+        f"    case {second}:\n"
+        "        <body>"
+    )
+
+
 # The statements that hold bodies of their own, for the top level only, so a
 # function nests at most one deep.
 NESTING = {
     "if": "if <cond>:\n    <body>\nelse:\n    <body>",
     "elif": "if <cond>:\n    <body>\nelif <cond>:\n    <body>",
-    "guard": "match <leaf>:\n    case True if <leaf>:\n        <body>\n    case False:\n        <body>",
-    "wildcard": "match <leaf>:\n    case True:\n        <body>\n    case _:\n        <body>",
-    "either": "match <leaf>:\n    case True:\n        <body>\n    case 2 | _:\n        <body>",
-    "guarded wildcard": "match <leaf>:\n    case False:\n        <body>\n    case _ if <leaf>:\n        <body>",
-    "capture": "match <leaf>:\n    case False:\n        <body>\n    case (s as w):\n        <body>",
+    "guard": _two_cases("True if <leaf>", "False"),
+    "wildcard": _two_cases("True", "_"),
+    "either": _two_cases("True", "2 | _"),
+    "guarded wildcard": _two_cases("False", "_ if <leaf>"),
+    "capture": _two_cases("False", "(s as w)"),
 }
 
 # A body's one statement: flat, or one that leaves, which ends the body, so
@@ -79,8 +94,18 @@ HOLDERS = {
     "for": "for h in (0,):\n<held>",
     "try": "try:\n<held>\nexcept Stop:\n    t -= 1",
     "finally": "try:\n<held>\nfinally:\n<closing>",
-    "except finally": "try:\n<held>\nexcept Stop:\n<closing>\nfinally:\n<closing>",
-    "nested finally": "try:\n    try:\n<deep>\n    finally:\n<deep_closing>\nexcept Stop:\n<closing>",
+    "except finally": (
+        "try:\n<held>\nexcept Stop:\n<closing>\nfinally:\n<closing>"
+    ),
+    "nested finally": (
+        "try:\n"
+        "    try:\n"
+        "<deep>\n"
+        "    finally:\n"
+        "<deep_closing>\n"
+        "except Stop:\n"
+        "<closing>"
+    ),
 }
 
 # The statements a finally, or a handler beside one, holds: each one leaf
@@ -135,20 +160,37 @@ class FunctionGrammar:
         HOLDERS when held, each statement preceded by its mark."""
         top = {**FLAT, **NESTING}
         holder = [self.statement(HOLDERS)] if self.held else []
-        return _marked(self.snippet("\n".join([*holder, *(self.statement(top) for _ in range(2))])))
+        return _marked(
+            self.snippet(
+                "\n".join([*holder, *(self.statement(top) for _ in range(2))])
+            )
+        )
 
     def snippet(self, body):
         """The module whose run's parameters are the leaves so far and mark,
         its body between t = 0 and return t."""
-        params = ", ".join([*(f"p{index}" for index in range(self.leaves)), "mark"])
+        params = ", ".join(
+            [*(f"p{index}" for index in range(self.leaves)), "mark"]
+        )
         indented = textwrap.indent(body, "    ")
-        return f"class Stop(Exception):\n    pass\n\n\ndef run({params}):\n    t = 0\n{indented}\n    return t\n"
+        return (
+            "class Stop(Exception):\n"
+            "    pass\n"
+            "\n"
+            "\n"
+            f"def run({params}):\n"
+            "    t = 0\n"
+            f"{indented}\n"
+            "    return t\n"
+        )
 
     def statement(self, kinds):
         """One statement, its kind drawn from kinds, its pieces filled left
         to right, so its leaves are numbered in the order written."""
         template = self.random.choice(list(kinds.values()))
-        return PIECE.sub(lambda found: getattr(self, f"_{found[1]}")(), template)
+        return PIECE.sub(
+            lambda found: getattr(self, f"_{found[1]}")(), template
+        )
 
     def _leaf(self):
         """A fresh leaf, its kind drawn: a call of the next parameter, the
@@ -216,13 +258,17 @@ class FunctionGrammar:
 
 def _marked(source):
     """source with each statement of run preceded by its mark, numbered in
-    the order written. A mark goes on a line of its own at the statement's indent, or,
-    for a statement sharing its line, eg the body of if p0(): return t,
+    the order written. A mark goes on a line of its own at the statement's
+    indent, or, for a statement sharing its line, eg the body of if p0():
+    return t,
     before it on that line. The first, t = 0, comes before t is set, so its
     mark gives no t."""
     lines = source.splitlines(keepends=True)
     run = ast.parse(source).body[1]
-    found = sorted(_statements(run.body, lines), key=lambda each: (each.lineno, each.col_offset))
+    found = sorted(
+        _statements(run.body, lines),
+        key=lambda each: (each.lineno, each.col_offset),
+    )
     for number, statement in reversed(list(enumerate(found))):
         line = lines[statement.lineno - 1]
         indent = len(line) - len(line.lstrip())
@@ -230,7 +276,8 @@ def _marked(source):
         if statement.col_offset == indent:
             lines.insert(statement.lineno - 1, f"{' ' * indent}{mark}\n")
         else:
-            lines[statement.lineno - 1] = f"{line[: statement.col_offset]}{mark}; {line[statement.col_offset :]}"
+            at = statement.col_offset
+            lines[statement.lineno - 1] = f"{line[:at]}{mark}; {line[at:]}"
     return "".join(lines)
 
 
@@ -239,10 +286,19 @@ def _statements(body, lines):
     case's, a handler's and a finally's included, but an elif, which no
     statement can precede, though its bodies' can."""
     for statement in body:
-        if not lines[statement.lineno - 1][statement.col_offset :].startswith("elif"):
+        if not lines[statement.lineno - 1][statement.col_offset :].startswith(
+            "elif"
+        ):
             yield statement
-        parts = (*getattr(statement, "body", []), *getattr(statement, "orelse", []), *getattr(statement, "finalbody", []))
+        parts = (
+            *getattr(statement, "body", []),
+            *getattr(statement, "orelse", []),
+            *getattr(statement, "finalbody", []),
+        )
         for part in parts:
             yield from _statements([part], lines)
-        for case in (*getattr(statement, "cases", []), *getattr(statement, "handlers", [])):
+        for case in (
+            *getattr(statement, "cases", []),
+            *getattr(statement, "handlers", []),
+        ):
             yield from _statements(case.body, lines)

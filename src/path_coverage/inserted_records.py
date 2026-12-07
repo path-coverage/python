@@ -8,7 +8,11 @@ program runs as written:
     # compiles, in rewrite mode, as
     def fee(user, order):
         __path_coverage__(4)
-        if __path_coverage__(2, __path_coverage__(0, user.member) and __path_coverage__(1, order.paid)):
+        if __path_coverage__(
+            2,
+            __path_coverage__(0, user.member)
+            and __path_coverage__(1, order.paid),
+        ):
             __path_coverage__(3)
             return 5
 
@@ -27,8 +31,22 @@ import ast
 from dataclasses import dataclass
 
 from . import frames, manifest, naming
-from .evaluations import Answer, Begin, End, Enter, Exhausted, Item, Matched, Opened, Outcome, Pass, Shape, Unmatched
+from .evaluations import (
+    Answer,
+    Begin,
+    End,
+    Enter,
+    Exhausted,
+    Item,
+    Matched,
+    Opened,
+    Outcome,
+    Pass,
+    Shape,
+    Unmatched,
+)
 from .source_file import File
+from .parents import parents
 from .source_map import Source, first_line
 from .spans import span
 
@@ -123,7 +141,12 @@ class BlockItems:
         begun the block call, in frame, the caller's, where the iterable is
         made."""
         evaluations.note(_key(frame), (Begin(self.shape),))
-        return _Passes(Items((Item(self.shape),), ()), evaluations, _key(frame), iter(value))
+        return _Passes(
+            Items((Item(self.shape),), ()),
+            evaluations,
+            _key(frame),
+            iter(value),
+        )
 
 
 @dataclass(frozen=True)
@@ -196,26 +219,40 @@ class Recorder:
         """What the call keyed key gives back for value, its record logged
         from the frame that made the call: the nearest running code that
         calls_from took, however many frames lie between."""
-        return self.records[key].logged(self.evaluations, frames.running(self.codes), value)
+        return self.records[key].logged(
+            self.evaluations, frames.running(self.codes), value
+        )
 
 
 def _kept_marks(source):
     """[(node, action), ...] of source's marks, a source_map.Source's, on
     the lines it keeps."""
     kept = source.kept
-    return [(node, action) for node, action in source.marks if naming.line_of(action.name) in kept]
+    return [
+        (node, action)
+        for node, action in source.marks
+        if naming.line_of(action.name) in kept
+    ]
 
 
 def _reaches(marks):
     """{span: action} of marks, [(node, action), ...], for every node but
     a while, which counts its test instead."""
-    return {span(node): action for node, action in marks if not isinstance(node, ast.While)}
+    return {
+        span(node): action
+        for node, action in marks
+        if not isinstance(node, ast.While)
+    }
 
 
 def _tests_counted(marks):
     """{span of its test: action} of each while among marks, [(node,
     action), ...], whose test counts the while's runs."""
-    return {span(node.test): action for node, action in marks if isinstance(node, ast.While)}
+    return {
+        span(node.test): action
+        for node, action in marks
+        if isinstance(node, ast.While)
+    }
 
 
 def _kept_entries(tree, source):
@@ -224,7 +261,11 @@ def _kept_entries(tree, source):
     it by the def's name and first line."""
     kept = source.kept
     defs = [node for node in ast.walk(tree) if isinstance(node, _DEFS)]
-    return {span(node): source.entries[(node.name, first_line(node))] for node in defs if first_line(node) in kept}
+    return {
+        span(node): source.entries[(node.name, first_line(node))]
+        for node in defs
+        if first_line(node) in kept
+    }
 
 
 def _unrecorded(source):
@@ -296,7 +337,10 @@ def _generator_record(child, parent, expression, shape):
 def _match_shapes(source):
     """{span: (shape, patterns)} of each match in source, a
     source_map.Source, patterns its cases' pattern leaf indexes."""
-    return {span(node): (shape, patterns) for node, shape, patterns in source.matches}
+    return {
+        span(node): (shape, patterns)
+        for node, shape, patterns in source.matches
+    }
 
 
 # The fields of an _Inserter each kind of record it inserts sets, by kind.
@@ -319,7 +363,7 @@ class _Inserter(ast.NodeTransformer):
         self.source = source
         self.recorder = recorder
         self.inserts = inserts
-        self.parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+        self.parents = parents(tree)
         found = _unrecorded(source)
         for kind in inserts:
             found.update(_RECORDS_OF[kind](tree, source))
@@ -360,7 +404,11 @@ class _Inserter(ast.NodeTransformer):
         """item, held by parent, wrapped as a child is: after a reach's
         record statement when it is a statement counted, and before a
         match's, saying no case was taken, when it is a match left open."""
-        return [*self._reach_marks(item), self._wrapped(item, parent), *self._unmatched_marks(item)]
+        return [
+            *self._reach_marks(item),
+            self._wrapped(item, parent),
+            *self._unmatched_marks(item),
+        ]
 
     def _reach_marks(self, item):
         """[the record statement of item's reach] when item is a statement
@@ -372,7 +420,11 @@ class _Inserter(ast.NodeTransformer):
     def _unmatched_marks(self, item):
         """When item is a match whose records are inserted, left open, [the
         record statement saying no case of item was taken]; else []."""
-        if isinstance(item, ast.Match) and span(item) in self.matches and manifest.left_open(item):
+        if (
+            isinstance(item, ast.Match)
+            and span(item) in self.matches
+            and manifest.left_open(item)
+        ):
             shape, patterns = self.matches[span(item)]
             return [self._mark(item, Unmatched(shape, patterns))]
         return []
@@ -384,14 +436,19 @@ class _Inserter(ast.NodeTransformer):
         if isinstance(parent, _DEFS):
             self._entry_marked(found, parent)
         elif isinstance(parent, ast.match_case) and parent.guard is None:
-            found[:0] = [self._mark(found[0], action) for action in self._matched(parent)]
+            found[:0] = [
+                self._mark(found[0], action) for action in self._matched(parent)
+            ]
 
     def _entry_marked(self, found, function):
         """Marks found, the statements of function's body, in place: its
         entry's record statement after its docstring, when its entry is
         recorded."""
         if span(function) in self.entries:
-            found.insert(_docstring(found), self._mark(function, Enter(self.entries[span(function)])))
+            found.insert(
+                _docstring(found),
+                self._mark(function, Enter(self.entries[span(function)])),
+            )
 
     def _matched(self, case):
         """(the Matched action of case,) when its match's records are
@@ -436,8 +493,19 @@ class _Inserter(ast.NodeTransformer):
         at = span(child)
         if not (at in self.source.leaves and self._counted(child, parent)):
             return child
-        before = self._matched(parent) if isinstance(parent, ast.match_case) else ()
-        truths = [(*before, *(Outcome(shape, index, truth) for shape, index in self.source.leaves[at])) for truth in (False, True)]
+        before = (
+            self._matched(parent) if isinstance(parent, ast.match_case) else ()
+        )
+        truths = [
+            (
+                *before,
+                *(
+                    Outcome(shape, index, truth)
+                    for shape, index in self.source.leaves[at]
+                ),
+            )
+            for truth in (False, True)
+        ]
         return self._call(Leaf(*truths, self._tested(child)), [child], child)
 
     def _loop_wrapped(self, child, wrapped):
@@ -449,11 +517,19 @@ class _Inserter(ast.NodeTransformer):
         at = span(child)
         if at in self.loops:
             name = self.loops[at]
-            return self._call(Items((Pass(name),), (Exhausted(name),)), [wrapped], child)
+            return self._call(
+                Items((Pass(name),), (Exhausted(name),)), [wrapped], child
+            )
         elif at in self.whiles:
             name = self.whiles[at]
-            counts = (self.tests_counted[at],) if at in self.tests_counted else ()
-            return self._call(Leaf((*counts, Exhausted(name)), (*counts, Pass(name)), True), [wrapped], child)
+            counts = (
+                (self.tests_counted[at],) if at in self.tests_counted else ()
+            )
+            return self._call(
+                Leaf((*counts, Exhausted(name)), (*counts, Pass(name)), True),
+                [wrapped],
+                child,
+            )
         else:
             return wrapped
 
@@ -466,15 +542,25 @@ class _Inserter(ast.NodeTransformer):
             return Mark((End(self.blocks[span(child.func)]),))
         expression = self._expression_holding(parent)
         call = self.parents.get(expression)
-        if not (isinstance(expression, ast.GeneratorExp) and isinstance(call, ast.Call) and span(call.func) in self.blocks):
+        if not (
+            isinstance(expression, ast.GeneratorExp)
+            and isinstance(call, ast.Call)
+            and span(call.func) in self.blocks
+        ):
             return None
-        return _generator_record(child, parent, expression, self.blocks[span(call.func)])
+        return _generator_record(
+            child, parent, expression, self.blocks[span(call.func)]
+        )
 
     def _expression_holding(self, parent):
         """parent when it is a generator expression, else parent's own
         parent: the node a child of a generator's comprehension sits in,
         two levels up, or one up for its element."""
-        return parent if isinstance(parent, ast.GeneratorExp) else self.parents.get(parent)
+        return (
+            parent
+            if isinstance(parent, ast.GeneratorExp)
+            else self.parents.get(parent)
+        )
 
     def _subject_record(self, parent):
         """The record of parent's subject, opening the match, when parent is
@@ -521,7 +607,11 @@ def _docstring(body):
     """1 when body starts with a docstring, so an inserted statement goes
     after it; else 0."""
     first = body[0]
-    return int(isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str))
+    return int(
+        isinstance(first, ast.Expr)
+        and isinstance(first.value, ast.Constant)
+        and isinstance(first.value.value, str)
+    )
 
 
 def instrumented(text, name, path, evaluations, compiler, kept, mode):

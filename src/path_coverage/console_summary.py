@@ -39,15 +39,21 @@ def totals(paths, flows):
 def group_totals(paths, flows, groups):
     """{group name: totals} of each group's own decisions and flows alone."""
     return {
-        name: totals(_own(paths, globs), None if flows is None else _own(flows, globs))
+        name: totals(
+            _own(paths, globs), None if flows is None else _own(flows, globs)
+        )
         for name, globs in groups.items()
     }
 
 
 def _own(decisions, globs):
-    """The entries of decisions, keyed by decision name, in a file matching any of
-    globs."""
-    return {decision: value for decision, value in decisions.items() if matches(path_of(decision), globs)}
+    """The entries of decisions, keyed by decision name, in a file matching
+    any of globs."""
+    return {
+        decision: value
+        for decision, value in decisions.items()
+        if matches(path_of(decision), globs)
+    }
 
 
 def _totals_lines(named):

@@ -26,11 +26,27 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 
 from . import frames, manifest
-from .evaluations import Answer, Begin, End, Exhausted, Item, Matched, Opened, Outcome, Pass, Unmatched
+from .evaluations import (
+    Answer,
+    Begin,
+    End,
+    Exhausted,
+    Item,
+    Matched,
+    Opened,
+    Outcome,
+    Pass,
+    Unmatched,
+)
 from .spans import holds, span
 
 # The jumps that test a value, and those of them that test it is None.
-JUMPS = ("POP_JUMP_IF_TRUE", "POP_JUMP_IF_FALSE", "POP_JUMP_IF_NONE", "POP_JUMP_IF_NOT_NONE")
+JUMPS = (
+    "POP_JUMP_IF_TRUE",
+    "POP_JUMP_IF_FALSE",
+    "POP_JUMP_IF_NONE",
+    "POP_JUMP_IF_NOT_NONE",
+)
 NONE_JUMPS = JUMPS[2:]
 
 # The instructions between a value and the jump testing it, which only copy
@@ -38,15 +54,28 @@ NONE_JUMPS = JUMPS[2:]
 PLUMBING = ("TO_BOOL", "COPY", "NOT_TAKEN", "NOP", "EXTENDED_ARG")
 
 # The instructions that end a block, so the next starts one.
-ENDS = ("RETURN_VALUE", "RAISE_VARARGS", "RERAISE", "JUMP_FORWARD", "JUMP_BACKWARD", "JUMP_BACKWARD_NO_INTERRUPT")
+ENDS = (
+    "RETURN_VALUE",
+    "RAISE_VARARGS",
+    "RERAISE",
+    "JUMP_FORWARD",
+    "JUMP_BACKWARD",
+    "JUMP_BACKWARD_NO_INTERRUPT",
+)
 
 # The instructions Python fuses from two, the second a read of a local, which
 # it places where the first came from.
-FUSED = ("STORE_FAST_LOAD_FAST", "LOAD_FAST_LOAD_FAST", "LOAD_FAST_BORROW_LOAD_FAST_BORROW")
+FUSED = (
+    "STORE_FAST_LOAD_FAST",
+    "LOAD_FAST_LOAD_FAST",
+    "LOAD_FAST_BORROW_LOAD_FAST_BORROW",
+)
 
 # What a jump's producer is when no node is where it says it came from: no
 # leaf, with no parent.
-NOWHERE = ast.Constant(None, lineno=0, col_offset=0, end_lineno=0, end_col_offset=0)
+NOWHERE = ast.Constant(
+    None, lineno=0, col_offset=0, end_lineno=0, end_col_offset=0
+)
 
 
 @dataclass
@@ -79,9 +108,20 @@ class _Reader:
         while tests a branch tells, all but those Python compiles to none,
         whose inserted records count them."""
         self.source = source
-        self.told_whiles = {at: name for at, name in source.whiles.items() if at not in source.fixed_whiles}
+        self.told_whiles = {
+            at: name
+            for at, name in source.whiles.items()
+            if at not in source.fixed_whiles
+        }
         self.reads = {}
-        for node in sorted((node for node in ast.walk(source.tree) if isinstance(node, ast.Name)), key=span):
+        for node in sorted(
+            (
+                node
+                for node in ast.walk(source.tree)
+                if isinstance(node, ast.Name)
+            ),
+            key=span,
+        ):
             self.reads.setdefault(node.id, []).append(node)
 
     def producer(self, ins, jump):
@@ -97,7 +137,9 @@ class _Reader:
             if name not in self.reads:
                 return NOWHERE
             region = self._read_next(self.source.spans.get(_at(ins)), jump)
-            return next(node for node in self.reads[name] if holds(region, span(node)))
+            return next(
+                node for node in self.reads[name] if holds(region, span(node))
+            )
         return self.source.spans.get(_at(ins), NOWHERE)
 
     def _read_next(self, first, jump):
@@ -111,9 +153,17 @@ class _Reader:
         if not isinstance(generator, ast.comprehension):
             return _at(jump)
         comprehension = self.source.parents[generator]
-        later = comprehension.generators[comprehension.generators.index(generator) + 1 :]
-        element = comprehension.key if isinstance(comprehension, ast.DictComp) else comprehension.elt
-        return span([*generator.ifs, *(each.iter for each in later), element][0])
+        later = comprehension.generators[
+            comprehension.generators.index(generator) + 1 :
+        ]
+        element = (
+            comprehension.key
+            if isinstance(comprehension, ast.DictComp)
+            else comprehension.elt
+        )
+        return span(
+            [*generator.ifs, *(each.iter for each in later), element][0]
+        )
 
     def outcomes(self, node, opname, jumped):
         """The actions, as _up gives them, of a jump named opname testing
@@ -124,7 +174,9 @@ class _Reader:
             node = parents.get(node)
             if not isinstance(node, ast.Compare):
                 return ()
-            truth = (jumped == (opname == "POP_JUMP_IF_NONE")) == isinstance(node.ops[0], ast.Is)
+            truth = (jumped == (opname == "POP_JUMP_IF_NONE")) == isinstance(
+                node.ops[0], ast.Is
+            )
         else:
             truth = jumped == (opname == "POP_JUMP_IF_TRUE")
         return tuple(self._up(node, truth))
@@ -160,7 +212,12 @@ def _held(parent, node, truth):
         case ast.IfExp():
             return () if node is parent.test else (truth,)
         case ast.BoolOp():
-            return (truth,) if node is parent.values[-1] or truth == isinstance(parent.op, ast.Or) else ()
+            return (
+                (truth,)
+                if node is parent.values[-1]
+                or truth == isinstance(parent.op, ast.Or)
+                else ()
+            )
         case _:
             return ()
 
@@ -171,12 +228,21 @@ def tables(code, source):
     codes = frames.tree(code)
     reader = _Reader(source)
     listed = {each: list(dis.get_instructions(each)) for each in codes}
-    found = {each: Table(entry=source.entries.get((each.co_name, each.co_firstlineno))) for each in codes}
+    found = {
+        each: Table(
+            entry=source.entries.get((each.co_name, each.co_firstlineno))
+        )
+        for each in codes
+    }
     for each in codes:
         _branches(found[each], listed[each], reader)
     for each in codes:
-        scope = source.scopes.get((each.co_name, each.co_firstlineno), source.tree)
-        handlers = {entry.target for entry in dis.Bytecode(each).exception_entries}
+        scope = source.scopes.get(
+            (each.co_name, each.co_firstlineno), source.tree
+        )
+        handlers = {
+            entry.target for entry in dis.Bytecode(each).exception_entries
+        }
         found[each].marks = _marks(listed[each], handlers, source, scope)
     return found
 
@@ -207,10 +273,18 @@ def _block_branches(table, instructions, index, source):
         shape = source.blocks[at]
         for begin, loop, test in zip(*[iter(found)] * 3):
             stops_on = test.opname == "POP_JUMP_IF_TRUE"
-            table.left[begin.offset], table.right[begin.offset] = (Begin(shape),), (begin.argval, ())
-            _loop(table, instructions, index, loop, (Item(shape),), (End(shape),))
+            table.left[begin.offset], table.right[begin.offset] = (
+                (Begin(shape),),
+                (begin.argval, ()),
+            )
+            _loop(
+                table, instructions, index, loop, (Item(shape),), (End(shape),)
+            )
             table.left[test.offset] = (Answer(shape, not stops_on),)
-            table.right[test.offset] = (test.argval, (Answer(shape, stops_on), End(shape)))
+            table.right[test.offset] = (
+                test.argval,
+                (Answer(shape, stops_on), End(shape)),
+            )
 
 
 def _for_branches(table, instructions, index, source):
@@ -221,7 +295,14 @@ def _for_branches(table, instructions, index, source):
     for ins in instructions:
         if ins.opname == "FOR_ITER" and _at(ins) in source.fors:
             name = source.fors[_at(ins)]
-            _loop(table, instructions, index, ins, (Pass(name),), (Exhausted(name),))
+            _loop(
+                table,
+                instructions,
+                index,
+                ins,
+                (Pass(name),),
+                (Exhausted(name),),
+            )
 
 
 def _producers(instructions, reader):
@@ -237,7 +318,9 @@ def _producers(instructions, reader):
             while instructions[back].opname in PLUMBING:
                 back -= 1
             producers[at] = reader.producer(instructions[back], ins)
-            copies[at] = "COPY" in [each.opname for each in instructions[back + 1 : at]]
+            copies[at] = "COPY" in [
+                each.opname for each in instructions[back + 1 : at]
+            ]
     return producers, copies
 
 
@@ -253,11 +336,20 @@ def _jump_branches(table, instructions, reader, produced):
     for at, node in producers.items():
         ins = instructions[at]
         if _final(instructions, producers, at):
-            left, right = reader.outcomes(node, ins.opname, False), reader.outcomes(node, ins.opname, True)
+            left, right = (
+                reader.outcomes(node, ins.opname, False),
+                reader.outcomes(node, ins.opname, True),
+            )
         else:
-            left, right = (), () if copies[at] else reader.outcomes(node, ins.opname, True)
+            left, right = (
+                (),
+                () if copies[at] else reader.outcomes(node, ins.opname, True),
+            )
         if left or right:
-            table.left[ins.offset], table.right[ins.offset] = left, (ins.argval, right)
+            table.left[ins.offset], table.right[ins.offset] = (
+                left,
+                (ins.argval, right),
+            )
 
 
 def _not_taken_aliases(table, instructions):
@@ -265,7 +357,10 @@ def _not_taken_aliases(table, instructions):
     follows a jump table has a left action for, as the event a left
     branch fires at."""
     for at, ins in enumerate(instructions):
-        if ins.opname == "NOT_TAKEN" and instructions[at - 1].offset in table.left:
+        if (
+            ins.opname == "NOT_TAKEN"
+            and instructions[at - 1].offset in table.left
+        ):
             table.left_aliases[ins.offset] = instructions[at - 1].offset
 
 
@@ -281,7 +376,11 @@ def _final(instructions, producers, at):
     but its last run on to its next. Each copy that Python compiles of a
     block, eg a finally's for each way out of its try, ends before another
     starts, so each copy's test of a node is that copy's last."""
-    stop = next(position for position in range(at + 1, len(instructions)) if instructions[position].opname in (*JUMPS, *PASSED))
+    stop = next(
+        position
+        for position in range(at + 1, len(instructions))
+        if instructions[position].opname in (*JUMPS, *PASSED)
+    )
     if instructions[stop].opname in JUMPS:
         return producers.get(stop) is not producers[at]
     return True
@@ -303,33 +402,37 @@ def _marks(instructions, handlers, source, scope):
     each match starts trying its cases, each case is reached, and the match
     is left with no case taken; and where each counted statement starts.
     handlers are the offsets where the code's exception handlers start."""
-    actions = {}
+    marking = _Marking(instructions, handlers)
     for match, shape, patterns in source.matches:
         if source.scope(match) is scope:
-            _match_marks(actions, instructions, handlers, match, shape, patterns)
+            _match_marks(marking, match, shape, patterns)
     for statement, action in source.marks:
         if source.scope(statement) is scope:
-            _mark_each(actions, instructions, handlers, span(statement), span(statement), action)
-    return {offset: tuple(found) for offset, found in actions.items()}
+            marking.each_copy(span(statement), span(statement), action)
+    return marking.found()
 
 
-def _match_marks(actions, instructions, handlers, match, shape, patterns):
-    """Adds the marks of match, the decision of shape, patterns its cases'
-    pattern leaf indexes. It marks where each copy of its first pattern
-    starts, as _mark_each finds them, as Python compiles a copy of a match
-    in a finally for each way out of its try. It marks where each case's
-    guard, or its body when it has none, starts, matching its pattern.
-    When the match can be left open, as manifest.left_open says, it marks
-    where each of its last pattern's failures goes, as _failures finds
-    them."""
+def _match_marks(marking, match, shape, patterns):
+    """Adds to marking the marks of match, the decision of shape, patterns
+    its cases' pattern leaf indexes. It marks where each copy of its first
+    pattern starts, as _Marking.each_copy finds them, as Python compiles a
+    copy of a match in a finally for each way out of its try. It marks
+    where each case's guard, or its body when it has none, starts, matching
+    its pattern. When the match can be left open, as manifest.left_open
+    says, it marks where each of its last pattern's failures goes, as
+    _failures finds them."""
     first_pattern = span(match.cases[0].pattern)
-    _mark_each(actions, instructions, handlers, first_pattern, first_pattern, Opened(shape))
+    marking.each_copy(first_pattern, first_pattern, Opened(shape))
     for case, pattern in zip(match.cases, patterns):
-        start = span(_case_start(case))
-        _mark_each(actions, instructions, handlers, start, _case_span(case), Matched(shape, pattern, patterns[: patterns.index(pattern)]))
+        before = patterns[: patterns.index(pattern)]
+        marking.each_copy(
+            span(_case_start(case)),
+            _case_span(case),
+            Matched(shape, pattern, before),
+        )
     if manifest.left_open(match):
-        for offset in sorted(_failures(instructions, match)):
-            actions.setdefault(offset, []).append(Unmatched(shape, patterns))
+        for offset in sorted(_failures(marking.instructions, match)):
+            marking.add(offset, Unmatched(shape, patterns))
 
 
 # The jumps that always jump, so code goes on at their target; and the
@@ -353,10 +456,27 @@ def _failures(instructions, match):
     last = match.cases[-1]
     pattern = span(last.pattern)
     case = _case_span(last)
-    index ={ins.offset: at for at, ins in enumerate(instructions)}
-    tests = [at for at, ins in enumerate(instructions) if ins.opname in JUMPS and holds(pattern, _at(ins))]
-    successors = {offset for at in tests for offset in (instructions[at].jump_target, instructions[at + 1].offset)}
-    return {offset for offset in successors if _fails(instructions, index, index[offset], (pattern, case, span(match)))}
+    index = {ins.offset: at for at, ins in enumerate(instructions)}
+    tests = [
+        at
+        for at, ins in enumerate(instructions)
+        if ins.opname in JUMPS and holds(pattern, _at(ins))
+    ]
+    successors = {
+        offset
+        for at in tests
+        for offset in (
+            instructions[at].jump_target,
+            instructions[at + 1].offset,
+        )
+    }
+    return {
+        offset
+        for offset in successors
+        if _fails(
+            instructions, index, index[offset], (pattern, case, span(match))
+        )
+    }
 
 
 def _case_start(case):
@@ -369,7 +489,12 @@ def _case_span(case):
     """The span of what case runs once its pattern matches: from where it
     starts, as _case_start gives it, to its body's end."""
     start = _case_start(case)
-    return (start.lineno, start.col_offset, case.body[-1].end_lineno, case.body[-1].end_col_offset)
+    return (
+        start.lineno,
+        start.col_offset,
+        case.body[-1].end_lineno,
+        case.body[-1].end_col_offset,
+    )
 
 
 def _fails(instructions, index, at, spans):
@@ -383,27 +508,51 @@ def _fails(instructions, index, at, spans):
     while True:
         ins = instructions[at]
         where = _at(ins)
-        if holds(case, where) or (holds(pattern, where) and ins.opname in JUMPS):
+        if holds(case, where) or (
+            holds(pattern, where) and ins.opname in JUMPS
+        ):
             return False
         if not holds(whole, where) or ins.opname in LEAVES:
             return True
         at = index[ins.jump_target] if ins.opname in ALWAYS else at + 1
 
 
-def _mark_each(actions, instructions, handlers, first, whole, action):
-    """Adds action where each copy of the code of the span whole starts:
-    Python copies a small block, eg a case's body or a return, to each
-    place that reaches it, back to back or apart. A copy starts where code
-    outside whole enters it, by going on from an instruction that ends no
-    block, or by a jump. It starts at an instruction from the same place as
-    the first within first, the part of whole that runs first, though
-    Python may pick another form of the instruction for each copy. It adds
-    none where an exception handler starts, which runs only on a raise.
-    A code object's first instruction, its RESUME or set-up, is placed at
-    its def, outside every body, so no copy starts there. It adds none for
-    code Python compiles to no instruction, eg a global."""
-    for offset in sorted((_entered(instructions, whole) & _opening(instructions, first)) - handlers):
-        actions.setdefault(offset, []).append(action)
+class _Marking:
+    """The marks of one code object as they are found: the actions at each
+    offset of its instructions, handlers being the offsets where its
+    exception handlers start."""
+
+    def __init__(self, instructions, handlers):
+        """A marking of instructions with no mark yet."""
+        self.instructions = instructions
+        self.handlers = handlers
+        self.actions = {}
+
+    def add(self, offset, action):
+        """Adds action to those at offset, after any added before."""
+        self.actions.setdefault(offset, []).append(action)
+
+    def each_copy(self, first, whole, action):
+        """Adds action where each copy of the code of the span whole starts:
+        Python copies a small block, eg a case's body or a return, to each
+        place that reaches it, back to back or apart. A copy starts where
+        code outside whole enters it, by going on from an instruction that
+        ends no block, or by a jump. It starts at an instruction from the
+        same place as the first within first, the part of whole that runs
+        first, though Python may pick another form of the instruction for
+        each copy. It adds none where an exception handler starts, which
+        runs only on a raise. A code object's first instruction, its RESUME
+        or set-up, is placed at its def, outside every body, so no copy
+        starts there. It adds none for code Python compiles to no
+        instruction, eg a global."""
+        entered = _entered(self.instructions, whole)
+        opening = _opening(self.instructions, first)
+        for offset in sorted((entered & opening) - self.handlers):
+            self.add(offset, action)
+
+    def found(self):
+        """{offset: (action, ...)} of every mark added, in the order added."""
+        return {offset: tuple(each) for offset, each in self.actions.items()}
 
 
 def _entered(instructions, whole):
@@ -412,10 +561,16 @@ def _entered(instructions, whole):
     inside = [holds(whole, _at(ins)) for ins in instructions]
     went_on = {
         ins.offset
-        for (before, was_inside), (ins, now) in pairwise(zip(instructions, inside))
+        for (before, was_inside), (ins, now) in pairwise(
+            zip(instructions, inside)
+        )
         if now and not was_inside and before.opname not in ENDS
     }
-    jumped = {ins.jump_target for ins, now in zip(instructions, inside) if ins.jump_target is not None and not now}
+    jumped = {
+        ins.jump_target
+        for ins, now in zip(instructions, inside)
+        if ins.jump_target is not None and not now
+    }
     return went_on | jumped
 
 

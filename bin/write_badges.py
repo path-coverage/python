@@ -56,16 +56,36 @@ def badges(reports, logos):
     reports, {tool: what it reported}: path_coverage's JSON report, arid's
     JSON reports, one per tree it scanned, and ruff's findings. Each shows
     the logo, of logos, {tool: SVG}, of the tool that measured it."""
-    taken, possible = reports["path_coverage"]["totals"]["groups"]["code"]["combined"]
+    taken, possible = reports["path_coverage"]["totals"]["groups"]["code"][
+        "combined"
+    ]
     duplicates = _duplicate_groups(reports["arid"])
     findings = len(reports["ruff"])
     shown = {
-        "path-coverage.json": ("path-coverage", f"{100 * taken // possible}%", _colour(taken == possible), "path_coverage"),
-        "max-paths.json": ("max-paths", str(reports["path_coverage"]["max_paths"]), "blue", "path_coverage"),
-        "duplication.json": ("duplication", str(duplicates), _colour(duplicates == 0), "arid"),
+        "path-coverage.json": (
+            "path-coverage",
+            f"{100 * taken // possible}%",
+            _colour(taken == possible),
+            "path_coverage",
+        ),
+        "max-paths.json": (
+            "max-paths",
+            str(reports["path_coverage"]["max_paths"]),
+            "blue",
+            "path_coverage",
+        ),
+        "duplication.json": (
+            "duplication",
+            str(duplicates),
+            _colour(duplicates == 0),
+            "arid",
+        ),
         "ruff.json": ("ruff", str(findings), _colour(findings == 0), "ruff"),
     }
-    return {name: _badge(label, message, colour, logos[tool]) for name, (label, message, colour, tool) in shown.items()}
+    return {
+        name: _badge(label, message, colour, logos[tool])
+        for name, (label, message, colour, tool) in shown.items()
+    }
 
 
 def _duplicate_groups(arid_reports):
@@ -73,8 +93,13 @@ def _duplicate_groups(arid_reports):
     none at all, and any report of a scan arid did not complete, as either
     would show a 0 no scan found."""
     if not arid_reports:
-        raise SystemExit(f"No arid report in {ARID_REPORTS}: run bin/check_duplicate_code.sh first")
-    incomplete = [report["path"] for report in arid_reports if not report["complete"]]
+        raise SystemExit(
+            f"No arid report in {ARID_REPORTS}:"
+            " run bin/check_duplicate_code.sh first"
+        )
+    incomplete = [
+        report["path"] for report in arid_reports if not report["complete"]
+    ]
     if incomplete:
         raise SystemExit(f"arid did not complete: {', '.join(incomplete)}")
     return sum(report["duplicate_groups"] for report in arid_reports)
@@ -91,14 +116,23 @@ def _colour(passed):
 def _badge(label, message, colour, logo):
     """The shields.io endpoint JSON of a badge reading label: message,
     logo, an SVG, at its left."""
-    return {"schemaVersion": 1, "label": label, "message": message, "color": colour, "logoSvg": logo}
+    return {
+        "schemaVersion": 1,
+        "label": label,
+        "message": message,
+        "color": colour,
+        "logoSvg": logo,
+    }
 
 
 def _reports():
     """{tool: what it reported}, as the checks wrote it: path_coverage's
     report, arid's reports, each with its path, and ruff's findings. A
     missing path_coverage report or ruff findings fails to read."""
-    arid = [{**json.loads(path.read_text()), "path": str(path)} for path in sorted(ARID_REPORTS.glob("*.json"))]
+    arid = [
+        {**json.loads(path.read_text()), "path": str(path)}
+        for path in sorted(ARID_REPORTS.glob("*.json"))
+    ]
     return {
         "path_coverage": json.loads(REPORT.read_text()),
         "arid": arid,

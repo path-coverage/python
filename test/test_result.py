@@ -13,8 +13,9 @@ SOURCE = (
 
 
 def test_c3b8f401():
-    """Every decision of the manifest is listed in order with each leaf's counts,
-    nested leaves included, and zeros for operands that never ran."""
+    """Every decision of the manifest is listed in order with each leaf's
+    counts, nested leaves included, and zeros for operands that never
+    ran."""
     decision = "src/model/flow.py:2:22"
     counts = {
         (decision, 0): {"truthy": untested(3), "falsy": untested(1)},
@@ -37,7 +38,10 @@ def test_c3b8f402():
     """A leaf that can have one outcome only carries it as only."""
     source = "while record.get('tags') or []: break\n"
     decision = "src/model/tags.py:1:25"
-    counts = {(decision, 0): {"truthy": untested(2), "falsy": untested(1)}, (decision, 1): {"truthy": untested(0), "falsy": untested(1)}}
+    counts = {
+        (decision, 0): {"truthy": untested(2), "falsy": untested(1)},
+        (decision, 1): {"truthy": untested(0), "falsy": untested(1)},
+    }
     assert operands(decisions(source, "src/model/tags.py"), counts) == {
         decision: [
             {"truthy": untested(2), "falsy": untested(1)},
@@ -53,7 +57,12 @@ def test_c3b8f403():
     A path never taken has count 0.
     So is_new's decision lists its paths too, every count 0."""
     decision = "src/model/flow.py:2:22"
-    decision_paths = {decision: {(True, False, True): untested(2), (False, None, None): untested(1)}}
+    decision_paths = {
+        decision: {
+            (True, False, True): untested(2),
+            (False, None, None): untested(1),
+        }
+    }
     assert paths(decisions(SOURCE, "src/model/flow.py"), decision_paths) == {
         decision: CAN_ATTEST_PATHS,
         "src/model/flow.py:5:29": [

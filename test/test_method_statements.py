@@ -14,7 +14,9 @@ def _statements(source):
 
 def _placed(source, decision="k.py:1:0"):
     """The (line, column, top) of each row of the def at decision in source."""
-    return [(row.line, row.column, row.top) for row in _statements(source)[decision]]
+    return [
+        (row.line, row.column, row.top) for row in _statements(source)[decision]
+    ]
 
 
 SHIP = (
@@ -24,6 +26,13 @@ SHIP = (
     "    box.seal() if order.fragile else None\n"
     "    return box\n"
 )
+# The paths of SHIP's ternary, its then taken twice, its else never.
+SHIP_SEALED = {
+    "k.py:4:15": [
+        {"path": [True], "tests": untested(2)},
+        {"path": [False], "tests": untested(0)},
+    ]
+}
 
 # ship, an if packing a paid order, then a return.
 SHIP_IF_PAID = (
@@ -53,12 +62,7 @@ SHIP_RETURNING_EARLY = (
 )
 
 # class Shop's __init__, on two lines, then a blank line; a test appends ship.
-SHOP_INIT = (
-    "class Shop:\n"
-    "    def __init__(self):\n"
-    "        self.orders = []\n"
-    "\n"
-)
+SHOP_INIT = "class Shop:\n    def __init__(self):\n        self.orders = []\n\n"
 
 
 def test_b47e3a02():
@@ -74,7 +78,10 @@ def test_b47e3a02():
         "def first(items):\n"
         "    return items[0]\n"
     )
-    tops = {decision: [row.top for row in rows] for decision, rows in _statements(source).items()}
+    tops = {
+        decision: [row.top for row in rows]
+        for decision, rows in _statements(source).items()
+    }
     assert tops == {"k.py:1:0": ["raise"], "k.py:5:0": ["return"]}
 
 
@@ -82,9 +89,7 @@ def test_b47e3a03():
     """Example: a class whose __init__ is a docstring alone
     __init__ has no statement that runs, so no rows."""
     source = (
-        "class Feed:\n"
-        "    def __init__(self):\n"
-        '        """Starts empty."""\n'
+        'class Feed:\n    def __init__(self):\n        """Starts empty."""\n'
     )
     assert _statements(source) == {"k.py:2:4": []}
 
@@ -118,16 +123,17 @@ def test_b47e3a06():
         "    total = (10 if big else 0) + (5 if member else 0)\n"
         "    return total\n"
     )
-    assert _placed(source) == [(2, 16, "ternary"), (2, 36, "ternary"), (3, 4, "return")]
+    assert _placed(source) == [
+        (2, 16, "ternary"),
+        (2, 36, "ternary"),
+        (3, 4, "return"),
+    ]
 
 
 def test_b47e3a07():
     """Example: price, returning 0 if free, else its cost.
     A return is looked through, so its row is the ternary's."""
-    source = (
-        "def price(item):\n"
-        "    return 0 if item.free else item.cost\n"
-    )
+    source = "def price(item):\n    return 0 if item.free else item.cost\n"
     assert _placed(source) == [(2, 13, "ternary")]
 
 
@@ -145,7 +151,11 @@ def test_b47e3a08():
         "    return order\n"
     )
     rows = _statements(source)["k.py:1:0"]
-    assert [(row.top, row.paths) for row in rows] == [("and", 2), ("if", 2), ("return", 1)]
+    assert [(row.top, row.paths) for row in rows] == [
+        ("and", 2),
+        ("if", 2),
+        ("return", 1),
+    ]
 
 
 def test_b47e3a09():
@@ -168,7 +178,10 @@ def test_b47e3a09():
         "    return total\n"
     )
     rows = _statements(source)["k.py:1:0"]
-    assert [method_statements.size(rows), method_statements.complexity(rows)] == [9, 16]
+    assert [
+        method_statements.size(rows),
+        method_statements.complexity(rows),
+    ] == [9, 16]
 
 
 def test_b47e3a10():
@@ -178,7 +191,12 @@ def test_b47e3a10():
     The return names no decision.
     Its taken is None, not known, without reaches."""
     rows = _statements(SHIP_IF_PAID)["k.py:1:0"]
-    paths = {"k.py:2:4": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}]}
+    paths = {
+        "k.py:2:4": [
+            {"path": [True], "tests": untested(2)},
+            {"path": [False], "tests": untested(0)},
+        ]
+    }
     assert [row.decision for row in rows] == ["k.py:2:4", None]
     assert method_statements.taken(rows, paths) == [1, None]
 
@@ -221,7 +239,10 @@ def test_b47e3a12():
 def test_b47e3a14():
     """Example: a class with __init__ and an async ship.
     Each def's name, by its decision, for its flow's title."""
-    source = SHOP_INIT + "    async def ship(self, order):\n        await order.pack()\n"
+    source = (
+        SHOP_INIT
+        + "    async def ship(self, order):\n        await order.pack()\n"
+    )
     assert method_statements.names(File.of("k.py", source)) == {
         "k.py:2:4": "__init__",
         "k.py:5:4": "ship",
@@ -234,7 +255,10 @@ def test_b47e3a15():
     counted. Each row that is no decision, the return, is reached where its
     statement starts. The write is no row, so not reached; the ternary is
     a decision, its paths already counted."""
-    assert method_statements.reaches(File.of("k.py", SHIP)) == ["k.py:1:0", "k.py:5:4"]
+    assert method_statements.reaches(File.of("k.py", SHIP)) == [
+        "k.py:1:0",
+        "k.py:5:4",
+    ]
 
 
 def test_b47e3a19():
@@ -242,7 +266,10 @@ def test_b47e3a19():
     Each statement of ship that is not reached is counted where it starts,
     the write and the ternary's, so the tests that run any line of ship are
     known. The return is reached, so not counted too."""
-    assert method_statements.counted(File.of("k.py", SHIP)) == ["k.py:3:4", "k.py:4:4"]
+    assert method_statements.counted(File.of("k.py", SHIP)) == [
+        "k.py:3:4",
+        "k.py:4:4",
+    ]
 
 
 def test_b47e3a16():
@@ -268,9 +295,11 @@ def test_b47e3a17():
     So the ternary's taken is 1, of 2, and the return's 1; never reached,
     the return's is 0."""
     rows = _statements(SHIP)["k.py:1:0"]
-    paths = {"k.py:4:15": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}]}
     assert [row.name for row in rows] == ["k.py:4:15", "k.py:5:4"]
-    taken = [method_statements.taken(rows, paths, reached) for reached in ({"k.py:5:4": 2}, {})]
+    taken = [
+        method_statements.taken(rows, SHIP_SEALED, reached)
+        for reached in ({"k.py:5:4": 2}, {})
+    ]
     assert taken == [[1, 1], [1, 0]]
 
 
@@ -279,9 +308,8 @@ def test_b47e3a18():
     Its flow's total is [taken, size]: [2, 3].
     Without reaches, the return is not known.
     It counts as not taken: [1, 3], never more than it ran."""
-    paths = {"k.py:4:15": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}]}
     totals = [
-        method_statements.totals(File.of("k.py", SHIP), paths, reached)
+        method_statements.totals(File.of("k.py", SHIP), SHIP_SEALED, reached)
         for reached in ({"k.py:5:4": 1}, None)
     ]
     assert totals == [{"k.py:1:0": [2, 3]}, {"k.py:1:0": [1, 3]}]
@@ -296,7 +324,10 @@ def test_b47e3a20():
         "        self.orders.append(order)\n"
         "        return order\n"
     )
-    assert method_statements.lasts(File.of("k.py", source)) == {"k.py:2:4": 3, "k.py:5:4": 8}
+    assert method_statements.lasts(File.of("k.py", source)) == {
+        "k.py:2:4": 3,
+        "k.py:5:4": 8,
+    }
 
 
 def test_b47e3a21():
@@ -346,7 +377,11 @@ def test_b47e3a23():
         "        rate = 9\n"
         "    return rate\n"
     )
-    assert _placed(source) == [(2, 4, "if"), (4, 4, "elif/else"), (8, 4, "return")]
+    assert _placed(source) == [
+        (2, 4, "if"),
+        (4, 4, "elif/else"),
+        (8, 4, "return"),
+    ]
 
 
 def test_b47e3a24():
@@ -360,7 +395,11 @@ def test_b47e3a24():
         "        case _:\n"
         "            return 1 if box.full else 0\n"
     )
-    assert _placed(source) == [(2, 4, "match"), (4, 12, "return"), (6, 21, "ternary")]
+    assert _placed(source) == [
+        (2, 4, "match"),
+        (4, 12, "return"),
+        (6, 21, "ternary"),
+    ]
 
 
 def test_b47e3a25():
@@ -385,14 +424,18 @@ def test_b47e3a26():
     """Example: ship, an if returning a paid order packed, then a return.
     A row in an arm that is no decision, the first return, is reached where it
     starts too, after ship's entry."""
-    assert method_statements.reaches(File.of("k.py", SHIP_RETURNING_PACKED)) == ["k.py:1:0", "k.py:3:8", "k.py:4:4"]
+    assert method_statements.reaches(
+        File.of("k.py", SHIP_RETURNING_PACKED)
+    ) == ["k.py:1:0", "k.py:3:8", "k.py:4:4"]
 
 
 def test_b47e3a22():
     """Example: ship, an if returning a paid order packed, then a return.
     The if is counted where it starts, so a test running only its test is
     known; the returns are reached, so not counted too."""
-    assert method_statements.counted(File.of("k.py", SHIP_RETURNING_PACKED)) == ["k.py:2:4"]
+    assert method_statements.counted(
+        File.of("k.py", SHIP_RETURNING_PACKED)
+    ) == ["k.py:2:4"]
 
 
 def test_b47e3a27():
@@ -412,7 +455,10 @@ def test_b47e3a28():
     """Example: SHOP, RATE's then taken, SIZE's never, ship's and once.
     The top level's total is [taken, possible] of its top rows' paths.
     ship's and is on its own flow, so it is not in it: [1, 4]."""
-    assert method_statements.top_level(File.of("k.py", SHOP), SHOP_PATHS) == [1, 4]
+    assert method_statements.top_level(File.of("k.py", SHOP), SHOP_PATHS) == [
+        1,
+        4,
+    ]
 
 
 def test_b47e3a29():
@@ -429,9 +475,15 @@ def test_b47e3a30():
     Each decision is a row of a function's flow, or a top row."""
     root = Path(__file__).parent.parent
     missed = {}
-    for found in sorted([*root.glob("src/**/*.py"), *root.glob("test/**/*.py")]):
+    for found in sorted(
+        [*root.glob("src/**/*.py"), *root.glob("test/**/*.py")]
+    ):
         file = File.of(found.relative_to(root).as_posix(), found.read_text())
-        in_flows = {row.decision for rows in method_statements.of(file).values() for row in rows}
+        in_flows = {
+            row.decision
+            for rows in method_statements.of(file).values()
+            for row in rows
+        }
         tops = {row.decision for row in method_statements.top_rows(file)}
         missed[file.path] = sorted(set(file.decisions) - in_flows - tops)
     assert missed == {path: [] for path in missed}
@@ -463,7 +515,11 @@ def test_b47e3a31():
         "        else:\n"
         "            raise ValueError(item)\n"
     )
-    assert _placed(source) == [(5, 8, "if/else"), (6, 12, "return"), (8, 12, "raise")]
+    assert _placed(source) == [
+        (5, 8, "if/else"),
+        (6, 12, "return"),
+        (8, 12, "raise"),
+    ]
 
 
 def test_b47e3a32():
@@ -472,7 +528,11 @@ def test_b47e3a32():
     Each row that is no decision, a return here, is reached where it starts.
     So is each function's entry, named by its def's decision: it is reached
     where its body starts, so its calls can be counted."""
-    assert method_statements.reaches(File.of("k.py", SHIP_RETURNING_EARLY)) == ["k.py:2:0", "k.py:6:8", "k.py:7:4"]
+    assert method_statements.reaches(File.of("k.py", SHIP_RETURNING_EARLY)) == [
+        "k.py:2:0",
+        "k.py:6:8",
+        "k.py:7:4",
+    ]
 
 
 def test_b47e3a35():
@@ -481,7 +541,10 @@ def test_b47e3a35():
     Each statement of a function that is not reached is counted, its
     docstring aside, as it runs no code. RATE's write, outside every
     function, is not counted."""
-    assert method_statements.counted(File.of("k.py", SHIP_RETURNING_EARLY)) == ["k.py:4:4", "k.py:5:4"]
+    assert method_statements.counted(File.of("k.py", SHIP_RETURNING_EARLY)) == [
+        "k.py:4:4",
+        "k.py:5:4",
+    ]
 
 
 def test_b47e3a36():
@@ -529,7 +592,11 @@ def test_b47e3a37():
         ("k.py:5:0", "pack"),
         ("k.py:10:0", "bill"),
     ]
-    assert method_statements.counted(File.of("k.py", source)) == ["k.py:6:4", "k.py:7:4", "k.py:8:4"]
+    assert method_statements.counted(File.of("k.py", source)) == [
+        "k.py:6:4",
+        "k.py:7:4",
+        "k.py:8:4",
+    ]
 
 
 def test_b47e3a38():
@@ -542,7 +609,9 @@ def test_b47e3a38():
         "        shelf.tidy()\n"
         "    return [order.sku for order in orders]\n"
     )
-    assert method_statements.loops(File.of("k.py", source)) == {"k.py:1:0": ["k.py:2:4", "k.py:4:22"]}
+    assert method_statements.loops(File.of("k.py", source)) == {
+        "k.py:1:0": ["k.py:2:4", "k.py:4:22"]
+    }
 
 
 def test_b47e3a39():
@@ -560,9 +629,18 @@ def test_b47e3a3a():
     """Example: class Shop, its body an if on FAST then an elif on SLOW.
     A top row's keyword is read where its decision starts, so an indented
     elif is an elif; the if's else arm is that elif, so it is no if/else."""
-    source = "class Shop:\n    if FAST:\n        RATE = 2\n    elif SLOW:\n        RATE = 1\n"
+    source = (
+        "class Shop:\n"
+        "    if FAST:\n"
+        "        RATE = 2\n"
+        "    elif SLOW:\n"
+        "        RATE = 1\n"
+    )
     rows = method_statements.top_rows(File.of("k.py", source))
-    assert [(row.line, row.column, row.top) for row in rows] == [(2, 4, "if"), (4, 4, "elif")]
+    assert [(row.line, row.column, row.top) for row in rows] == [
+        (2, 4, "if"),
+        (4, 4, "elif"),
+    ]
 
 
 def test_b47e3a3b():
@@ -572,15 +650,31 @@ def test_b47e3a3b():
     if keyword first. A for's rows are its head's, then its body's."""
     sources = [
         "def keep(xs, strict):\n    return [x for x in xs if x and strict]\n",
-        "def pick(rows, fast):\n    for row in [r for r in rows if r]:\n        if fast:\n            return row\n",
+        (
+            "def pick(rows, fast):\n"
+            "    for row in [r for r in rows if r]:\n"
+            "        if fast:\n"
+            "            return row\n"
+        ),
     ]
     found = [
-        [(row.line, row.column, row.top, row.paths, row.decision) for row in method_statements.of(File.of("k.py", source))["k.py:1:0"]]
+        [
+            (row.line, row.column, row.top, row.paths, row.decision)
+            for row in method_statements.of(File.of("k.py", source))["k.py:1:0"]
+        ]
         for source in sources
     ]
     assert found == [
-        [(2, 4, "return", 1, None), (2, 26, "filter", 2, "k.py:2:26"), (2, 31, "and", 3, "k.py:2:31")],
-        [(2, 32, "filter", 2, "k.py:2:32"), (3, 8, "if", 2, "k.py:3:8"), (4, 12, "return", 1, None)],
+        [
+            (2, 4, "return", 1, None),
+            (2, 26, "filter", 2, "k.py:2:26"),
+            (2, 31, "and", 3, "k.py:2:31"),
+        ],
+        [
+            (2, 32, "filter", 2, "k.py:2:32"),
+            (3, 8, "if", 2, "k.py:3:8"),
+            (4, 12, "return", 1, None),
+        ],
     ]
 
 
@@ -595,4 +689,6 @@ def test_b47e3a34():
         "    for order in orders:\n"
         "        order.close()\n"
     )
-    assert method_statements.loops(File.of("k.py", source)) == {"k.py:1:0": ["k.py:3:4"]}
+    assert method_statements.loops(File.of("k.py", source)) == {
+        "k.py:1:0": ["k.py:3:4"]
+    }

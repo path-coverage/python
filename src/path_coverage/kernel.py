@@ -6,6 +6,7 @@ import importlib.machinery
 import importlib.util
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import (
@@ -40,7 +41,9 @@ INSTRUMENTS = {"monitoring": monitor.instrument, "rewrite": rewrite.instrument}
 EVENTS = tuple(INSTRUMENTS)
 
 # The URL of the schema the JSON report follows.
-SCHEMA_URL = "https://path-coverage.github.io/schemas/v4/path_coverage.schema.json"
+SCHEMA_URL = (
+    "https://path-coverage.github.io/schemas/v4/path_coverage.schema.json"
+)
 
 
 class _Covered:
@@ -66,7 +69,9 @@ class _Covered:
             relative = self.relative(path)
         except ValueError:
             return False
-        return summary.matches(relative, map(scopes.glob, self.cover)) and not self.skips(relative)
+        return summary.matches(
+            relative, map(scopes.glob, self.cover)
+        ) and not self.skips(relative)
 
     def skips(self, relative):
         """True when relative, a path relative to root, matches a skip
@@ -74,19 +79,41 @@ class _Covered:
         return summary.matches(relative, self.skip)
 
 
+@dataclass(frozen=True, kw_only=True)
+class Settings:
+    """The settings that start and report share, each with its one default.
+    root, cover and skip say which files are covered, as _Covered has them,
+    and coverage_dir where the reports go. report names the reporters to
+    run, groups, {name: [glob, ...]}, names groups of covered files, and
+    events names the mode the events come from, one of EVENTS. A function
+    with more paths than max_paths lists none of its ways, and a max_paths
+    above within_methods.PATHS_CAP is refused."""
+
+    root: str | Path
+    cover: list
+    coverage_dir: str | Path
+    skip: tuple | list = ()
+    report: tuple | list = ("gaps",)
+    groups: dict | None = None
+    events: str = "monitoring"
+    max_paths: int = within_methods.MAX_PATHS
+
+
 class _Config:
     """Where covered files are, what is reported, and where reports go."""
 
-    def __init__(self, root, cover, coverage_dir, report, collector, skip=(), groups=None):
-        """The covered files, as _Covered has root, cover and skip, with
-        coverage_dir resolved. report names the reporters to run, collector
-        the url that the post reporter sends to, and groups {name: [glob,
-        ...]}, each group's files, relative to root."""
-        self.covered = _Covered(root, cover, skip)
-        self.coverage_dir = Path(coverage_dir)
-        self.report = list(report)
+    def __init__(self, settings, collector):
+        """The files that settings cover, as _Covered has its root, cover and
+        skip, with its coverage_dir resolved, its reporters, and its groups,
+        each group's globs relative to root. collector is the url that the
+        post reporter sends to."""
+        self.covered = _Covered(settings.root, settings.cover, settings.skip)
+        self.coverage_dir = Path(settings.coverage_dir)
+        self.report = list(settings.report)
         self.collector = collector
-        self.groups = {name: list(globs) for name, globs in (groups or {}).items()}
+        self.groups = {
+            name: list(globs) for name, globs in (settings.groups or {}).items()
+        }
 
 
 class _Loader(importlib.machinery.SourceFileLoader):
@@ -112,7 +139,14 @@ class _Loader(importlib.machinery.SourceFileLoader):
         text = importlib.util.decode_source(self.get_data(path))
         name = self.config.covered.relative(path)
         instrument = INSTRUMENTS[self.config.events]
-        code, record = instrument(text, name, path, self.evaluations, self.compiled, self.config.lines[name])
+        code, record = instrument(
+            text,
+            name,
+            path,
+            self.evaluations,
+            self.compiled,
+            self.config.lines[name],
+        )
         module.__dict__[inserted_records.NAME] = record
         exec(code, module.__dict__)  # noqa: S102 - running the module is the point
 
@@ -130,11 +164,15 @@ class _Finder:
         """The spec of a covered module, with _Loader as its loader; None
         for any other module."""
         spec = importlib.machinery.PathFinder.find_spec(fullname, path)
-        if spec is None or not isinstance(spec.loader, importlib.machinery.SourceFileLoader):
+        if spec is None or not isinstance(
+            spec.loader, importlib.machinery.SourceFileLoader
+        ):
             return None
         if not self.config.covered.covers(spec.origin):
             return None
-        spec.loader = _Loader(fullname, spec.origin, self.config, self.evaluations)
+        spec.loader = _Loader(
+            fullname, spec.origin, self.config, self.evaluations
+        )
         return spec
 
 
@@ -145,25 +183,28 @@ def _check(setting, names, known):
     """Refuses any of names not in known, naming it and listing known."""
     for name in names:
         if name not in known:
-            raise ValueError(f"unknown {setting} {name!r}; the {setting}s are: {', '.join(known)}")
+            raise ValueError(
+                f"unknown {setting} {name!r};"
+                f" the {setting}s are: {', '.join(known)}"
+            )
 
 
-def _config(root, cover, coverage_dir, report, collector, skip, groups, events, limits):
-    """The settings, each checked: unknown reporters and events modes are
-    refused by name, as is the post reporter with no collector. limits is
-    (loops, max_paths): whether a loop is a fork in a function flow's
-    ways, and the most paths that a function may have and still be checked,
-    refused above within_methods.PATHS_CAP."""
-    _check("reporter", report, REPORTERS)
-    _check("events mode", [events], EVENTS)
-    if "post" in report and not collector:
+def _config(settings, collector, loops):
+    """The _Config of settings, each checked: unknown reporters and events
+    modes are refused by name, as is the post reporter with no collector,
+    and a max_paths above within_methods.PATHS_CAP. loops is whether a loop
+    is a fork in a function flow's ways."""
+    _check("reporter", settings.report, REPORTERS)
+    _check("events mode", [settings.events], EVENTS)
+    if "post" in settings.report and not collector:
         raise ValueError("the post reporter needs a collector url")
-    config = _Config(root, cover, coverage_dir, report, collector, skip, groups)
-    config.events = events
-    config.loops, config.max_paths = limits
+    config = _Config(settings, collector)
+    config.events = settings.events
+    config.loops, config.max_paths = loops, settings.max_paths
     if config.max_paths > within_methods.PATHS_CAP:
         raise ValueError(
-            f"max paths {config.max_paths} is more than {within_methods.PATHS_CAP}, the cap that keeps analysing"
+            f"max paths {config.max_paths} is more than"
+            f" {within_methods.PATHS_CAP}, the cap that keeps analysing"
             " each function's paths to about 2 seconds and 120 MB of JSON"
         )
     _check_lists(config)
@@ -172,37 +213,23 @@ def _config(root, cover, coverage_dir, report, collector, skip, groups, events, 
     return config
 
 
-def start(
-    *,
-    root,
-    cover,
-    coverage_dir,
-    skip=(),
-    report=("gaps",),
-    collector=None,
-    groups=None,
-    part=None,
-    events="monitoring",
-    max_paths=within_methods.MAX_PATHS,
-    on_exit=atexit.register,
-):
+def start(*, collector=None, part=None, on_exit=atexit.register, **given):
     """Measures every covered module imported from now on and reports at
     exit, counting afresh: the paths within each decision, and within each
-    method. skip lists globs of files not covered though a cover glob
-    matches them. report names the reporters: "gaps" (the default) prints the
-    paths never taken, and "ways" prints each function's untested paths
-    through it, as the choices a test must make. "summary" prints the
-    totals, and "post" sends the JSON report to collector, a url. groups, {name: [glob, ...]}, names
-    groups of covered files: each gets its own summary lines, its own JSON
-    totals, and its list of files in the source report. A run given
-    a part name (eg an xdist worker's) writes only its part file; the main
-    run clears stale parts now and adds every part to its own report at
-    exit. events names the mode the events come from, one of EVENTS, and
-    the report names it. A function with more paths than max_paths lists
-    none of its ways. on_exit is atexit.register except in tests, which
-    must not print a report as their own process exits."""
+    method. given holds the Settings by name, and an unknown name is a
+    TypeError. skip lists globs of files not covered though a cover glob
+    matches them. report names the reporters: "gaps" (the default) prints
+    the paths never taken, and "ways" prints each function's untested
+    paths through it, as the choices a test must make. "summary" prints
+    the totals, and "post" sends the JSON report to collector, a url. Each
+    of the groups gets its own summary lines, its own JSON totals, and its
+    list of files in the source report. A run given a part name (eg an
+    xdist worker's) writes only its part file; the main run clears stale
+    parts now and adds every part to its own report at exit. The report
+    names the events mode. on_exit is atexit.register except in tests,
+    which must not print a report as their own process exits."""
     global _finder
-    config = _config(root, cover, coverage_dir, report, collector, skip, groups, events, (False, max_paths))
+    config = _config(Settings(**given), collector, loops=False)
     evaluations = Evaluations()
     if part is None:
         for stale in _parts(config):
@@ -231,11 +258,13 @@ def start_from_env(env, part=None, on_exit=atexit.register):
         cover=_env_entries(env, "PATH_COVERAGE_COVER"),
         skip=_env_list(env, "PATH_COVERAGE_SKIP", []),
         coverage_dir=env["PATH_COVERAGE_DIR"],
-        report=_env_list(env, "PATH_COVERAGE_REPORT", ["post" if collector else "gaps"]),
+        report=_env_list(
+            env, "PATH_COVERAGE_REPORT", ["post" if collector else "gaps"]
+        ),
         collector=collector,
         groups=named_groups(_env_list(env, "PATH_COVERAGE_GROUPS", [])),
         part=part,
-        events=env.get("PATH_COVERAGE_EVENTS", "monitoring"),
+        events=env.get("PATH_COVERAGE_EVENTS", Settings.events),
         on_exit=on_exit,
     )
     return True
@@ -291,7 +320,9 @@ def named_groups(entries):
     for entry in entries:
         name, colon, glob = entry.partition(":")
         if not (name and colon and glob):
-            raise ValueError(f"PATH_COVERAGE_GROUPS entry {entry!r} is not name:glob")
+            raise ValueError(
+                f"PATH_COVERAGE_GROUPS entry {entry!r} is not name:glob"
+            )
         groups.setdefault(name, []).append(glob)
     return groups
 
@@ -309,23 +340,12 @@ def stop():
     sys.meta_path.remove(_finder)
 
 
-def report(
-    *,
-    root,
-    cover,
-    coverage_dir,
-    runs,
-    skip=(),
-    report=("gaps",),
-    groups=None,
-    events="monitoring",
-    loops=False,
-    max_paths=within_methods.MAX_PATHS,
-):
+def report(*, runs, loops=False, **given):
     """Runs the reporters from the JSON reports at runs (eg those a collector
     saved), their counts added together, parsing each covered file afresh,
     so the report shows only the gaps that every run left, and each
-    statement's reaches added up. It writes the merged JSON report into
+    statement's reaches added up. given holds the Settings by name, and an
+    unknown name is a TypeError. It writes the merged JSON report into
     coverage_dir too. A run that measured other kinds, was measured by
     other tools or versions of them, or in another events mode than
     events, is refused, as it can list a decision's paths differently.
@@ -333,12 +353,17 @@ def report(
     items or 1+ items, as method_machine.ways has it; by default it is
     none. A function with more ways than max_paths lists none of them,
     and the ways reporter names it as failing."""
-    config = _config(root, cover, coverage_dir, report, None, skip, groups, events, (loops, max_paths))
+    config = _config(Settings(**given), None, loops)
     files = _covered_files(config.covered)
-    reports = [_same_files(path, _same_measuring(path, events), files) for path in runs]
+    reports = [
+        _same_files(path, _same_measuring(path, config.events), files)
+        for path in runs
+    ]
     decisions = _decisions(files)
     none = (result.operands(decisions, {}), result.paths(decisions, {}), None)
-    operands, paths, reached = _added(none, [_tallied(each) for each in reports])
+    operands, paths, reached = _added(
+        none, [_tallied(each) for each in reports]
+    )
     ways = merge_ways([ways_report.ways(each) for each in reports])
     _finish(config, files, operands, paths, (reached, ways))
 
@@ -361,16 +386,28 @@ def _tallied(report):
     the report counted none."""
     tests = report["tests"]
     operands = {
-        decision: [{**counts, "truthy": tally.read(counts["truthy"], tests), "falsy": tally.read(counts["falsy"], tests)} for counts in each]
+        decision: [
+            {
+                **counts,
+                "truthy": tally.read(counts["truthy"], tests),
+                "falsy": tally.read(counts["falsy"], tests),
+            }
+            for counts in each
+        ]
         for decision, each in report["decisions"].items()
     }
     paths = {
-        decision: [{"path": taken["path"], "tests": tally.read(taken["tests"], tests)} for taken in each["taken"]]
+        decision: [
+            {"path": taken["path"], "tests": tally.read(taken["tests"], tests)}
+            for taken in each["taken"]
+        ]
         for decision, each in report["paths"].items()
     }
     reached = report.get("reached")
     if reached is not None:
-        reached = {name: tally.read(counts, tests) for name, counts in reached.items()}
+        reached = {
+            name: tally.read(counts, tests) for name, counts in reached.items()
+        }
     return operands, paths, reached
 
 
@@ -400,7 +437,9 @@ def _same_measuring(path, events):
     if report.get("measured_by") != measured_by.versions():
         raise ValueError(f"{path} was measured by other tools")
     if report.get("events") != events:
-        raise ValueError(f"{path} was measured in {report.get('events')} mode, not {events}")
+        raise ValueError(
+            f"{path} was measured in {report.get('events')} mode, not {events}"
+        )
     return report
 
 
@@ -426,31 +465,54 @@ def _report(config, evaluations, part):
     ways = evaluations.ways
     if part is not None:
         config.coverage_dir.mkdir(parents=True, exist_ok=True)
-        part_report = _report_json(operands, paths, files, reached, config.events)
+        part_report = _report_json(
+            operands, paths, files, reached, config.events
+        )
         part_report["ways"] = ways_report.listed(ways)
         part_file = config.coverage_dir / f"path_coverage.{part}.json"
         part_file.write_text(_report_text(part_report))
         return
-    parts = [_same_files(path, json.loads(path.read_text()), files) for path in _parts(config)]
-    operands, paths, reached = _added((operands, paths, reached), [_tallied(each) for each in parts])
-    ways = merge_ways([ways, *(ways_report.unlisted(each["ways"], each["tests"]) for each in parts)])
+    parts = [
+        _same_files(path, json.loads(path.read_text()), files)
+        for path in _parts(config)
+    ]
+    operands, paths, reached = _added(
+        (operands, paths, reached), [_tallied(each) for each in parts]
+    )
+    ways = merge_ways(
+        [
+            ways,
+            *(
+                ways_report.unlisted(each["ways"], each["tests"])
+                for each in parts
+            ),
+        ]
+    )
     _finish(config, files, operands, paths, (reached, ways))
 
 
 def _finish(config, files, operands, paths, counted):
     """Writes the JSON report, with its totals, and the ways lines, each
-    function's untested paths, into coverage_dir, then
-    runs the chosen reporters. counted is (reached, ways), as
-    Evaluations.ways has them: reached gives each statement's runs, None
-    when not known; ways gives each function's ways taken. A cover's ::qualname keeps
-    only the decisions and flows inside its scope."""
+    function's untested paths, into coverage_dir, then runs the chosen
+    reporters. counted is (reached, ways), as Evaluations.ways has them:
+    reached gives each statement's runs, None when not known; ways gives
+    each function's ways taken. A cover's ::qualname keeps only the
+    decisions and flows inside its scope."""
     reached, ways = counted
     flows = method_statements.flows(files, paths, reached)
-    listed = within_methods.of(files, paths, counted, loops=config.loops, max_paths=config.max_paths)
+    listed = within_methods.of(
+        files, paths, counted, loops=config.loops, max_paths=config.max_paths
+    )
     kept_operands = _kept_decisions(operands, files, config.lines)
     kept_paths = _kept_decisions(paths, files, config.lines)
     kept_flows = _kept(flows, config.lines)
-    report = _report_json(kept_operands, kept_paths, files, _kept_known(reached, config.lines), config.events)
+    report = _report_json(
+        kept_operands,
+        kept_paths,
+        files,
+        _kept_known(reached, config.lines),
+        config.events,
+    )
     report["loops"], report["max_paths"] = config.loops, config.max_paths
     report["totals"] = _totals(kept_paths, kept_flows, config.groups)
     report["flows"] = _kept(listed, config.lines)
@@ -460,8 +522,12 @@ def _finish(config, files, operands, paths, counted):
     (config.coverage_dir / "path_coverage.json").write_text(text)
     texts = paths_report.texts(files)
     ways = paths_gaps.lines(report["flows"], texts, _parents(report["tree"]))
-    (config.coverage_dir / "path_coverage.ways.txt").write_text("".join(f"{line}\n" for line in ways))
-    _run_reporters(config, (kept_operands, kept_paths, kept_flows), (texts, ways), text)
+    (config.coverage_dir / "path_coverage.ways.txt").write_text(
+        "".join(f"{line}\n" for line in ways)
+    )
+    _run_reporters(
+        config, (kept_operands, kept_paths, kept_flows), (texts, ways), text
+    )
 
 
 def _report_text(report):
@@ -482,7 +548,9 @@ def _totals(kept_paths, kept_flows, groups):
     "groups" when there are groups."""
     totals = console_summary.totals(kept_paths, kept_flows)
     if groups:
-        totals["groups"] = console_summary.group_totals(kept_paths, kept_flows, groups)
+        totals["groups"] = console_summary.group_totals(
+            kept_paths, kept_flows, groups
+        )
     return totals
 
 
@@ -529,7 +597,12 @@ def _post(config, kept, lines, text):
 
 
 # Each reporter by name, with what it does, in the order a run runs them.
-_REPORTER_RUNS = (("gaps", _print_gaps), ("ways", _print_ways), ("summary", _print_summary), ("post", _post))
+_REPORTER_RUNS = (
+    ("gaps", _print_gaps),
+    ("ways", _print_ways),
+    ("summary", _print_summary),
+    ("post", _post),
+)
 
 REPORTERS = tuple(sorted(name for name, _ in _REPORTER_RUNS))
 
@@ -579,7 +652,9 @@ def _check_filters(config):
     for name, globs in config.groups.items():
         for glob in globs:
             if not _any_matches(config.lines, glob):
-                raise ValueError(f"group {name!r}: {glob!r} matches no covered file")
+                raise ValueError(
+                    f"group {name!r}: {glob!r} matches no covered file"
+                )
 
 
 def _any_matches(paths, glob):
@@ -614,7 +689,9 @@ def _lines(config):
         if not found:
             raise ValueError(f"cover {cover!r} matches no file")
         for relative, source in found.items():
-            lines[relative] = lines.get(relative, frozenset()) | kept(source, relative)
+            lines[relative] = lines.get(relative, frozenset()) | kept(
+                source, relative
+            )
     return lines
 
 
@@ -622,7 +699,14 @@ def _in_flows(tree, flows):
     """tree, as within_methods.tree gives it, {path: {"line:col": rows}},
     with only the flows in flows, {"path:line:col": flow}, so the tree
     and the flows always list the same flows."""
-    return {path: {at: rows for at, rows in nested.items() if naming.at(path, at) in flows} for path, nested in tree.items()}
+    return {
+        path: {
+            at: rows
+            for at, rows in nested.items()
+            if naming.at(path, at) in flows
+        }
+        for path, nested in tree.items()
+    }
 
 
 def _kept_decisions(named, files, lines):
@@ -630,19 +714,31 @@ def _kept_decisions(named, files, lines):
     source_file.File}, whose code is on a line kept for its path in lines,
     as File.measured_by has them. A default or decorator of a covered def
     is evaluated by the code around it, so is not kept."""
-    kept = {name for path, file in files.items() for name in file.measured_by(lines[path])}
+    kept = {
+        name
+        for path, file in files.items()
+        for name in file.measured_by(lines[path])
+    }
     return {name: value for name, value in named.items() if name in kept}
 
 
 def _kept(named, lines):
     """named, {"path:line:col": value}, with only the entries scopes.keeps
     keeps for lines."""
-    return {name: value for name, value in named.items() if scopes.keeps(name, lines)}
+    return {
+        name: value
+        for name, value in named.items()
+        if scopes.keeps(name, lines)
+    }
 
 
 def _decisions(files):
     """Every decision of files, in one manifest."""
-    return {decision: c for file in files.values() for decision, c in file.decisions.items()}
+    return {
+        decision: c
+        for file in files.values()
+        for decision, c in file.decisions.items()
+    }
 
 
 def _parts(config):

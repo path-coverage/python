@@ -33,7 +33,10 @@ class Block:
         following from each."""
         items, answer = node.operands
         return [
-            ({id(items): count, id(answer): last}, self.path_value(node.operator, count, last))
+            (
+                {id(items): count, id(answer): last},
+                self.path_value(node.operator, count, last),
+            )
             for count, last in STOP_EARLY_PATHS
         ]
 
@@ -42,7 +45,10 @@ class Block:
         answer there. Its tree is always its own decision's, so every column
         has a count of items."""
         items, answer = operands
-        return [self.path_value(operator, count, last) for count, last in zip(items["cells"], answer["cells"])]
+        return [
+            self.path_value(operator, count, last)
+            for count, last in zip(items["cells"], answer["cells"])
+        ]
 
     def path_value(self, operator, items, answer):
         """Its value on a path: eg False for any given 0 items, True for all

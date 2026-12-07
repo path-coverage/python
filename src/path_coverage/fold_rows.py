@@ -1,7 +1,7 @@
-"""The tree of a decision, from decision_tree.tree_of, as its row's fold in a flow
-shows it: a grid whose columns are the decision's paths, as page data holds its
-rows, each a kind, a branch, a label, where its code is and a cell per
-path."""
+"""The tree of a decision, from decision_tree.tree_of, as its row's fold in
+a flow shows it: a grid whose columns are the decision's paths, as page data
+holds its rows, each a kind, a branch, a label, where its code is and a cell
+per path."""
 
 from . import code_tokens, kinds
 from .kinds.block import ITEMS
@@ -15,7 +15,12 @@ TEE, ELL, BAR, GAP = "ths", "lhs", "vss", "sss"
 
 # [text, mark, hover] of a leaf's or a condition's cell, by the value it
 # took on the path: a letter, or a block call's count of items.
-OUTCOMES = {True: ["T"], False: ["F"], None: [""], **{item: [text] for item, text in zip(ITEMS, "01*")}}
+OUTCOMES = {
+    True: ["T"],
+    False: ["F"],
+    None: [""],
+    **{item: [text] for item, text in zip(ITEMS, "01*")},
+}
 
 # [text, mark] of a ternary's arm's cell: taken on a path that took it,
 # else blank.
@@ -28,14 +33,17 @@ LEAVES = {True: ["", "leaves"], False: [""]}
 
 def rows(decision, colours=code_tokens.PLAIN):
     """The rows of decision's fold, a decision tree as
-    decision_locations.located gives it. First comes its own row, naming its operator, or its label, eg if/else, each
-    path's count, and where its else keyword is, if it has one. Then come the
-    rows of its operands, the code of each coloured by colours, its file's,
-    as code_tokens.colours gives them."""
+    decision_locations.located gives it. First comes its own row, naming its
+    operator, or its label, eg if/else, each path's count, and where its
+    else keyword is, if it has one. Then come the rows of its operands, the
+    code of each coloured by colours, its file's, as code_tokens.colours
+    gives them."""
     own = {
         "kind": "decision",
         "branch": "",
-        "label": code_tokens.label_code(decision.get("label", decision["operator"])),
+        "label": code_tokens.label_code(
+            decision.get("label", decision["operator"])
+        ),
         "at": decision.get("at"),
         "else": decision.get("else_at"),
         "counts": decision["counts"],
@@ -97,14 +105,27 @@ def _node_rows(operand, branch, under, colours):
     if "arm" in operand:
         return _arm_rows(operand, branch, under, colours)
     if "leaves" in operand:
-        cells = values(operand["cells"], LEAVES)
         label = code_tokens.label_code(operand["leaves"])
-        return [{"kind": "leaves", "branch": branch, "label": label, "at": operand["at"], "cells": cells}]
+        cells = values(operand["cells"], LEAVES)
+        return [_row("leaves", branch, label, operand["at"], cells)]
     if "operator" not in operand:
         return [_operand_row(operand, branch, colours)]
     label = code_tokens.label_code(operand["operator"])
-    own = {"kind": "subtree", "branch": branch, "label": label, "at": operand.get("at"), "cells": values(operand["cells"])}
+    cells = values(operand["cells"])
+    own = _row("subtree", branch, label, operand.get("at"), cells)
     return [own, *_operand_rows(operand, under, colours)]
+
+
+def _row(kind, branch, label, at, cells):
+    """A row of kind, branching after branch, showing label, for the code
+    at at, with its outcome on each path in cells."""
+    return {
+        "kind": kind,
+        "branch": branch,
+        "label": label,
+        "at": at,
+        "cells": cells,
+    }
 
 
 def _arm_rows(arm, branch, under, colours):
@@ -113,10 +134,14 @@ def _arm_rows(arm, branch, under, colours):
     below; a plain arm its text, as an operand's reads, marking the paths
     taking it."""
     body = arm["body"]
-    code = code_tokens.label_code(body["operator"]) if body else colours.span(arm.get("at"), arm["text"])
+    code = (
+        code_tokens.label_code(body["operator"])
+        if body
+        else colours.span(arm.get("at"), arm["text"])
+    )
     label = code_tokens.marked_code(kinds.of("ternary").arm_mark(arm), code)
     cells = values(body["cells"]) if body else values(arm["cells"], TAKEN)
-    own = {"kind": "arm", "branch": branch, "label": label, "at": arm.get("at"), "cells": cells}
+    own = _row("arm", branch, label, arm.get("at"), cells)
     return [own, *_operand_rows(body, under, colours)] if body else [own]
 
 
@@ -124,5 +149,6 @@ def _operand_row(operand, branch, colours):
     """One operand's row: its branch, text, coloured as the code it is,
     written over more than one line read as one, each line break and the
     indent around it one space, and its outcome on each path."""
-    label = colours.span(operand.get("at"), operand["text"])
-    return {"kind": "operand", "branch": branch, "label": label, "at": operand.get("at"), "cells": values(operand["cells"])}
+    at = operand.get("at")
+    label = colours.span(at, operand["text"])
+    return _row("operand", branch, label, at, values(operand["cells"]))

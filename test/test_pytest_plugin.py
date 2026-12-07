@@ -23,11 +23,29 @@ def _pytest(tmp_path, settings):
     tmp_path, with settings, {PATH_COVERAGE_* variable: value}, as the only
     path coverage settings in its environment; fails, showing its output,
     unless every test passes."""
-    inherited = {name: value for name, value in os.environ.items() if not name.startswith("PATH_COVERAGE_")}
+    inherited = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("PATH_COVERAGE_")
+    }
     run = subprocess.run(
-        [sys.executable, "-m", "pytest", "-p", "path_coverage.pytest_plugin", "-p", "no:cacheprovider", "-q", "test_trails.py"],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "path_coverage.pytest_plugin",
+            "-p",
+            "no:cacheprovider",
+            "-q",
+            "test_trails.py",
+        ],
         cwd=tmp_path,
-        env={**inherited, **settings, "PYTHONPATH": f"{SRC}{os.pathsep}{PROJECT / 'src'}"},
+        env={
+            **inherited,
+            **settings,
+            "PYTHONPATH": f"{SRC}{os.pathsep}{PROJECT / 'src'}",
+        },
         capture_output=True,
         text=True,
         check=False,
@@ -57,8 +75,7 @@ def test_b8e2f601(tmp_path):
     its and's true-true path is taken by test_new, its false path by
     test_missing, its true-false path by neither."""
     (tmp_path / "test_trails.py").write_text(
-        TEST_NEW
-        + "\n"
+        TEST_NEW + "\n"
         "def test_missing():\n"
         "    assert not single_and_trails.is_new('T2', {})\n"
     )
@@ -71,10 +88,22 @@ def test_b8e2f601(tmp_path):
             "PATH_COVERAGE_REPORT": "summary",
         },
     )
-    report = json.loads((tmp_path / "coverage" / "path_coverage.json").read_text())
+    report = json.loads(
+        (tmp_path / "coverage" / "path_coverage.json").read_text()
+    )
     new, missing = "test_trails.py::test_new", "test_trails.py::test_missing"
     assert report["tests"] == {tally.key(new): new, tally.key(missing): missing}
     both = {tally.key(new): 1, tally.key(missing): 1}
-    assert report["reached"] == {"src/single_and_trails.py:4:0": both, "src/single_and_trails.py:6:4": both}
-    counts = {tuple(each["path"]): each["tests"] for each in report["paths"]["src/single_and_trails.py:6:38"]["taken"]}
-    assert counts == {(True, True): {tally.key(new): 1}, (True, False): {}, (False, None): {tally.key(missing): 1}}
+    assert report["reached"] == {
+        "src/single_and_trails.py:4:0": both,
+        "src/single_and_trails.py:6:4": both,
+    }
+    counts = {
+        tuple(each["path"]): each["tests"]
+        for each in report["paths"]["src/single_and_trails.py:6:38"]["taken"]
+    }
+    assert counts == {
+        (True, True): {tally.key(new): 1},
+        (True, False): {},
+        (False, None): {tally.key(missing): 1},
+    }

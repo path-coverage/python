@@ -4,6 +4,13 @@ from path_coverage import naming
 from path_coverage.source_file import File
 from sources import TOTAL
 
+# tag, whose line 2 holds "é", two bytes in UTF-8, before its if.
+TAG = (
+    "def tag(order):\n"
+    '    label = "é" if order["paid"] else "-"\n'
+    "    return label\n"
+)
+
 
 def test_9d4e2a01():
     """Example: total, a for loop whose body holds an if, in
@@ -21,8 +28,7 @@ def test_9d4e2a02():
     """Example: tag, whose line 2 holds "é" before its if, at byte 17.
     A File carries the columns of its own text, so a byte column on its
     line is given in characters, one fewer for the é's two bytes."""
-    text = 'def tag(order):\n    label = "é" if order["paid"] else "-"\n    return label\n'
-    file = File.of("src/tags.py", text)
+    file = File.of("src/tags.py", TAG)
     assert file.columns.place(2, 17) == "2:16"
 
 
@@ -31,9 +37,11 @@ def test_9d4e2a04():
     A File carries the sha256 of its text's UTF-8 bytes, as shasum gives
     it for the file on disk, so a later step can tell whether the file that
     it reads is the one that this run measured."""
-    text = 'def tag(order):\n    label = "é" if order["paid"] else "-"\n    return label\n'
-    file = File.of("src/tags.py", text)
-    assert file.sha256 == "26006c4bf5abe66db96be95351ffa861df96f170489b6ba55332430f6b57819c"
+    file = File.of("src/tags.py", TAG)
+    assert (
+        file.sha256
+        == "26006c4bf5abe66db96be95351ffa861df96f170489b6ba55332430f6b57819c"
+    )
 
 
 def test_9d4e2a05():
@@ -58,8 +66,20 @@ def test_9d4e2a05():
         "retry = lambda n=1 if FAST else 2: n if n else 0\n"
     )
     file = File.of("src/orders.py", text)
-    lines = sorted((naming.line_of(name), line) for name, line in file.evaluated_in.items())
-    assert lines == [(4, 0), (5, 4), (6, 4), (6, 4), (7, 5), (8, 4), (9, 9), (10, 0), (10, 10)]
+    lines = sorted(
+        (naming.line_of(name), line) for name, line in file.evaluated_in.items()
+    )
+    assert lines == [
+        (4, 0),
+        (5, 4),
+        (6, 4),
+        (6, 4),
+        (7, 5),
+        (8, 4),
+        (9, 9),
+        (10, 0),
+        (10, 10),
+    ]
 
 
 def test_9d4e2a03():
@@ -73,5 +93,10 @@ def test_9d4e2a03():
         "        order.pack()\n"
         "    return express or order.ready\n"
     )
-    kept = File.of("src/ship.py", text).kept({"src/ship.py:4:19", "src/fee.py:2:4"})
-    assert (list(kept.decisions), list(kept.nodes)) == (["src/ship.py:4:19"], ["src/ship.py:4:19"])
+    kept = File.of("src/ship.py", text).kept(
+        {"src/ship.py:4:19", "src/fee.py:2:4"}
+    )
+    assert (list(kept.decisions), list(kept.nodes)) == (
+        ["src/ship.py:4:19"],
+        ["src/ship.py:4:19"],
+    )

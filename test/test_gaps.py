@@ -6,6 +6,14 @@ from tallies import untested
 
 DECISION = "src/model/flow.py:2:11"
 TEXTS = {DECISION: ["user.active", "user.admin", "flow.public"]}
+# The operand counts of DECISION with two of its four paths taken.
+TWO_TAKEN = {
+    DECISION: [
+        {"truthy": untested(2), "falsy": untested(1)},
+        {"truthy": untested(0), "falsy": untested(2)},
+        {"truthy": untested(2), "falsy": untested(0)},
+    ]
+}
 
 
 def test_d40e6a01():
@@ -14,11 +22,11 @@ def test_d40e6a01():
     One line per path never taken, in possible-path order.
     Each names the outcome of every leaf the path reaches, by its text.
     A leaf the path never reaches is left out."""
-    operands = {DECISION: [{"truthy": untested(2), "falsy": untested(1)}, {"truthy": untested(0), "falsy": untested(2)}, {"truthy": untested(2), "falsy": untested(0)}]}
     paths = {DECISION: CAN_ATTEST_PATHS}
-    assert lines(operands, paths, TEXTS) == [
+    assert lines(TWO_TAKEN, paths, TEXTS) == [
         f"{DECISION} path never taken: `user.active` true, `user.admin` true",
-        f"{DECISION} path never taken: `user.active` true, `user.admin` false, `flow.public` false",
+        f"{DECISION} path never taken: `user.active` true,"
+        " `user.admin` false, `flow.public` false",
     ]
 
 
@@ -32,9 +40,8 @@ def test_d40e6a05(paths, texts):
     Every decision counted has its paths and its leaves' texts, so one
     lost fails loudly, naming it, rather than printing a line naming no
     leaf, or no line at all."""
-    operands = {DECISION: [{"truthy": untested(2), "falsy": untested(1)}, {"truthy": untested(0), "falsy": untested(2)}, {"truthy": untested(2), "falsy": untested(0)}]}
     with pytest.raises(KeyError) as raised:
-        lines(operands, paths, texts)
+        lines(TWO_TAKEN, paths, texts)
     assert raised.value.args == (DECISION,)
 
 
@@ -60,7 +67,14 @@ def test_d40e6a04():
         {"truthy": untested(0), "falsy": untested(3)},
         {"truthy": untested(2), "falsy": untested(0)},
     ]
-    assert [has_gap(each) for each in counts] == [False, False, True, True, True, True]
+    assert [has_gap(each) for each in counts] == [
+        False,
+        False,
+        True,
+        True,
+        True,
+        True,
+    ]
 
 
 def test_d40e6a03():

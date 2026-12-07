@@ -15,7 +15,11 @@ def test_a71c3e01(path):
     name = naming.name(path, 12, 8)
     assert name == f"{path}:12:8"
     assert naming.parts(name) == (path, 12, 8)
-    assert (naming.path_of(name), naming.line_of(name), naming.place_of(name)) == (path, 12, "12:8")
+    assert (
+        naming.path_of(name),
+        naming.line_of(name),
+        naming.place_of(name),
+    ) == (path, 12, "12:8")
 
 
 @pytest.mark.parametrize("path", PATHS)

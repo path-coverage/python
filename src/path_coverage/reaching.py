@@ -26,7 +26,9 @@ def reached_by(report, path, source, lines):
         holding = [each for each in statements if each[0] <= line <= each[1]]
         if not holding:
             raise ValueError(f"{path}:{line} is in no statement")
-        first, _, column = min(holding, key=lambda each: (each[1] - each[0], each[2]))
+        first, _, column = min(
+            holding, key=lambda each: (each[1] - each[0], each[2])
+        )
         listed = report["reached"].get(naming.name(path, first, column), {})
         tests.update(tally.read(listed, report["tests"]).by_test)
     tests.discard(NO_TEST)

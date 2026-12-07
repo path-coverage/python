@@ -45,7 +45,9 @@ def tree(files):
         lines = lines_of(file)
         for (first, _), rows in spans(file, lines).items():
             flows[naming.name(path, first, 0)] = paths_tree.nested(file, rows)
-        nested[path] = {naming.place_of(decision): rows for decision, rows in flows.items()}
+        nested[path] = {
+            naming.place_of(decision): rows for decision, rows in flows.items()
+        }
     return nested
 
 
@@ -65,10 +67,18 @@ def function_flows(file, paths, counted, limits=(False, MAX_PATHS)):
     flows = {}
     for decision, rows in method_statements.of(file).items():
         if decision in over:
-            flows[decision] = titled.titled_flow(decision, rows, counts[decision])
+            flows[decision] = titled.titled_flow(
+                decision, rows, counts[decision]
+            )
         else:
-            flows[decision] = titled.titled_flow(decision, rows, len(listed[decision]["possible"]))
-            flows[decision].update(_listed_ways(listed[decision], titled.ways.get(decision, {}), loop_forks))
+            flows[decision] = titled.titled_flow(
+                decision, rows, len(listed[decision]["possible"])
+            )
+            flows[decision].update(
+                _listed_ways(
+                    listed[decision], titled.ways.get(decision, {}), loop_forks
+                )
+            )
     return flows
 
 
@@ -91,11 +101,23 @@ class _Titled:
         """The flow of the function that decision names, its rows rows and its
         ways count, as flow gives it. It holds the ways its calls took and the
         passes each of its loops took; its calls are None when not known."""
-        calls = None if self.reached is None else self.reached.get(decision, Tally())
+        calls = (
+            None
+            if self.reached is None
+            else self.reached.get(decision, Tally())
+        )
         title = (self.names[decision], self.lasts[decision], count, calls)
-        found = flow(decision, title, rows, method_statements.taken(rows, self.paths, self.reached))
+        found = flow(
+            decision,
+            title,
+            rows,
+            method_statements.taken(rows, self.paths, self.reached),
+        )
         found["taken"] = ways_report.taken(self.ways.get(decision, {}))
-        found["passes"] = {ways_report.at(loop): ways_report.taken(self.ways.get(loop, {})) for loop in self.loops[decision]}
+        found["passes"] = {
+            ways_report.at(loop): ways_report.taken(self.ways.get(loop, {}))
+            for loop in self.loops[decision]
+        }
         return found
 
 
@@ -122,7 +144,11 @@ def _listed_ways(listed, taken, loop_forks):
 def _covered(possible, seen):
     """Each of possible, ways, that seen, {way: Tally}, holds, with the
     tests that took it."""
-    return [{"way": ways_report.way(way), "tests": seen[way]} for way in possible if way in seen]
+    return [
+        {"way": ways_report.way(way), "tests": seen[way]}
+        for way in possible
+        if way in seen
+    ]
 
 
 def _unseen(ways, seen):
@@ -148,7 +174,9 @@ def top_flows(file, lines, paths):
     for (first, last), rows in spans(file, lines).items():
         decision = naming.name(file.path, first, 0)
         title = (scope(first), last, ways(rows), None)
-        found[decision] = flow(decision, title, rows, method_statements.taken(rows, paths))
+        found[decision] = flow(
+            decision, title, rows, method_statements.taken(rows, paths)
+        )
     return found
 
 
@@ -168,12 +196,20 @@ def scopes(file):
     innermost class whose lines hold it; file for a line in none. A scope
     titles a top flow as a def titles a function flow. Example: line 2, in
     class Shop on lines 1 to 9, gives Shop."""
-    classes = [node for node in ast.walk(file.tree) if isinstance(node, ast.ClassDef)]
+    classes = [
+        node for node in ast.walk(file.tree) if isinstance(node, ast.ClassDef)
+    ]
 
     def scope(line):
         """The scope of line, as scopes says."""
-        holding = [node for node in classes if node.lineno <= line <= node.end_lineno]
-        return max(holding, key=lambda node: node.lineno).name if holding else "file"
+        holding = [
+            node for node in classes if node.lineno <= line <= node.end_lineno
+        ]
+        return (
+            max(holding, key=lambda node: node.lineno).name
+            if holding
+            else "file"
+        )
 
     return scope
 
@@ -188,7 +224,14 @@ def flow(decision, title, rows, taken):
     name, last, ways, calls = title
     first = naming.line_of(decision)
     listed = [_row(statement, count) for statement, count in zip(rows, taken)]
-    return {"name": name, "first": first, "last": last, "ways": ways, "calls": calls, "rows": listed}
+    return {
+        "name": name,
+        "first": first,
+        "last": last,
+        "ways": ways,
+        "calls": calls,
+        "rows": listed,
+    }
 
 
 def _row(statement, count):

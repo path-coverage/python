@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from . import leaving, naming
 from .columns import Columns
+from .parents import parents
 from .spans import span
 
 OPERATORS = {ast.And: "and", ast.Or: "or"}
@@ -30,7 +31,8 @@ class Leaf:
 @dataclass(frozen=True)
 class Arm:
     """One arm of a choice: kind is "then" or "else", and body the Condition
-    it holds, which is part of the choice's decision, or None for a plain arm."""
+    it holds, which is part of the choice's decision, or None for a plain
+    arm."""
 
     kind: str
     body: object = None
@@ -71,7 +73,11 @@ class Condition:
         return [
             leaf
             for operand in self.operands
-            for leaf in (operand.leaves() if isinstance(operand, (Condition, Arm)) else [operand])
+            for leaf in (
+                operand.leaves()
+                if isinstance(operand, (Condition, Arm))
+                else [operand]
+            )
         ]
 
 
@@ -155,10 +161,19 @@ class _DecisionFinder(ast.NodeVisitor):
                 clauses.append(pattern)
             else:
                 guard = case.guard
-                extent = (pattern.line, pattern.col, guard.end_lineno, guard.end_col_offset)
-                clauses.append(Condition("case", (pattern, self._leaf(guard)), extent))
+                extent = (
+                    pattern.line,
+                    pattern.col,
+                    guard.end_lineno,
+                    guard.end_col_offset,
+                )
+                clauses.append(
+                    Condition("case", (pattern, self._leaf(guard)), extent)
+                )
         bodies = tuple(_statements_extent(case.body) for case in node.cases)
-        self.decisions[decision] = Condition("match", tuple(clauses), span(node), bodies)
+        self.decisions[decision] = Condition(
+            "match", tuple(clauses), span(node), bodies
+        )
         for case in node.cases:
             for statement in case.body:
                 self.visit(statement)
@@ -200,11 +215,19 @@ class _DecisionFinder(ast.NodeVisitor):
             if tested_by(node, parent):
                 return True
             match parent:
-                case ast.BoolOp() | ast.NamedExpr() | ast.UnaryOp(op=ast.Not()) | ast.IfExp():
+                case (
+                    ast.BoolOp()
+                    | ast.NamedExpr()
+                    | ast.UnaryOp(op=ast.Not())
+                    | ast.IfExp()
+                ):
                     node = parent
                 case ast.GeneratorExp():
                     # Its element is the only expression it holds.
-                    return block_generator(self.parents.get(parent), self.builtins) is parent
+                    return (
+                        block_generator(self.parents.get(parent), self.builtins)
+                        is parent
+                    )
                 case _:
                     return False
 
@@ -215,16 +238,23 @@ class _DecisionFinder(ast.NodeVisitor):
             super().visit(node)
 
     def visit_If(self, node):
-        """Notes an if or elif statement as a decision, named at its keyword: its
-        predicate, then its then arm, then its else arm when it has one (an
-        elif being the else arm of the if before it). Its arms are plain, as
-        they are statements; the decisions inside them follow it."""
+        """Notes an if or elif statement as a decision, named at its
+        keyword: its predicate, then its then arm, then its else arm when it
+        has one (an elif being the else arm of the if before it). Its arms
+        are plain, as they are statements; the decisions inside them follow
+        it."""
         decision = self.columns.name(self.path, node.lineno, node.col_offset)
         self._claim(decision, node)
         predicate = self._leaf(node.test)
         then = _statement_arm("then", node.body)
-        arms = (then, _statement_arm("else", node.orelse)) if node.orelse else (then,)
-        self.decisions[decision] = Condition("if", (predicate, *arms), span(node))
+        arms = (
+            (then, _statement_arm("else", node.orelse))
+            if node.orelse
+            else (then,)
+        )
+        self.decisions[decision] = Condition(
+            "if", (predicate, *arms), span(node)
+        )
         for statement in node.body + node.orelse:
             self.visit(statement)
 
@@ -252,7 +282,11 @@ class _DecisionFinder(ast.NodeVisitor):
             operands.append(self._operand(last, decides))
         else:
             self.visit(last)
-        return Condition(operator=OPERATORS[type(node.op)], operands=tuple(operands), extent=span(node))
+        return Condition(
+            operator=OPERATORS[type(node.op)],
+            operands=tuple(operands),
+            extent=span(node),
+        )
 
     def _arm(self, kind, node, decides):
         """An Arm holding node's condition when node is one that a choice
@@ -278,7 +312,11 @@ class _DecisionFinder(ast.NodeVisitor):
         it is a decision of its own, each row of a flow one decision."""
         self.visit(node)
         return Leaf(
-            node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, _only(node)
+            node.lineno,
+            node.col_offset,
+            node.end_lineno,
+            node.end_col_offset,
+            _only(node),
         )
 
 
@@ -291,13 +329,22 @@ def _statements_extent(statements):
     """Where statements are written, from the first's start to the last's
     end, as span counts them."""
     first, last = statements[0], statements[-1]
-    return (first.lineno, first.col_offset, last.end_lineno, last.end_col_offset)
+    return (
+        first.lineno,
+        first.col_offset,
+        last.end_lineno,
+        last.end_col_offset,
+    )
 
 
 def _statement_arm(kind, statements):
     """The plain Arm of an if statement whose code is statements. It
     holds how they leave the function, as leaving.of decides it."""
-    return Arm(kind, extent=_statements_extent(statements), leaving=leaving.of(statements))
+    return Arm(
+        kind,
+        extent=_statements_extent(statements),
+        leaving=leaving.of(statements),
+    )
 
 
 def block_generator(node, builtins):
@@ -305,7 +352,11 @@ def block_generator(node, builtins):
     one argument is a generator, eg any(o.late for o in orders); else None,
     as for any(flags), whose items have no answer to note."""
     match node:
-        case ast.Call(func=ast.Name(id=name), args=[ast.GeneratorExp() as generator], keywords=[]) if name in builtins:
+        case ast.Call(
+            func=ast.Name(id=name),
+            args=[ast.GeneratorExp() as generator],
+            keywords=[],
+        ) if name in builtins:
             return generator
         case _:
             return None
@@ -319,12 +370,16 @@ def builtin_blocks(tree):
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
             bound.add(node.id)
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        elif isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+        ):
             bound.add(node.name)
         elif isinstance(node, ast.arg):
             bound.add(node.arg)
         elif isinstance(node, ast.alias):
-            bound.update(BLOCK_CALLS if node.name == "*" else [_alias_name(node)])
+            bound.update(
+                BLOCK_CALLS if node.name == "*" else [_alias_name(node)]
+            )
         elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
             bound.add(node.name)
         elif isinstance(node, ast.MatchMapping):
@@ -340,7 +395,9 @@ def _alias_name(alias):
 
 def _leaf(node):
     """A Leaf where node is written."""
-    return Leaf(node.lineno, node.col_offset, node.end_lineno, node.end_col_offset)
+    return Leaf(
+        node.lineno, node.col_offset, node.end_lineno, node.end_col_offset
+    )
 
 
 def irrefutable(pattern):
@@ -381,9 +438,13 @@ def wrapped(node, parent):
     and/or's value is used, eg x = a or b. So is a leaf whose form fixes
     its outcome, eg 0, which Python compiles to no test. So is a
     conditional expression, whose literal arm Python compiles to no test,
-    eg if a if b else True. The one place this is decided, for the rewrite that wraps it and for code_map, which
-    counts no branch for it."""
-    last = isinstance(parent, ast.BoolOp) and parent.values[-1] is node and not isinstance(node, ast.BoolOp)
+    eg if a if b else True. The one place this is decided, for the rewrite
+    that wraps it and for code_map, which counts no branch for it."""
+    last = (
+        isinstance(parent, ast.BoolOp)
+        and parent.values[-1] is node
+        and not isinstance(node, ast.BoolOp)
+    )
     return last or _only(node) is not None or isinstance(node, ast.IfExp)
 
 
@@ -403,9 +464,9 @@ def left_open(match):
     """True for a match statement that can be left with no case taken while
     its evaluation is still open. That is one whose last case's pattern can
     fail, as a failed pattern gives no outcome that ends it, while a
-    guard's false outcome does. Only such a match needs its evaluation ended where
-    it is left. The one place this is decided, for code_map's marks and the
-    rewrite's records alike."""
+    guard's false outcome does. Only such a match needs its evaluation
+    ended where it is left. The one place this is decided, for code_map's
+    marks and the rewrite's records alike."""
     return not irrefutable(match.cases[-1].pattern)
 
 
@@ -427,7 +488,9 @@ def _only(node):
     if isinstance(node, ast.Constant):
         return "truthy" if node.value else "falsy"
     elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
-        return _display(node.elts, [not isinstance(e, ast.Starred) for e in node.elts])
+        return _display(
+            node.elts, [not isinstance(e, ast.Starred) for e in node.elts]
+        )
     elif isinstance(node, ast.Dict):
         return _display(node.keys, [key is not None for key in node.keys])
     elif isinstance(node, ast.Lambda):
@@ -467,15 +530,35 @@ def found(source, path, columns):
     an analysed one."""
     tree = ast.parse(source)
     operators = operator_keywords(source)
-    parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
-    finder = _DecisionFinder(path, columns, if_keywords(source), builtin_blocks(tree), operators, parents)
+    finder = _DecisionFinder(
+        path,
+        columns,
+        if_keywords(source),
+        builtin_blocks(tree),
+        operators,
+        parents(tree),
+    )
     finder.visit(tree)
     disabled = disabled_lines(source, path)
     for node in ast.walk(tree):
-        if isinstance(node, ast.stmt) and node.lineno in disabled and node.end_lineno not in disabled:
-            raise ValueError(f"{path}:{node.lineno} the statement starting here ends after its {ENABLE}")
-    kept = [name for name in finder.nodes if naming.line_of(name) not in disabled]
-    return tree, {name: finder.decisions[name] for name in kept}, {name: finder.nodes[name] for name in kept}, disabled
+        if (
+            isinstance(node, ast.stmt)
+            and node.lineno in disabled
+            and node.end_lineno not in disabled
+        ):
+            raise ValueError(
+                f"{path}:{node.lineno} the statement starting here"
+                f" ends after its {ENABLE}"
+            )
+    kept = [
+        name for name in finder.nodes if naming.line_of(name) not in disabled
+    ]
+    return (
+        tree,
+        {name: finder.decisions[name] for name in kept},
+        {name: finder.nodes[name] for name in kept},
+        disabled,
+    )
 
 
 def roles(decisions, nodes):
@@ -483,8 +566,16 @@ def roles(decisions, nodes):
     found gives: each decision known by its node. A filter's node is its
     test, which may be the node of a decision too, eg its and, so filters
     are kept apart from the other decisions."""
-    filters = {node: name for name, node in nodes.items() if decisions[name].operator == "filter"}
-    others = {node: name for name, node in nodes.items() if decisions[name].operator != "filter"}
+    filters = {
+        node: name
+        for name, node in nodes.items()
+        if decisions[name].operator == "filter"
+    }
+    others = {
+        node: name
+        for name, node in nodes.items()
+        if decisions[name].operator != "filter"
+    }
     return filters, others
 
 
@@ -518,7 +609,11 @@ def _markers(lines, commented):
     """{line number: its text stripped} of each of lines, numbered from 1,
     whose number is in commented, a line holding a comment, so a marker
     can be the whole of it."""
-    return {number: line.strip() for number, line in enumerate(lines, 1) if number in commented}
+    return {
+        number: line.strip()
+        for number, line in enumerate(lines, 1)
+        if number in commented
+    }
 
 
 def _opened_by(marker, lines, number, path):
@@ -529,8 +624,10 @@ def _opened_by(marker, lines, number, path):
     if marker == ENABLE:
         return None
     # lines[number] is the next line; the slice is empty after the last.
-    if not "".join(lines[number:number + 1]).strip().startswith(REASON):
-        raise ValueError(f"{path}:{number} {DISABLE} needs a {REASON} line straight after it")
+    if not "".join(lines[number : number + 1]).strip().startswith(REASON):
+        raise ValueError(
+            f"{path}:{number} {DISABLE} needs a {REASON} line straight after it"
+        )
     return number
 
 
@@ -538,7 +635,9 @@ def _comment_lines(source):
     """The line numbers of source holding a comment, as the tokenizer finds
     them. So text inside a string, eg a docstring, holds none."""
     tokens = tokenize.generate_tokens(io.StringIO(source).readline)
-    return {token.start[0] for token in tokens if token.type == tokenize.COMMENT}
+    return {
+        token.start[0] for token in tokens if token.type == tokenize.COMMENT
+    }
 
 
 def if_keywords(source):
@@ -560,7 +659,9 @@ def _keywords(source, words):
     lines = source.splitlines()
     return [
         (line, len(lines[line - 1][:col].encode()))
-        for kind, text, (line, col), _, _ in tokenize.generate_tokens(io.StringIO(source).readline)
+        for kind, text, (line, col), _, _ in tokenize.generate_tokens(
+            io.StringIO(source).readline
+        )
         if kind == tokenize.NAME and text in words
     ]
 
@@ -581,7 +682,12 @@ def loop_places(source, tree):
         if isinstance(node, ast.For):
             places[node] = (node.lineno, node.col_offset)
         if isinstance(node, INLINED):
-            places.update({generator: keyword_before(fors, generator.target) for generator in node.generators})
+            places.update(
+                {
+                    generator: keyword_before(fors, generator.target)
+                    for generator in node.generators
+                }
+            )
     return places
 
 
@@ -589,14 +695,18 @@ def decision_at(operators, node):
     """The (line, col) that names node's decision, an and, an or or a
     conditional expression, operators being where operator_keywords finds
     them. An and or an or is named at its first keyword, after its first
-    operand; a conditional expression at its if, after its then value. So no two decisions
-    share a name, eg any(...) or b, whose any starts where the or does.
-    Example: a or b at line 2, col 4 gives (2, 6)."""
+    operand; a conditional expression at its if, after its then value. So
+    no two decisions share a name, eg any(...) or b, whose any starts where
+    the or does. Example: a or b at line 2, col 4 gives (2, 6)."""
     first = node.values[0] if isinstance(node, ast.BoolOp) else node.body
-    return operators[bisect.bisect_left(operators, (first.end_lineno, first.end_col_offset))]
+    return operators[
+        bisect.bisect_left(operators, (first.end_lineno, first.end_col_offset))
+    ]
 
 
 def keyword_before(keywords, test):
     """The (line, col) of the last of keywords before where test starts: a
     filter's if, as only space, comments and brackets come between."""
-    return keywords[bisect.bisect_left(keywords, (test.lineno, test.col_offset)) - 1]
+    return keywords[
+        bisect.bisect_left(keywords, (test.lineno, test.col_offset)) - 1
+    ]

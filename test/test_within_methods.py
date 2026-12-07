@@ -18,15 +18,24 @@ def test_d3c9a129():
     decisions = file.decisions
     paths = {decision: then_taken(0) for decision in decisions}
     paid, unpaid = (("k.py:4:8", (True,)),), (("k.py:4:8", (False,)),)
-    both = (("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})), ("k.py:6:4",))
+    both = (
+        ("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})),
+        ("k.py:6:4",),
+    )
     one = (("k.py:3:4", ("1 item",), frozenset({paid})), ("k.py:6:4",))
     test_a, test_b = "test/test_total.py::test_a", "test/test_total.py::test_b"
     ways = {"k.py:1:0": {both: Tally({test_a: 1}), one: Tally({test_b: 1})}}
     files = {"k.py": file}
     flow = within_methods.of(files, paths, (None, ways))["k.py:1:0"]
     assert flow["covered"] == [
-        {"way": [{"at": "4:08", "path": [True]}, {"at": "6:04"}], "tests": Tally({test_a: 1, test_b: 1})},
-        {"way": [{"at": "4:08", "path": [False]}, {"at": "6:04"}], "tests": Tally({test_a: 1})},
+        {
+            "way": [{"at": "4:08", "path": [True]}, {"at": "6:04"}],
+            "tests": Tally({test_a: 1, test_b: 1}),
+        },
+        {
+            "way": [{"at": "4:08", "path": [False]}, {"at": "6:04"}],
+            "tests": Tally({test_a: 1}),
+        },
     ]
 
 
@@ -44,7 +53,14 @@ def test_d3c9a12a():
         "TAX = 1\n"
     )
     scope = within_methods.scopes(File.of("k.py", source))
-    assert [scope(line) for line in range(1, 7)] == ["Shop", "Shop", "Box", "Box", "Shop", "file"]
+    assert [scope(line) for line in range(1, 7)] == [
+        "Shop",
+        "Shop",
+        "Box",
+        "Box",
+        "Shop",
+        "file",
+    ]
 
 
 def _listed(source, paths, reached):
@@ -57,7 +73,10 @@ def _listed(source, paths, reached):
 def _never_run_flow(source):
     """The flow k.py:1:0 of source, as if it were k.py, none of its
     decisions' paths taken: for a top level whose ways are counted."""
-    paths = {decision: then_taken(0) for decision in manifest.decisions(source, "k.py")}
+    paths = {
+        decision: then_taken(0)
+        for decision in manifest.decisions(source, "k.py")
+    }
     return _listed(source, paths, None)["k.py:1:0"]
 
 
@@ -75,15 +94,33 @@ SAVE = (
 )
 
 
+def _save_listing(**options):
+    """(ways, covered, gaps, impossible) of _save_flow, listed with
+    options."""
+    flow = _save_flow(**options)
+    return (flow["ways"], flow["covered"], flow["gaps"], flow["impossible"])
+
+
 def _save_flow(**options):
     """save's flow, as within_methods.of lists it with options (loops,
     max_paths), after two calls with dry_run false and 2+ records."""
     file = File.of("k.py", SAVE)
-    taken = (("k.py:2:4", (False,)), ("k.py:4:4", ("2+ items",), frozenset({()})), ("k.py:6:4", (True,)), ("k.py:8:4",))
+    taken = (
+        ("k.py:2:4", (False,)),
+        ("k.py:4:4", ("2+ items",), frozenset({()})),
+        ("k.py:6:4", (True,)),
+        ("k.py:8:4",),
+    )
     counted = ({"k.py:1:0": untested(2)}, {"k.py:1:0": {taken: untested(2)}})
     paths = {
-        "k.py:2:4": [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(2)}],
-        "k.py:6:4": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}],
+        "k.py:2:4": [
+            {"path": [True], "tests": untested(0)},
+            {"path": [False], "tests": untested(2)},
+        ],
+        "k.py:6:4": [
+            {"path": [True], "tests": untested(2)},
+            {"path": [False], "tests": untested(0)},
+        ],
     }
     files = {"k.py": file}
     return within_methods.of(files, paths, counted, **options)["k.py:1:0"]
@@ -106,7 +143,15 @@ def test_d3c9a101():
             "last": 3,
             "ways": 3,
             "calls": untested(0),
-            "rows": [{"at": "3:21", "top": "and", "paths": 3, "taken": 1, "decision": "k.py:3:21"}],
+            "rows": [
+                {
+                    "at": "3:21",
+                    "top": "and",
+                    "paths": 3,
+                    "taken": 1,
+                    "decision": "k.py:3:21",
+                }
+            ],
             "taken": [],
             "passes": {},
             "covered": [],
@@ -124,7 +169,15 @@ def test_d3c9a101():
             "last": 1,
             "ways": 2,
             "calls": None,
-            "rows": [{"at": "1:09", "top": "ternary", "paths": 2, "taken": 1, "decision": "k.py:1:9"}],
+            "rows": [
+                {
+                    "at": "1:09",
+                    "top": "ternary",
+                    "paths": 2,
+                    "taken": 1,
+                    "decision": "k.py:1:9",
+                }
+            ],
         },
         "k.py:5:0": {
             "name": "Shop",
@@ -132,7 +185,15 @@ def test_d3c9a101():
             "last": 5,
             "ways": 2,
             "calls": None,
-            "rows": [{"at": "5:13", "top": "ternary", "paths": 2, "taken": 0, "decision": "k.py:5:13"}],
+            "rows": [
+                {
+                    "at": "5:13",
+                    "top": "ternary",
+                    "paths": 2,
+                    "taken": 0,
+                    "decision": "k.py:5:13",
+                }
+            ],
         },
     }
 
@@ -145,7 +206,13 @@ def test_d3c9a103():
     top = {"parent": None, "in": None, "on": None, "leaf": None, "gives": None}
     file = File.of("k.py", SHOP)
     tree = within_methods.tree({"k.py": file})
-    assert tree == {"k.py": {"2:0": {"3:21": top}, "1:0": {"1:9": top}, "5:0": {"5:13": top}}}
+    assert tree == {
+        "k.py": {
+            "2:0": {"3:21": top},
+            "1:0": {"1:9": top},
+            "5:0": {"5:13": top},
+        }
+    }
 
 
 def test_d3c9a102():
@@ -153,17 +220,18 @@ def test_d3c9a102():
     The write is no row. The return is a row that has no decision, and its
     taken is 1 when reached. Without reached, its taken is None, not
     known."""
-    source = (
-        "def ship(order):\n"
-        "    box = order.pack()\n"
-        "    return box\n"
-    )
+    source = "def ship(order):\n    box = order.pack()\n    return box\n"
     rows = [
-        [row["taken"] for row in _listed(source, {}, reached)["k.py:1:0"]["rows"]]
+        [
+            row["taken"]
+            for row in _listed(source, {}, reached)["k.py:1:0"]["rows"]
+        ]
         for reached in ({"k.py:3:4": untested(1)}, None)
     ]
     assert rows == [[1], [None]]
-    assert [row["decision"] for row in _listed(source, {}, {})["k.py:1:0"]["rows"]] == [None]
+    assert [
+        row["decision"] for row in _listed(source, {}, {})["k.py:1:0"]["rows"]
+    ] == [None]
 
 
 def test_d3c9a104():
@@ -175,14 +243,32 @@ def test_d3c9a104():
     stable dry_run both outcomes, neither with a count. The for is a fork,
     0 or 1+ items; the calls' 2+ passes witness its 1+ items path. Its ways
     are its possible paths."""
-    flow = _save_flow(loops=True)
     on = {"at": "2:04", "path": [False]}
-    none, some = {"at": "4:04", "path": ["0 items"]}, {"at": "4:04", "path": ["1+ items"]}
-    assert (flow["ways"], flow["covered"], flow["gaps"], flow["impossible"]) == (
+    none, some = (
+        {"at": "4:04", "path": ["0 items"]},
+        {"at": "4:04", "path": ["1+ items"]},
+    )
+    assert _save_listing(loops=True) == (
         3,
-        [{"way": [on, some, {"at": "6:04", "path": [True]}, {"at": "8:04"}], "tests": untested(2)}],
-        [[{"at": "2:04", "path": [True]}, {"at": "3:08"}], [on, none, {"at": "6:04", "path": [True]}, {"at": "8:04"}]],
-        [[on, loop, {"at": "6:04", "path": [False]}, {"at": "8:04"}] for loop in (none, some)],
+        [
+            {
+                "way": [
+                    on,
+                    some,
+                    {"at": "6:04", "path": [True]},
+                    {"at": "8:04"},
+                ],
+                "tests": untested(2),
+            }
+        ],
+        [
+            [{"at": "2:04", "path": [True]}, {"at": "3:08"}],
+            [on, none, {"at": "6:04", "path": [True]}, {"at": "8:04"}],
+        ],
+        [
+            [on, loop, {"at": "6:04", "path": [False]}, {"at": "8:04"}]
+            for loop in (none, some)
+        ],
     )
 
 
@@ -203,7 +289,10 @@ def test_d3c9a105():
     taken = (("k.py:2:16", (True, None)), ("k.py:2:4", (True,)), ("k.py:4:4",))
     counted = ({"k.py:1:0": untested(1)}, {"k.py:1:0": {taken: untested(1)}})
     paths = {
-        "k.py:2:4": [{"path": [True], "tests": untested(1)}, {"path": [False], "tests": untested(0)}],
+        "k.py:2:4": [
+            {"path": [True], "tests": untested(1)},
+            {"path": [False], "tests": untested(0)},
+        ],
         "k.py:2:16": [
             {"path": [True, None], "tests": untested(1)},
             {"path": [False, True], "tests": untested(0)},
@@ -213,16 +302,22 @@ def test_d3c9a105():
     files = {"k.py": file}
     flow = within_methods.of(files, paths, counted)["k.py:1:0"]
     assert flow["gaps"] == [
-        [{"at": "2:16", "path": [False, True]}, {"at": "2:04", "path": [True]}, {"at": "4:04"}],
-        [{"at": "2:16", "path": [False, False]}, {"at": "2:04", "path": [False]}, {"at": "4:04"}],
+        [
+            {"at": "2:16", "path": [False, True]},
+            {"at": "2:04", "path": [True]},
+            {"at": "4:04"},
+        ],
+        [
+            {"at": "2:16", "path": [False, False]},
+            {"at": "2:04", "path": [False]},
+            {"at": "4:04"},
+        ],
     ]
 
 
 # A small function beside one with 2**40 ways: forty ternaries in a row.
-HUGE = (
-    "def ok(a):\n"
-    "    return 1 if a else 0\n"
-    "def huge(c):\n" + "".join(f"    v{i} = 1 if c[{i}] else 0\n" for i in range(40))
+HUGE = "def ok(a):\n    return 1 if a else 0\ndef huge(c):\n" + "".join(
+    f"    v{i} = 1 if c[{i}] else 0\n" for i in range(40)
 )
 
 
@@ -233,7 +328,10 @@ def test_d3c9a110():
     previous = signal.signal(signal.SIGALRM, signal.default_int_handler)
     signal.alarm(5)
     try:
-        never = {decision: then_taken(0) for decision in manifest.decisions(HUGE, "k.py")}
+        never = {
+            decision: then_taken(0)
+            for decision in manifest.decisions(HUGE, "k.py")
+        }
         flows = _listed(HUGE, never, {})
     finally:
         signal.alarm(0)
@@ -252,7 +350,9 @@ def test_d3c9a120():
     counted = ({"k.py:2:0": untested(1)}, {"k.py:2:0": {taken: untested(1)}})
     files = {"k.py": file}
     flow = within_methods.of(files, {}, counted, loops=True)["k.py:2:0"]
-    assert flow["impossible_taken"] == [[{"at": "3:04", "path": ["0 items"]}, {"at": "5:04"}]]
+    assert flow["impossible_taken"] == [
+        [{"at": "3:04", "path": ["0 items"]}, {"at": "5:04"}]
+    ]
 
 
 def test_d3c9a121():
@@ -261,11 +361,15 @@ def test_d3c9a121():
     listed with loops as they are by default, off.
     With loops off the for is no fork: no way, covered, gap or impossible,
     steps at it, and the flow has one way fewer than with it a fork."""
-    flow = _save_flow()
     on = {"at": "2:04", "path": [False]}
-    assert (flow["ways"], flow["covered"], flow["gaps"], flow["impossible"]) == (
+    assert _save_listing() == (
         2,
-        [{"way": [on, {"at": "6:04", "path": [True]}, {"at": "8:04"}], "tests": untested(2)}],
+        [
+            {
+                "way": [on, {"at": "6:04", "path": [True]}, {"at": "8:04"}],
+                "tests": untested(2),
+            }
+        ],
         [[{"at": "2:04", "path": [True]}, {"at": "3:08"}]],
         [[on, {"at": "6:04", "path": [False]}, {"at": "8:04"}]],
     )
@@ -291,7 +395,10 @@ def test_d3c9a123():
     file = File.of("k.py", RESTOCK)
     files = {"k.py": file}
     counted = ({}, {})
-    never = [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(0)}]
+    never = [
+        {"path": [True], "tests": untested(0)},
+        {"path": [False], "tests": untested(0)},
+    ]
     paths = {"k.py:3:8": never, "k.py:5:8": never}
     flow = within_methods.of(files, paths, counted, max_paths=3)["k.py:1:0"]
     assert (flow["ways"], len(flow["gaps"])) == (3, 3)

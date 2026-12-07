@@ -21,7 +21,9 @@ def test_f2c67d03():
     way = (("src/model/flow.py:2:23", (True, True)),)
     ways_0 = {"src/model/flow.py:1:0": {way: Tally({PROMPT: 2})}}
     ways_1 = {"src/model/flow.py:1:0": {way: Tally({LATE: 1})}}
-    assert merge_ways([ways_0, ways_1]) == {"src/model/flow.py:1:0": {way: Tally({PROMPT: 2, LATE: 1})}}
+    assert merge_ways([ways_0, ways_1]) == {
+        "src/model/flow.py:1:0": {way: Tally({PROMPT: 2, LATE: 1})}
+    }
 
 
 def test_f2c67d02():
@@ -30,10 +32,23 @@ def test_f2c67d02():
     Each path's counts are added across the runs.
     A path in one run only keeps its count."""
     decision = "src/model/flow.py:2:11"
-    worker_0 = {decision: [{"path": [True, True], "tests": untested(1)}, {"path": [False, None], "tests": untested(0)}]}
-    worker_1 = {decision: [{"path": [True, True], "tests": untested(2)}, {"path": [False, None], "tests": untested(1)}]}
+    worker_0 = {
+        decision: [
+            {"path": [True, True], "tests": untested(1)},
+            {"path": [False, None], "tests": untested(0)},
+        ]
+    }
+    worker_1 = {
+        decision: [
+            {"path": [True, True], "tests": untested(2)},
+            {"path": [False, None], "tests": untested(1)},
+        ]
+    }
     assert merge_paths([worker_0, worker_1]) == {
-        decision: [{"path": [True, True], "tests": untested(3)}, {"path": [False, None], "tests": untested(1)}]
+        decision: [
+            {"path": [True, True], "tests": untested(3)},
+            {"path": [False, None], "tests": untested(1)},
+        ]
     }
 
 

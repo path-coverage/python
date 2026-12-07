@@ -7,6 +7,18 @@ MANIFEST = "test/test_manifest.py::test_5c1e9a1a"
 MONITOR = "test/test_monitor.py::test_d86a1f18"
 
 
+def _and_report(taken, reached):
+    """A report of flow.py's and, its path [True, True] taken by taken,
+    and its function reached by reached, each a tally or its listing."""
+    return {
+        "paths": {
+            "flow.py:2:23": {"taken": [{"path": [True, True], "tests": taken}]}
+        },
+        "reached": {"flow.py:1:0": reached},
+        "kinds": ["and"],
+    }
+
+
 def test_7c3e9101():
     """A tally counts each happening under the test that made it happen,
     and its total is the sum over its tests."""
@@ -31,7 +43,9 @@ def test_7c3e9103():
     """A tally holds only tests that made something happen: a count below
     1 is refused, naming the test, as an empty entry would claim a test
     took part that never did."""
-    with pytest.raises(ValueError, match=r"test/test_manifest.py::test_5c1e9a1a counted 0"):
+    with pytest.raises(
+        ValueError, match=r"test/test_manifest.py::test_5c1e9a1a counted 0"
+    ):
         Tally({MANIFEST: 0})
 
 
@@ -58,23 +72,26 @@ def test_7c3e9107():
     A report is made JSON by listing each of its tallies by key, wherever
     it is, and naming every key's test in its tests, gathered from those
     same tallies, so no test is named that no tally counts."""
-    report = {
-        "paths": {"flow.py:2:23": {"taken": [{"path": [True, True], "tests": Tally({MANIFEST: 2, NO_TEST: 1})}]}},
-        "reached": {"flow.py:1:0": Tally({MONITOR: 1})},
-        "kinds": ["and"],
-    }
+    report = _and_report(Tally({MANIFEST: 2, NO_TEST: 1}), Tally({MONITOR: 1}))
     assert tally.jsonable(report) == {
-        "paths": {"flow.py:2:23": {"taken": [{"path": [True, True], "tests": {"ebded4bbf7ae": 2, "9a8e6a205ed4": 1}}]}},
-        "reached": {"flow.py:1:0": {"8314e0658747": 1}},
-        "kinds": ["and"],
-        "tests": {"8314e0658747": MONITOR, "9a8e6a205ed4": NO_TEST, "ebded4bbf7ae": MANIFEST},
+        **_and_report(
+            {"ebded4bbf7ae": 2, "9a8e6a205ed4": 1}, {"8314e0658747": 1}
+        ),
+        "tests": {
+            "8314e0658747": MONITOR,
+            "9a8e6a205ed4": NO_TEST,
+            "ebded4bbf7ae": MANIFEST,
+        },
     }
 
 
 def test_7c3e9108():
     """A tally shows as it is built, so a failing assertion names each
     test and its count."""
-    assert repr(Tally({MANIFEST: 2})) == "Tally({'test/test_manifest.py::test_5c1e9a1a': 2})"
+    assert (
+        repr(Tally({MANIFEST: 2}))
+        == "Tally({'test/test_manifest.py::test_5c1e9a1a': 2})"
+    )
 
 
 def test_7c3e9106():
@@ -83,5 +100,8 @@ def test_7c3e9106():
     first = {"ebded4bbf7ae": MANIFEST}
     second = {"ebded4bbf7ae": MONITOR, "9a8e6a205ed4": NO_TEST}
     assert tally.joined([first, {"ebded4bbf7ae": MANIFEST}]) == first
-    with pytest.raises(ValueError, match=r"ebded4bbf7ae names both .*test_5c1e9a1a and .*test_d86a1f18"):
+    with pytest.raises(
+        ValueError,
+        match=r"ebded4bbf7ae names both .*test_5c1e9a1a and .*test_d86a1f18",
+    ):
         tally.joined([first, second])

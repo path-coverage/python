@@ -36,7 +36,17 @@ class File(NamedTuple):
         sha256 = hashlib.sha256(text.encode()).hexdigest()
         lines = scopes.code_lines(tree)
         evaluated_in = {name: lines[node] for name, node in nodes.items()}
-        return cls(path, text, tree, decisions, nodes, columns, disabled, sha256, evaluated_in)
+        return cls(
+            path,
+            text,
+            tree,
+            decisions,
+            nodes,
+            columns,
+            disabled,
+            sha256,
+            evaluated_in,
+        )
 
     @staticmethod
     def same_files(run, files, listed):
@@ -48,13 +58,17 @@ class File(NamedTuple):
         now = {path: file.sha256 for path, file in files.items()}
         differing = sorted({path for path, _ in now.items() ^ listed.items()})
         if differing:
-            raise ValueError(f"{run} measured other files: {', '.join(differing)}")
+            raise ValueError(
+                f"{run} measured other files: {', '.join(differing)}"
+            )
 
     def measured_by(self, lines):
         """The names of this File's decisions a cover keeping lines, its
         kept line numbers, measures: those whose code starts on one of
         them, as evaluated_in gives it."""
-        return {name for name, line in self.evaluated_in.items() if line in lines}
+        return {
+            name for name, line in self.evaluated_in.items() if line in lines
+        }
 
     def kept(self, keeping):
         """This File with only its decisions that keeping names, and only

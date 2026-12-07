@@ -23,14 +23,21 @@ def _measured(instrument, path, source, grammar):
     """The Evaluations of source, the file path grammar generated, measured
     by instrument, monitor's or rewrite's, and run on every combination,
     every way ended."""
-    return measured_run(instrument, source, functools.partial(_run_all, grammar=grammar), path)
+    return measured_run(
+        instrument, source, functools.partial(_run_all, grammar=grammar), path
+    )
 
 
 def _generated(seeds, held=False):
     """{path: (source, grammar)} of each function FunctionGrammar generates
     from seeds, each held or not."""
-    grammars = {f"generated_{seed}.py": FunctionGrammar(seed, held=held) for seed in seeds}
-    return {path: (grammar.source(), grammar) for path, grammar in grammars.items()}
+    grammars = {
+        f"generated_{seed}.py": FunctionGrammar(seed, held=held)
+        for seed in seeds
+    }
+    return {
+        path: (grammar.source(), grammar) for path, grammar in grammars.items()
+    }
 
 
 def test_e3f1a702():
@@ -56,11 +63,20 @@ def _assert_modes_agree(generated):
     as in monitoring mode: each decision's paths, each statement's runs,
     and each call's ways."""
     modes = [
-        {path: _measured(instrument, path, *each) for path, each in generated.items()}
+        {
+            path: _measured(instrument, path, *each)
+            for path, each in generated.items()
+        }
         for instrument in (monitor.instrument, rewrite.instrument)
     ]
     monitored, rewritten = (
-        {path: (each.decision_paths, each.reached, each.ways) for path, each in mode.items()} for mode in modes
+        {
+            path: (each.decision_paths, each.reached, each.ways)
+            for path, each in mode.items()
+        }
+        for mode in modes
     )
-    differing = sorted(path for path in generated if rewritten[path] != monitored[path])
+    differing = sorted(
+        path for path in generated if rewritten[path] != monitored[path]
+    )
     assert (differing, rewritten) == ([], monitored)

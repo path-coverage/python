@@ -21,12 +21,17 @@ EVENTS = MONITORING.events
 DISABLE = MONITORING.DISABLE
 
 # The events of each measured code object.
-LOCAL = EVENTS.BRANCH_LEFT | EVENTS.BRANCH_RIGHT | EVENTS.INSTRUCTION | EVENTS.PY_START | EVENTS.LINE
+LOCAL = (
+    EVENTS.BRANCH_LEFT
+    | EVENTS.BRANCH_RIGHT
+    | EVENTS.INSTRUCTION
+    | EVENTS.PY_START
+    | EVENTS.LINE
+)
 
 # The tool ids tried, in order, those Python names for a debugger, a
 # profiler or coverage last.
 TOOLS = (3, 4, 5, 2, 0, 1)
-
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +77,9 @@ def instrument(text, name, path, evaluations, compiler, kept):
     of record. The code is measured where kept, the line numbers measured,
     eg scopes.whole(text), logging on evaluations. The module must bind
     record as inserted_records.NAME."""
-    code, record, source = inserted_records.instrumented(text, name, path, evaluations, compiler, kept, "monitoring")
+    code, record, source = inserted_records.instrumented(
+        text, name, path, evaluations, compiler, kept, "monitoring"
+    )
     measure(code, source, evaluations)
     return code, record
 
@@ -88,10 +95,24 @@ def measure(code, source, evaluations):
     for each, table in code_map.tables(code, source).items():
         if (0 if each is code else each.co_firstlineno) not in source.kept:
             continue
-        left = {**table.left, **{alias: table.left[offset] for alias, offset in table.left_aliases.items()}}
-        right = {**table.right, **{alias: table.right[offset] for alias, offset in table.right_aliases.items()}}
+        left = {
+            **table.left,
+            **{
+                alias: table.left[offset]
+                for alias, offset in table.left_aliases.items()
+            },
+        }
+        right = {
+            **table.right,
+            **{
+                alias: table.right[offset]
+                for alias, offset in table.right_aliases.items()
+            },
+        }
         entry = None if table.entry is None else (Enter(table.entry),)
-        _measured[id(each)] = Measured(each, evaluations, left, right, dict(table.marks), entry)
+        _measured[id(each)] = Measured(
+            each, evaluations, left, right, dict(table.marks), entry
+        )
         MONITORING.set_local_events(_tool, each, LOCAL)
 
 

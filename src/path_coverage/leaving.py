@@ -8,7 +8,7 @@ WORDS = {ast.Return: "return", ast.Raise: "raise"}
 
 
 def word(statement):
-    """"return" or "raise" for a statement that leaves the function; None for
+    """ "return" or "raise" for a statement that leaves the function; None for
     any other, an if holding a return among them, as it leaves only when its
     predicate holds."""
     return WORDS.get(type(statement))

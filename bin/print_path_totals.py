@@ -26,26 +26,36 @@ Options:
   --check NAME  Make the check NAME, coverage or max-paths; repeatable
 
 Example:
-  PYTHONPATH=src python bin/print_path_totals.py --check coverage --check max-paths"""
+  PYTHONPATH=src python bin/print_path_totals.py \\
+      --check coverage --check max-paths"""
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# The report bin/test.sh writes, which every reader of the totals reads by default.
+# The report bin/test.sh writes, which every reader of the totals reads by
+# default.
 REPORT = ROOT / "reports" / "paths" / "path_coverage.json"
 
 
 def _missed_paths(report):
     """A line for each group of report with paths combined never taken."""
     groups = report["totals"].get("groups", {})
-    missed = {name: total["combined"][1] - total["combined"][0] for name, total in groups.items()}
-    return [f"{name}.paths.combined.missed: {count} is outside 0..0" for name, count in missed.items() if count]
+    missed = {
+        name: total["combined"][1] - total["combined"][0]
+        for name, total in groups.items()
+    }
+    return [
+        f"{name}.paths.combined.missed: {count} is outside 0..0"
+        for name, count in missed.items()
+        if count
+    ]
 
 
 def _over_max_paths(report):
     """A line for each function of report with more paths than its
     max_paths."""
     return [
-        f"{where} {flow['name']}() has {flow['ways']} paths, more than max_paths {report['max_paths']}"
+        f"{where} {flow['name']}() has {flow['ways']} paths,"
+        f" more than max_paths {report['max_paths']}"
         for where, flow in ways_totals.over(report).items()
     ]
 
@@ -59,7 +69,9 @@ def _named_checks(args):
     checks = []
     while args[:1] == ["--check"]:
         if len(args) < 2 or args[1] not in CHECKS:
-            raise SystemExit(f"--check needs one of {', '.join(CHECKS)}, not {args[1:2]}")
+            raise SystemExit(
+                f"--check needs one of {', '.join(CHECKS)}, not {args[1:2]}"
+            )
         checks.append(CHECKS[args[1]])
         args = args[2:]
     return checks, args

@@ -12,7 +12,9 @@ def instrument(text, name, path, evaluations, compiler, kept):
     on a kept line, kept the line numbers measured, compiled by compiler,
     logging on evaluations. The module must bind record as
     inserted_records.NAME."""
-    code, record, source = inserted_records.instrumented(text, name, path, evaluations, compiler, kept, "rewrite")
+    code, record, source = inserted_records.instrumented(
+        text, name, path, evaluations, compiler, kept, "rewrite"
+    )
     evaluations.loops.update(source.loops)
     evaluations.repeats.update(source.repeats)
     return code, record

@@ -40,7 +40,9 @@ def _partial(possible):
     partial = set()
     for path in possible:
         so_far = [None] * len(path)
-        for index in (index for index, outcome in enumerate(path) if outcome is not None):
+        for index in (
+            index for index, outcome in enumerate(path) if outcome is not None
+        ):
             partial.add(tuple(so_far))
             so_far[index] = path[index]
     return partial
@@ -104,7 +106,9 @@ class Evaluations:
         """Notes outcome of leaf index of shape's evaluation in frame. A leaf
         already noted starts a new evaluation, the one before it never
         completed, as one that raised."""
-        self._set(frame, shape, self._evaluation(frame, shape, index), index, outcome)
+        self._set(
+            frame, shape, self._evaluation(frame, shape, index), index, outcome
+        )
 
     def matched(self, frame, shape, pattern, earlier):
         """On a match's evaluation in frame, it notes its case's pattern,
@@ -163,7 +167,9 @@ class Evaluations:
         the id of one that has finished, and a new call always enters
         before anything else happens in it."""
         self._walked(frame)
-        self._walking[frame] = Walk(name, self.ways, self.loops, self.repeats, self.test)
+        self._walking[frame] = Walk(
+            name, self.ways, self.loops, self.repeats, self.test
+        )
         self.reach(name)
 
     def ran(self, frame, name):
@@ -245,13 +251,18 @@ class Evaluations:
         outcome, eg a lost one's None, raises KeyError."""
         counts = self.counts.get((shape.name, index))
         if counts is None:
-            counts = self.counts[(shape.name, index)] = {"truthy": Tally(), "falsy": Tally()}
+            counts = self.counts[(shape.name, index)] = {
+                "truthy": Tally(),
+                "falsy": Tally(),
+            }
         counts[_COUNTED[outcome]].add(self.test)
 
     def _taken(self, frame, shape, path):
         """Counts one more evaluation of shape taking path, a step of the
         way under way in frame."""
-        tally.add(self.decision_paths.setdefault(shape.name, {}), path, self.test)
+        tally.add(
+            self.decision_paths.setdefault(shape.name, {}), path, self.test
+        )
         self._step(frame, (shape.name, path))
 
 

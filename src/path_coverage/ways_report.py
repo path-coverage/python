@@ -16,7 +16,9 @@ def taken(walked):
     varies by platform, so the order that counted them means nothing.
     Example: {(("k.py:2:4", (True,)), ("k.py:4:8",)): t} gives
     [{"way": [{"at": "2:04", "path": [True]}, {"at": "4:08"}], "tests": t}]."""
-    listed = [{"way": way(each), "tests": counted} for each, counted in walked.items()]
+    listed = [
+        {"way": way(each), "tests": counted} for each, counted in walked.items()
+    ]
     return sorted(listed, key=lambda each: json.dumps(each["way"]))
 
 
@@ -52,7 +54,9 @@ def listed(ways):
 def unlisted(listed_ways, tests):
     """ways as Evaluations.ways has them, from listed_ways, as listed
     gives them in a JSON file whose tests are tests, {key: test id}."""
-    return {unit: _read(unit, each, tests) for unit, each in listed_ways.items()}
+    return {
+        unit: _read(unit, each, tests) for unit, each in listed_ways.items()
+    }
 
 
 def at(name):
@@ -66,18 +70,26 @@ def _read(unit, listed_ways, tests):
     """{way: Tally} of listed_ways, the unit named unit's, as the JSON
     report lists them, tests being its {key: test id}."""
     file = naming.path_of(unit)
-    return {tuple(_named(file, step) for step in each["way"]): tally.read(each["tests"], tests) for each in listed_ways}
+    return {
+        tuple(_named(file, step) for step in each["way"]): tally.read(
+            each["tests"], tests
+        )
+        for each in listed_ways
+    }
 
 
 def _step(step):
     """A step as the JSON report lists it: its row's at and, for a
-    decision's, or a loop's, its path. For a loop's, it also gives the distinct
-    ways that its passes took, ordered by their JSON text, as a set has no order."""
+    decision's, or a loop's, its path. For a loop's, it also gives the
+    distinct ways that its passes took, ordered by their JSON text, as a
+    set has no order."""
     if len(step) == 1:
         return {"at": at(step[0])}
     listed = {"at": at(step[0]), "path": list(step[1])}
     if len(step) == 3:
-        listed["passes"] = sorted((way(each) for each in step[2]), key=json.dumps)
+        listed["passes"] = sorted(
+            (way(each) for each in step[2]), key=json.dumps
+        )
     return listed
 
 
@@ -85,7 +97,14 @@ def _named(file, step):
     """A step of the JSON report, in file, as Evaluations.ways has it."""
     name = _name(file, step["at"])
     if "passes" in step:
-        return (name, tuple(step["path"]), frozenset(tuple(_named(file, each) for each in way) for way in step["passes"]))
+        return (
+            name,
+            tuple(step["path"]),
+            frozenset(
+                tuple(_named(file, each) for each in way)
+                for way in step["passes"]
+            ),
+        )
     elif "path" in step:
         return (name, tuple(step["path"]))
     else:

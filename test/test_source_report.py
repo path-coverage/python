@@ -1,5 +1,6 @@
 from path_coverage import decision_paths, manifest, source_report
 from path_coverage.source_file import File
+from schema_urls import SOURCE_SCHEMA
 from tallies import untested
 
 KATA = "def kata(id):\n    while ok(id) and new(id): break\n"
@@ -18,25 +19,54 @@ def test_5e2a9110():
     A line with no decision has its line too."""
     assert source_report.lines(KATA) == [
         {"text": "def kata(id):", "tokens": [[0, 3, "k"]]},
-        {"text": "    while ok(id) and new(id): break", "tokens": [[4, 9, "k"], [17, 20, "k"], [30, 35, "k"]]},
+        {
+            "text": "    while ok(id) and new(id): break",
+            "tokens": [[4, 9, "k"], [17, 20, "k"], [30, 35, "k"]],
+        },
     ]
 
 
 def test_5e2a9120():
     """Example: ok(id) and new(id).
-    A decision, as the source report has it: the lines that it spans and its fold's
-    rows, headed by its row's top, a column per path in the order that the JSON
-    report lists them. It has no counts, which the JSON report has."""
+    A decision, as the source report has it: the lines that it spans and its
+    fold's rows, headed by its row's top, a column per path in the order
+    that the JSON report lists them. It has no counts, which the JSON
+    report has."""
     decisions = manifest.decisions(KATA, "k.py")
-    assert source_report.decision(KATA, decisions, "k.py:2:17", PATHS, "and") == {
+    assert source_report.decision(
+        KATA, decisions, "k.py:2:17", PATHS, "and"
+    ) == {
         "span": [2, 2],
         "fold": [
-            {"kind": "decision", "branch": "", "label": {"text": "and", "tokens": [[0, 3, "k"]]},
-             "at": [2, 10, 2, 28], "else": None},
-            {"kind": "operand", "branch": "ths", "label": {"text": "ok(id)", "tokens": []},
-             "at": [2, 10, 2, 16], "cells": [["T", None, None], ["T", None, None], ["F", None, None]]},
-            {"kind": "operand", "branch": "lhs", "label": {"text": "new(id)", "tokens": []},
-             "at": [2, 21, 2, 28], "cells": [["T", None, None], ["F", None, None], ["", None, None]]},
+            {
+                "kind": "decision",
+                "branch": "",
+                "label": {"text": "and", "tokens": [[0, 3, "k"]]},
+                "at": [2, 10, 2, 28],
+                "else": None,
+            },
+            {
+                "kind": "operand",
+                "branch": "ths",
+                "label": {"text": "ok(id)", "tokens": []},
+                "at": [2, 10, 2, 16],
+                "cells": [
+                    ["T", None, None],
+                    ["T", None, None],
+                    ["F", None, None],
+                ],
+            },
+            {
+                "kind": "operand",
+                "branch": "lhs",
+                "label": {"text": "new(id)", "tokens": []},
+                "at": [2, 21, 2, 28],
+                "cells": [
+                    ["T", None, None],
+                    ["F", None, None],
+                    ["", None, None],
+                ],
+            },
         ],
     }
 
@@ -51,11 +81,16 @@ def test_5e2a9130():
     decisions = file.decisions
     files = {"k.py": file}
     flows = {
-        "k.py:1:0": {"rows": [{"decision": "k.py:2:17", "top": "and"}, {"decision": None, "top": "return"}]}
+        "k.py:1:0": {
+            "rows": [
+                {"decision": "k.py:2:17", "top": "and"},
+                {"decision": None, "top": "return"},
+            ]
+        }
     }
     groups = {"Katas": ["k*.py"], "Other": ["x.py"]}
     assert source_report.of(files, {"k.py:2:17": PATHS}, flows, groups) == {
-        "$schema": "https://path-coverage.github.io/schemas/v4/path_coverage.source.schema.json",
+        "$schema": SOURCE_SCHEMA,
         "schema": 1,
         "ignored": [],
         "groups": {"Katas": ["k.py"], "Other": []},
@@ -66,7 +101,11 @@ def test_5e2a9130():
         "files": {
             "k.py": {
                 "lines": source_report.lines(KATA),
-                "decisions": {"k.py:2:17": source_report.decision(KATA, decisions, "k.py:2:17", PATHS, "and")},
+                "decisions": {
+                    "k.py:2:17": source_report.decision(
+                        KATA, decisions, "k.py:2:17", PATHS, "and"
+                    )
+                },
             }
         },
     }
@@ -83,8 +122,13 @@ def _labels(source, kind):
     in source, the file k.py, as the source report gives them."""
     decisions = manifest.decisions(source, "k.py")
     [name] = decisions
-    paths = [{"path": path, "tests": untested(0)} for path in decision_paths.possible(decisions[name])]
-    fold = source_report.decision(source, decisions, name, paths, "return")["fold"]
+    paths = [
+        {"path": path, "tests": untested(0)}
+        for path in decision_paths.possible(decisions[name])
+    ]
+    fold = source_report.decision(source, decisions, name, paths, "return")[
+        "fold"
+    ]
     return [row["label"] for row in fold if row["kind"] == kind]
 
 
@@ -92,11 +136,25 @@ def test_5e2a9171():
     """Example: ship, an if on paid with an else, its row's top if/else.
     The fold's first row, the decision's own, is labelled by its row's
     top, not its operator, if, each keyword coloured as one."""
-    source = "def ship(paid):\n    if paid:\n        return 1\n    else:\n        return 0\n"
+    source = (
+        "def ship(paid):\n"
+        "    if paid:\n"
+        "        return 1\n"
+        "    else:\n"
+        "        return 0\n"
+    )
     decisions = manifest.decisions(source, "k.py")
-    paths = [{"path": path, "tests": untested(0)} for path in decision_paths.possible(decisions["k.py:2:4"])]
-    fold = source_report.decision(source, decisions, "k.py:2:4", paths, "if/else")["fold"]
-    assert fold[0]["label"] == {"text": "if/else", "tokens": [[0, 2, "k"], [3, 7, "k"]]}
+    paths = [
+        {"path": path, "tests": untested(0)}
+        for path in decision_paths.possible(decisions["k.py:2:4"])
+    ]
+    fold = source_report.decision(
+        source, decisions, "k.py:2:4", paths, "if/else"
+    )["fold"]
+    assert fold[0]["label"] == {
+        "text": "if/else",
+        "tokens": [[0, 2, "k"], [3, 7, "k"]],
+    }
 
 
 def test_5e2a9150():
@@ -104,7 +162,10 @@ def test_5e2a9150():
     The operand reads as one line, its line break and the indent after it
     one space, coloured as the file colours it: its comment, which alone
     would leave its bracket unclosed, is still a comment."""
-    labels = _labels("def ok(a, b, c):\n    return f(a,  # first\n             b) and c\n", "operand")
+    labels = _labels(
+        "def ok(a, b, c):\n    return f(a,  # first\n             b) and c\n",
+        "operand",
+    )
     assert labels[0] == {"text": "f(a,  # first b)", "tokens": [[6, 13, "c"]]}
 
 
@@ -112,13 +173,26 @@ def test_5e2a9160():
     """Example: return f(1, then 2) and c on the next line.
     Each number of the operand is coloured where the one line it reads as
     puts it."""
-    labels = _labels("def ok(c):\n    return f(1,\n             2) and c\n", "operand")
-    assert labels[0] == {"text": "f(1, 2)", "tokens": [[2, 3, "n"], [5, 6, "n"]]}
+    labels = _labels(
+        "def ok(c):\n    return f(1,\n             2) and c\n", "operand"
+    )
+    assert labels[0] == {
+        "text": "f(1, 2)",
+        "tokens": [[2, 3, "n"], [5, 6, "n"]],
+    }
 
 
 def test_5e2a9170():
     """Example: return c if a else f(1, then 2) on the next line.
     The else arm reads as one line, as an operand does, its numbers on
     both lines coloured, after its : coloured as an operator."""
-    labels = _labels("def ok(a, c):\n    return c if a else f(1,\n                         2)\n", "arm")
-    assert labels[1] == {"text": ": f(1, 2)", "tokens": [[0, 1, "o"], [4, 5, "n"], [7, 8, "n"]]}
+    labels = _labels(
+        "def ok(a, c):\n"
+        "    return c if a else f(1,\n"
+        "                         2)\n",
+        "arm",
+    )
+    assert labels[1] == {
+        "text": ": f(1, 2)",
+        "tokens": [[0, 1, "o"], [4, 5, "n"], [7, 8, "n"]],
+    }

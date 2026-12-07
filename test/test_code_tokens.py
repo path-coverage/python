@@ -4,13 +4,20 @@ from path_coverage import code_tokens
 def test_c0d7e301():
     """Example: a string over lines 1 to 3.
     A token over many lines is coloured on each line it reaches."""
-    assert code_tokens.of('x = """a\nb\nc"""\n') == {1: [[4, 8, "s"]], 2: [[0, 1, "s"]], 3: [[0, 4, "s"]]}
+    assert code_tokens.of('x = """a\nb\nc"""\n') == {
+        1: [[4, 8, "s"]],
+        2: [[0, 1, "s"]],
+        3: [[0, 4, "s"]],
+    }
 
 
 def test_c0d7e303():
     """Example: a string over lines 1 to 3, its line 2 empty.
     An empty line holds none of the string's characters, so has no range."""
-    assert code_tokens.of('x = """a\n\nc"""\n') == {1: [[4, 8, "s"]], 3: [[0, 4, "s"]]}
+    assert code_tokens.of('x = """a\n\nc"""\n') == {
+        1: [[4, 8, "s"]],
+        3: [[0, 4, "s"]],
+    }
 
 
 def test_c0d7e304():
@@ -18,7 +25,9 @@ def test_c0d7e304():
     An f-string's start and its text before {n} are tokens of their own,
     but touch and are both strings, so are coloured as one range; so are
     its text after {n} and its end."""
-    assert code_tokens.of('x = f"hi {n}!"\n') == {1: [[4, 9, "s"], [12, 14, "s"]]}
+    assert code_tokens.of('x = f"hi {n}!"\n') == {
+        1: [[4, 9, "s"], [12, 14, "s"]]
+    }
 
 
 def test_c0d7e305():
@@ -33,19 +42,29 @@ def test_c0d7e302():
     A label is coloured word by word, each keyword a keyword, as it is no
     code of the file. A ternary's arm's ? is an operator, the code after
     it coloured as its file colours it."""
-    assert [code_tokens.label_code("if/else"), code_tokens.label_code("elif")] == [
+    assert [
+        code_tokens.label_code("if/else"),
+        code_tokens.label_code("elif"),
+    ] == [
         {"text": "if/else", "tokens": [[0, 2, "k"], [3, 7, "k"]]},
         {"text": "elif", "tokens": [[0, 4, "k"]]},
     ]
-    arm = code_tokens.colours("x = 0 if a else n > 1\n").span([1, 16, 1, 21], "n > 1")
-    assert code_tokens.marked_code("?", arm) == {"text": "? n > 1", "tokens": [[0, 1, "o"], [6, 7, "n"]]}
+    arm = code_tokens.colours("x = 0 if a else n > 1\n").span(
+        [1, 16, 1, 21], "n > 1"
+    )
+    assert code_tokens.marked_code("?", arm) == {
+        "text": "? n > 1",
+        "tokens": [[0, 1, "o"], [6, 7, "n"]],
+    }
 
 
 def test_c0d7e307():
     """Example: rate = 2, then total = rate * count. Each line of the file
     is its text and its coloured tokens; a line with none has an empty
     list of them."""
-    assert code_tokens.colours("rate = 2\ntotal = rate * count\n").each_line() == [
+    assert code_tokens.colours(
+        "rate = 2\ntotal = rate * count\n"
+    ).each_line() == [
         {"text": "rate = 2", "tokens": [[7, 8, "n"]]},
         {"text": "total = rate * count", "tokens": []},
     ]
@@ -57,7 +76,10 @@ def test_c0d7e308():
     coloured token, and the 2 on its second is moved to where that one line
     puts it."""
     colours = code_tokens.colours("total = (rate\n         + 2)\n")
-    assert colours.span([1, 9, 2, 12], "rate\n         + 2") == {"text": "rate + 2", "tokens": [[7, 8, "n"]]}
+    assert colours.span([1, 9, 2, 12], "rate\n         + 2") == {
+        "text": "rate + 2",
+        "tokens": [[7, 8, "n"]],
+    }
 
 
 def test_c0d7e309():
@@ -65,7 +87,10 @@ def test_c0d7e309():
     comment starts, so it has none of the comment's colour, not even an
     empty range of it."""
     colours = code_tokens.colours("ok = ready#checked\n")
-    assert colours.span([1, 5, 1, 10], "ready") == {"text": "ready", "tokens": []}
+    assert colours.span([1, 5, 1, 10], "ready") == {
+        "text": "ready",
+        "tokens": [],
+    }
 
 
 def test_c0d7e30a():

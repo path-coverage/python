@@ -27,7 +27,10 @@ class Chain:
                 way
                 for outcomes, value in ways
                 for way in (
-                    [({**outcomes, **more}, after) for more, after in decision_paths.walk(operand)]
+                    [
+                        ({**outcomes, **more}, after)
+                        for more, after in decision_paths.walk(operand)
+                    ]
                     if value == goes_on
                     else [(outcomes, value)]
                 )

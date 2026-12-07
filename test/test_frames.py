@@ -50,18 +50,32 @@ def _through_extra_frames(monkeypatch):
     frame further from what calls it, sys.monitoring's callbacks included,
     until the with-block ends."""
     for name in MONITOR_FUNCTIONS:
-        monkeypatch.setattr(monitor, name, _passed_through(getattr(monitor, name)))
-    monkeypatch.setattr(monitor.Measured, "noted", _passed_through(monitor.Measured.noted))
-    monkeypatch.setattr(inserted_records, "_key", _passed_through(inserted_records._key))
-    monkeypatch.setattr(inserted_records.Recorder, "record", _passed_through(inserted_records.Recorder.record))
+        monkeypatch.setattr(
+            monitor, name, _passed_through(getattr(monitor, name))
+        )
+    monkeypatch.setattr(
+        monitor.Measured, "noted", _passed_through(monitor.Measured.noted)
+    )
+    monkeypatch.setattr(
+        inserted_records, "_key", _passed_through(inserted_records._key)
+    )
+    monkeypatch.setattr(
+        inserted_records.Recorder,
+        "record",
+        _passed_through(inserted_records.Recorder.record),
+    )
     for event, name in CALLBACKS.items():
-        monitor.MONITORING.register_callback(monitor._tool, event, getattr(monitor, name))
+        monitor.MONITORING.register_callback(
+            monitor._tool, event, getattr(monitor, name)
+        )
     try:
         yield
     finally:
         monkeypatch.undo()
         for event, name in CALLBACKS.items():
-            monitor.MONITORING.register_callback(monitor._tool, event, getattr(monitor, name))
+            monitor.MONITORING.register_callback(
+                monitor._tool, event, getattr(monitor, name)
+            )
 
 
 def _shop_report(root, events):
@@ -70,12 +84,26 @@ def _shop_report(root, events):
     (root / "src").mkdir(parents=True)
     (root / "src" / "shop.py").write_text(SHOP)
     exits = []
-    path_coverage.start(root=root, cover=["src/**/*.py"], coverage_dir=root / "report", report=(), events=events, on_exit=exits.append)
+    path_coverage.start(
+        root=root,
+        cover=["src/**/*.py"],
+        coverage_dir=root / "report",
+        report=(),
+        events=events,
+        on_exit=exits.append,
+    )
     sys.path.insert(0, str(root / "src"))
     try:
         shop = __import__("shop")
-        paid, unpaid_big = SimpleNamespace(paid=True, big=False), SimpleNamespace(paid=False, big=True)
-        assert [shop.fee(True, [paid]), shop.fee(False, [unpaid_big]), shop.fee(True, [unpaid_big, paid])] == [5, 10, 5]
+        paid, unpaid_big = (
+            SimpleNamespace(paid=True, big=False),
+            SimpleNamespace(paid=False, big=True),
+        )
+        assert [
+            shop.fee(True, [paid]),
+            shop.fee(False, [unpaid_big]),
+            shop.fee(True, [unpaid_big, paid]),
+        ] == [5, 10, 5]
     finally:
         sys.path.remove(str(root / "src"))
         sys.modules.pop("shop", None)
@@ -108,7 +136,9 @@ def test_9e3b5c04():
 def test_9e3b5c02():
     """No frame up the stack running any of the codes given is refused,
     so an event is never logged under the wrong frame's key."""
-    with pytest.raises(LookupError, match=r"no frame runs any of 1 code objects"):
+    with pytest.raises(
+        LookupError, match=r"no frame runs any of 1 code objects"
+    ):
         running({id(SHOP)})
 
 

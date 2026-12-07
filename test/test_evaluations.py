@@ -18,8 +18,14 @@ from path_coverage.evaluations import (
     Unmatched,
 )
 from path_coverage.tally import NO_TEST, Tally
-from sources import DRAIN, KIND, SIZE, TOTAL
+from sources import DRAIN, DRAIN_LOOPS, KIND, SIZE, TOTAL
 from tallies import untested
+
+
+def _one_pass(loop, decision, outcome):
+    """The step of the loop named loop that made one pass, its way the
+    one-leaf decision named decision with outcome."""
+    return (loop, ("1 item",), frozenset({((decision, (outcome,)),)}))
 
 
 def _shape(source, decision):
@@ -37,7 +43,17 @@ def _run(evaluations, *events):
     return evaluations
 
 
-TRAILS = "def is_new(trail_id, trails):\n    while ok(trail_id) and new(trail_id): break\n"
+def _ended(evaluations, *events):
+    """_run's evaluations, of events, then closed, as at the run's end, so
+    every way under way is counted."""
+    _run(evaluations, *events).close()
+    return evaluations
+
+
+TRAILS = (
+    "def is_new(trail_id, trails):\n"
+    "    while ok(trail_id) and new(trail_id): break\n"
+)
 
 
 def test_3c9e5101():
@@ -52,7 +68,9 @@ def test_3c9e5101():
         (7, (Outcome(shape, 1, False),)),
         (7, (Outcome(shape, 0, False),)),
     )
-    assert ran.decision_paths == {"k.py:2:23": {(True, False): untested(1), (False, None): untested(1)}}
+    assert ran.decision_paths == {
+        "k.py:2:23": {(True, False): untested(1), (False, None): untested(1)}
+    }
     assert ran.counts == {
         ("k.py:2:23", 0): {"truthy": untested(1), "falsy": untested(1)},
         ("k.py:2:23", 1): {"truthy": untested(0), "falsy": untested(1)},
@@ -71,7 +89,9 @@ def test_3c9e5102():
         (2, (Outcome(shape, 1, True),)),
         (1, (Outcome(shape, 1, False),)),
     )
-    assert ran.decision_paths == {"k.py:2:23": {(True, True): untested(1), (True, False): untested(1)}}
+    assert ran.decision_paths == {
+        "k.py:2:23": {(True, True): untested(1), (True, False): untested(1)}
+    }
 
 
 def test_3c9e5103():
@@ -86,7 +106,9 @@ def test_3c9e5103():
         (3, (Outcome(shape, 0, False),)),
     )
     assert ran.decision_paths == {"k.py:2:23": {(False, None): untested(1)}}
-    assert ran.counts == {("k.py:2:23", 0): {"truthy": untested(1), "falsy": untested(1)}}
+    assert ran.counts == {
+        ("k.py:2:23", 0): {"truthy": untested(1), "falsy": untested(1)}
+    }
 
 
 def test_3c9e5104():
@@ -94,15 +116,22 @@ def test_3c9e5104():
     around it counts it; then member false.
     The last operand's outcome, from its call, completes the evaluation
     its branch began."""
-    shape = _shape("def f(member, vip):\n    while member and vip: break\n", "k.py:2:17")
+    shape = _shape(
+        "def f(member, vip):\n    while member and vip: break\n", "k.py:2:17"
+    )
     ran = _run(
         Evaluations(),
         (5, (Outcome(shape, 0, True),)),
         (5, (Outcome(shape, 1, False),)),
         (5, (Outcome(shape, 0, False),)),
     )
-    assert ran.decision_paths == {"k.py:2:17": {(True, False): untested(1), (False, None): untested(1)}}
-    assert ran.counts[("k.py:2:17", 1)] == {"truthy": untested(0), "falsy": untested(1)}
+    assert ran.decision_paths == {
+        "k.py:2:17": {(True, False): untested(1), (False, None): untested(1)}
+    }
+    assert ran.counts[("k.py:2:17", 1)] == {
+        "truthy": untested(0),
+        "falsy": untested(1),
+    }
 
 
 def test_3c9e5107():
@@ -119,10 +148,19 @@ def test_3c9e5107():
         (8, (Matched(shape, 0, ()),)),
     )
     assert ran.decision_paths == {
-        "k.py:2:4": {(False, False, True, False, True): untested(1), (True, None, None, None, None): untested(1)}
+        "k.py:2:4": {
+            (False, False, True, False, True): untested(1),
+            (True, None, None, None, None): untested(1),
+        }
     }
-    assert ran.counts[("k.py:2:4", 2)] == {"truthy": untested(1), "falsy": untested(0)}
-    assert ran.counts[("k.py:2:4", 1)] == {"truthy": untested(0), "falsy": untested(1)}
+    assert ran.counts[("k.py:2:4", 2)] == {
+        "truthy": untested(1),
+        "falsy": untested(0),
+    }
+    assert ran.counts[("k.py:2:4", 1)] == {
+        "truthy": untested(0),
+        "falsy": untested(1),
+    }
 
 
 def test_3c9e5108():
@@ -147,7 +185,11 @@ def test_3c9e5108():
         (9, (Unmatched(shape, (0, 2)),)),
     )
     assert ran.decision_paths == {
-        "k.py:2:4": {(False, None, False): untested(1), (True, False, False): untested(1), (False, None, True): untested(1)}
+        "k.py:2:4": {
+            (False, None, False): untested(1),
+            (True, False, False): untested(1),
+            (False, None, True): untested(1),
+        }
     }
 
 
@@ -170,7 +212,12 @@ def test_3c9e5109():
         (4, (Begin(shape),)),
         (4, (End(shape),)),
     )
-    assert ran.decision_paths == {"k.py:2:11": {("2+ items", True): untested(1), ("0 items", None): untested(1)}}
+    assert ran.decision_paths == {
+        "k.py:2:11": {
+            ("2+ items", True): untested(1),
+            ("0 items", None): untested(1),
+        }
+    }
     assert ran.counts == {
         ("k.py:2:11", 0): {"truthy": untested(1), "falsy": untested(1)},
         ("k.py:2:11", 1): {"truthy": untested(1), "falsy": untested(1)},
@@ -185,15 +232,36 @@ def test_3c9e5114():
     shape = _shape(LATE, "k.py:2:11")
     evaluations = Evaluations()
     evaluations.loops.update({"k.py:2:11": ()})
-    _run(
+    _ended(
         evaluations,
-        ((5, 1), (Enter("k.py:1:0"), Begin(shape), Item(shape), Answer(shape, False), End(shape))),
+        (
+            (5, 1),
+            (
+                Enter("k.py:1:0"),
+                Begin(shape),
+                Item(shape),
+                Answer(shape, False),
+                End(shape),
+            ),
+        ),
         ((6, 1), (Enter("k.py:1:0"), Begin(shape))),
-        ((6, 1), (Item(shape), Answer(shape, False), Item(shape), Answer(shape, False))),
+        (
+            (6, 1),
+            (
+                Item(shape),
+                Answer(shape, False),
+                Item(shape),
+                Answer(shape, False),
+            ),
+        ),
         ((6, 1), (Item(shape), Answer(shape, True), End(shape))),
     )
-    evaluations.close()
-    assert evaluations.decision_paths == {"k.py:2:11": {("1 item", False): untested(1), ("2+ items", True): untested(1)}}
+    assert evaluations.decision_paths == {
+        "k.py:2:11": {
+            ("1 item", False): untested(1),
+            ("2+ items", True): untested(1),
+        }
+    }
     assert evaluations.counts == {
         ("k.py:2:11", 0): {"truthy": untested(2), "falsy": Tally()},
         ("k.py:2:11", 1): {"truthy": untested(1), "falsy": untested(3)},
@@ -209,7 +277,9 @@ def test_3c9e5114():
 def test_3c9e510a():
     """Example: ship's return reached twice
     reached holds each statement's runs; one never reached has none."""
-    ran = _run(Evaluations(), (2, (Reach("k.py:3:4"),)), (2, (Reach("k.py:3:4"),)))
+    ran = _run(
+        Evaluations(), (2, (Reach("k.py:3:4"),)), (2, (Reach("k.py:3:4"),))
+    )
     assert ran.reached == {"k.py:3:4": untested(2)}
 
 
@@ -230,8 +300,13 @@ def test_3c9e5113():
     evaluations.note(6, (Enter("k.py:1:0"), Reach("k.py:3:4")))
     evaluations.switch(NO_TEST)
     assert evaluations.log == []
-    assert evaluations.reached == {"k.py:1:0": Tally({rush: 1, post: 2}), "k.py:3:4": Tally({rush: 1, post: 2})}
-    assert evaluations.ways == {"k.py:1:0": {(("k.py:3:4",),): Tally({rush: 1, post: 2})}}
+    assert evaluations.reached == {
+        "k.py:1:0": Tally({rush: 1, post: 2}),
+        "k.py:3:4": Tally({rush: 1, post: 2}),
+    }
+    assert evaluations.ways == {
+        "k.py:1:0": {(("k.py:3:4",),): Tally({rush: 1, post: 2})}
+    }
 
 
 def test_3c9e5116():
@@ -252,7 +327,9 @@ def test_3c9e510c():
     shape = _shape(TRAILS, "k.py:2:23")
     ran = _run(Evaluations(), (6, (Outcome(shape, 1, True),)))
     assert ran.decision_paths == {}
-    assert ran.counts == {("k.py:2:23", 1): {"truthy": untested(1), "falsy": untested(0)}}
+    assert ran.counts == {
+        ("k.py:2:23", 1): {"truthy": untested(1), "falsy": untested(0)}
+    }
 
 
 def test_3c9e510b():
@@ -265,7 +342,9 @@ def test_3c9e510b():
     assert evaluations.log == [(1, (Outcome(shape, 0, True),))]
     evaluations.note(1, (Outcome(shape, 1, True),))
     assert evaluations.log == []
-    assert evaluations.decision_paths == {"k.py:2:23": {(True, True): untested(1)}}
+    assert evaluations.decision_paths == {
+        "k.py:2:23": {(True, True): untested(1)}
+    }
 
 
 # Where each of TOTAL's rows runs: the loops holding it, outermost first.
@@ -283,7 +362,11 @@ def _looped(source, decision, loops):
 
 def _paid(shape, *paid):
     """The events of one pass of total's for per order, paid or not."""
-    return [event for each in paid for event in ((1, (Pass("k.py:3:4"),)), (1, (Outcome(shape, 0, each),)))]
+    return [
+        event
+        for each in paid
+        for event in ((1, (Pass("k.py:3:4"),)), (1, (Outcome(shape, 0, each),)))
+    ]
 
 
 def test_3c9e510d():
@@ -298,17 +381,31 @@ def test_3c9e510d():
     for orders in ((True, False, True), (True,), ()):
         evaluations.log.append((1, (Enter("k.py:1:0"),)))
         evaluations.log.extend(_paid(shape, *orders))
-        evaluations.log += [(1, (Exhausted("k.py:3:4"),)), (1, (Reach("k.py:6:4"),))]
+        evaluations.log += [
+            (1, (Exhausted("k.py:3:4"),)),
+            (1, (Reach("k.py:6:4"),)),
+        ]
     evaluations.flush()
     evaluations.close()
     paid, unpaid = (("k.py:4:8", (True,)),), (("k.py:4:8", (False,)),)
     assert evaluations.ways == {
         "k.py:1:0": {
-            (("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})), ("k.py:6:4",)): untested(1),
-            (("k.py:3:4", ("1 item",), frozenset({paid})), ("k.py:6:4",)): untested(1),
-            (("k.py:3:4", ("0 items",), frozenset()), ("k.py:6:4",)): untested(1),
+            (
+                ("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})),
+                ("k.py:6:4",),
+            ): untested(1),
+            (
+                ("k.py:3:4", ("1 item",), frozenset({paid})),
+                ("k.py:6:4",),
+            ): untested(1),
+            (("k.py:3:4", ("0 items",), frozenset()), ("k.py:6:4",)): untested(
+                1
+            ),
         },
-        "k.py:3:4": {(("k.py:4:8", (True,)),): untested(3), (("k.py:4:8", (False,)),): untested(1)},
+        "k.py:3:4": {
+            (("k.py:4:8", (True,)),): untested(3),
+            (("k.py:4:8", (False,)),): untested(1),
+        },
     }
 
 
@@ -342,7 +439,7 @@ def test_3c9e5115():
     low, full = _shape(RESTOCK, "k.py:4:12"), _shape(RESTOCK, "k.py:6:8")
     evaluations = Evaluations()
     evaluations.loops.update(loops)
-    _run(
+    _ended(
         evaluations,
         (1, (Enter("k.py:1:0"),)),
         (1, (Pass("k.py:2:4"),)),
@@ -352,11 +449,18 @@ def test_3c9e5115():
         (1, (Exhausted("k.py:2:4"),)),
         (1, (Reach("k.py:8:4"),)),
     )
-    evaluations.close()
     ordered = (("k.py:4:12", (True,)),)
-    shelf = (("k.py:3:8", ("1 item",), frozenset({ordered})), ("k.py:6:8", (True,)))
+    shelf = (
+        ("k.py:3:8", ("1 item",), frozenset({ordered})),
+        ("k.py:6:8", (True,)),
+    )
     assert evaluations.ways == {
-        "k.py:1:0": {(("k.py:2:4", ("1 item",), frozenset({shelf})), ("k.py:8:4",)): untested(1)},
+        "k.py:1:0": {
+            (
+                ("k.py:2:4", ("1 item",), frozenset({shelf})),
+                ("k.py:8:4",),
+            ): untested(1)
+        },
         "k.py:2:4": {shelf: untested(1)},
         "k.py:3:8": {ordered: untested(1)},
     }
@@ -372,7 +476,12 @@ FIRST_LATE = (
 
 # Where each of FIRST_LATE's rows runs: the loops holding it, outermost
 # first.
-FIRST_LATE_LOOPS = {"k.py:2:4": (), "k.py:3:8": ("k.py:2:4",), "k.py:4:12": ("k.py:2:4",), "k.py:5:4": ()}
+FIRST_LATE_LOOPS = {
+    "k.py:2:4": (),
+    "k.py:3:8": ("k.py:2:4",),
+    "k.py:4:12": ("k.py:2:4",),
+    "k.py:5:4": (),
+}
 
 
 def test_3c9e510e():
@@ -381,7 +490,7 @@ def test_3c9e510e():
     A loop left by a return, no Exhausted seen, ends with its call: its
     last pass is counted, and the call's way holds it."""
     shape, evaluations = _looped(FIRST_LATE, "k.py:3:8", FIRST_LATE_LOOPS)
-    _run(
+    _ended(
         evaluations,
         (2, (Enter("k.py:1:0"),)),
         (2, (Pass("k.py:2:4"),)),
@@ -395,12 +504,19 @@ def test_3c9e510e():
         (2, (Exhausted("k.py:2:4"),)),
         (2, (Reach("k.py:5:4"),)),
     )
-    evaluations.close()
-    prompt, late = (("k.py:3:8", (False,)),), (("k.py:3:8", (True,)), ("k.py:4:12",))
+    prompt, late = (
+        (("k.py:3:8", (False,)),),
+        (("k.py:3:8", (True,)), ("k.py:4:12",)),
+    )
     assert evaluations.ways == {
         "k.py:1:0": {
-            (("k.py:2:4", ("2+ items",), frozenset({prompt, late})),): untested(1),
-            (("k.py:2:4", ("1 item",), frozenset({prompt})), ("k.py:5:4",)): untested(1),
+            (("k.py:2:4", ("2+ items",), frozenset({prompt, late})),): untested(
+                1
+            ),
+            (
+                ("k.py:2:4", ("1 item",), frozenset({prompt})),
+                ("k.py:5:4",),
+            ): untested(1),
         },
         "k.py:2:4": {
             (("k.py:3:8", (False,)),): untested(2),
@@ -427,8 +543,15 @@ def test_3c9e5110():
     outside both ran between them: each holds its own pass's way."""
     late, big = _shape(AUDIT, "k.py:3:8"), _shape(AUDIT, "k.py:6:8")
     evaluations = Evaluations()
-    evaluations.loops.update({"k.py:2:4": (), "k.py:3:8": ("k.py:2:4",), "k.py:5:4": (), "k.py:6:8": ("k.py:5:4",)})
-    _run(
+    evaluations.loops.update(
+        {
+            "k.py:2:4": (),
+            "k.py:3:8": ("k.py:2:4",),
+            "k.py:5:4": (),
+            "k.py:6:8": ("k.py:5:4",),
+        }
+    )
+    _ended(
         evaluations,
         (4, (Enter("k.py:1:0"),)),
         (4, (Pass("k.py:2:4"),)),
@@ -437,12 +560,11 @@ def test_3c9e5110():
         (4, (Outcome(big, 0, False),)),
         (4, (Exhausted("k.py:5:4"),)),
     )
-    evaluations.close()
     assert evaluations.ways == {
         "k.py:1:0": {
             (
-                ("k.py:2:4", ("1 item",), frozenset({(("k.py:3:8", (True,)),)})),
-                ("k.py:5:4", ("1 item",), frozenset({(("k.py:6:8", (False,)),)})),
+                _one_pass("k.py:2:4", "k.py:3:8", True),
+                _one_pass("k.py:5:4", "k.py:6:8", False),
             ): untested(1)
         },
         "k.py:2:4": {(("k.py:3:8", (True,)),): untested(1)},
@@ -467,9 +589,9 @@ def test_3c9e5112():
     counted. The loop steps the way as its passes end, as a for does."""
     test, popped = _shape(DRAIN, "k.py:3:16"), _shape(DRAIN, "k.py:4:8")
     evaluations = Evaluations()
-    evaluations.loops.update({"k.py:3:16": (), "k.py:4:8": ("k.py:3:4",), "k.py:6:4": (), "k.py:3:4": ()})
+    evaluations.loops.update(DRAIN_LOOPS)
     evaluations.repeats.update({"k.py:3:16": "k.py:3:4"})
-    _run(
+    _ended(
         evaluations,
         (1, (Enter("k.py:1:0"),)),
         (1, (Outcome(test, 0, True), Outcome(test, 1, True))),
@@ -479,13 +601,21 @@ def test_3c9e5112():
         (1, (Exhausted("k.py:3:4"),)),
         (1, (Reach("k.py:6:4"),)),
     )
-    evaluations.close()
     pass_way = (("k.py:4:8", (True,)),)
     assert evaluations.ways == {
-        "k.py:1:0": {(("k.py:3:16", (True, True)), ("k.py:3:4", ("1 item",), frozenset({pass_way})), ("k.py:6:4",)): untested(1)},
+        "k.py:1:0": {
+            (
+                ("k.py:3:16", (True, True)),
+                ("k.py:3:4", ("1 item",), frozenset({pass_way})),
+                ("k.py:6:4",),
+            ): untested(1)
+        },
         "k.py:3:4": {pass_way: untested(1)},
     }
-    assert evaluations.decision_paths["k.py:3:16"] == {(True, True): untested(1), (False, None): untested(1)}
+    assert evaluations.decision_paths["k.py:3:16"] == {
+        (True, True): untested(1),
+        (False, None): untested(1),
+    }
 
 
 def test_3c9e5111():
@@ -497,15 +627,16 @@ def test_3c9e5111():
     within, part = _shape(SPANS, "k.py:2:31"), _shape(SPANS, "k.py:5:20")
     evaluations = Evaluations()
     evaluations.loops.update({"k.py:2:31": (), "k.py:5:20": ()})
-    _run(
+    _ended(
         evaluations,
         ((6, 1), (Enter("k.py:1:0"),)),
         ((6, 1), (Outcome(within, 0, False),)),
         ((6, 2), (Outcome(part, 0, True),)),
         ((6, 2), (Outcome(part, 0, False),)),
     )
-    evaluations.close()
-    assert evaluations.ways == {"k.py:1:0": {(("k.py:2:31", (False, None)),): untested(1)}}
+    assert evaluations.ways == {
+        "k.py:1:0": {(("k.py:2:31", (False, None)),): untested(1)}
+    }
 
 
 def test_3c9e510f():
@@ -514,15 +645,19 @@ def test_3c9e510f():
     A loop left by a break, no Exhausted seen, ends at the next row
     outside it, which follows it on the call's way."""
     shape, evaluations = _looped(FIRST_LATE, "k.py:3:8", FIRST_LATE_LOOPS)
-    _run(
+    _ended(
         evaluations,
         (3, (Enter("k.py:1:0"),)),
         (3, (Pass("k.py:2:4"),)),
         (3, (Outcome(shape, 0, True),)),
         (3, (Reach("k.py:5:4"),)),
     )
-    evaluations.close()
     assert evaluations.ways == {
-        "k.py:1:0": {(("k.py:2:4", ("1 item",), frozenset({(("k.py:3:8", (True,)),)})), ("k.py:5:4",)): untested(1)},
+        "k.py:1:0": {
+            (
+                _one_pass("k.py:2:4", "k.py:3:8", True),
+                ("k.py:5:4",),
+            ): untested(1)
+        },
         "k.py:2:4": {(("k.py:3:8", (True,)),): untested(1)},
     }

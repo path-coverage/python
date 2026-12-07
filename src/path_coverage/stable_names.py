@@ -15,13 +15,16 @@ def of(function, leaves):
     a stable name, flipped for a not. Example: in def f(a): if not a: ...,
     the span of not a gives ("a", True)."""
     reading = _reading(function, leaves)
-    uses = [node.id for node in ast.walk(function) if isinstance(node, ast.Name)]
+    uses = [
+        node.id for node in ast.walk(function) if isinstance(node, ast.Name)
+    ]
     read_by_leaves = [name for name, _ in reading.values()]
     parameters = _parameters(function)
     return {
         at: read
         for at, read in reading.items()
-        if read[0] in parameters and uses.count(read[0]) == read_by_leaves.count(read[0])
+        if read[0] in parameters
+        and uses.count(read[0]) == read_by_leaves.count(read[0])
     }
 
 
@@ -29,14 +32,22 @@ def _reading(function, leaves):
     """{leaf span: (name, flipped)} of each of leaves that is a name, or not
     a name, as _read reads them. leaves are spans in function, its def's
     node."""
-    nodes = {span(node): node for node in ast.walk(function) if hasattr(node, "end_col_offset")}
+    nodes = {
+        span(node): node
+        for node in ast.walk(function)
+        if hasattr(node, "end_col_offset")
+    }
     reading = {at: _read(nodes.get(at)) for at in set(leaves)}
     return {at: read for at, read in reading.items() if read}
 
 
 def _parameters(function):
     """The names of the parameters of function, a def's node."""
-    return {each.arg for each in ast.walk(function.args) if isinstance(each, ast.arg)}
+    return {
+        each.arg
+        for each in ast.walk(function.args)
+        if isinstance(each, ast.arg)
+    }
 
 
 def _read(node):
@@ -44,7 +55,11 @@ def _read(node):
     any other node."""
     if isinstance(node, ast.Name):
         return (node.id, False)
-    elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not) and isinstance(node.operand, ast.Name):
+    elif (
+        isinstance(node, ast.UnaryOp)
+        and isinstance(node.op, ast.Not)
+        and isinstance(node.operand, ast.Name)
+    ):
         return (node.operand.id, True)
     else:
         return None
