@@ -1458,6 +1458,24 @@ RAISING = {
         "    except Boom:\n"
         "        return c\n"
     ),
+    "an or decided, then its untested last operand raises": (
+        "    try:\n"
+        "        return b or go(c)\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "an and inside an or decided, then the or's untested last operand raises": (
+        "    try:\n"
+        "        return (a and b) or go(c)\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
+    "a conditional expression's arm, an or, raises in its untested last operand": (
+        "    try:\n"
+        "        return (b or go(c)) if a else 1\n"
+        "    except Boom:\n"
+        "        return 0\n"
+    ),
     "an assert, which takes no step, raises": (
         "    try:\n"
         "        assert go(a) or True\n"

@@ -159,6 +159,35 @@ def _build(file, loop_forks):
     )
 
 
+# The value of each of an and's and an or's operands that leaves the whole
+# undecided, so the next operand runs.
+_UNDECIDING = {"and": True, "or": False}
+
+
+def _choices(node, condition):
+    """(node, its Condition) of each and or or that the decision of
+    condition, its node node, holds whole: the decision itself, or a
+    conditional expression's arm folded into it."""
+    if isinstance(node, ast.BoolOp):
+        yield node, condition
+    if isinstance(node, ast.IfExp):
+        for arm, written in zip(condition.operands[1:], (node.body, node.orelse)):
+            if arm.body is not None:
+                yield written, arm.body
+
+
+def _undecided(held, condition, path):
+    """Whether path, one of condition's, runs every operand of held, an
+    and or an or in condition, and leaves it undecided, as _UNDECIDING
+    says."""
+    if held.operator not in _UNDECIDING:
+        return False
+    mine = {id(leaf) for leaf in held.leaves()}
+    reached = tuple(outcome for leaf, outcome in zip(condition.leaves(), path) if id(leaf) in mine)
+    values = [value for outcomes, value in decision_paths.walk(held) if tuple(outcomes.get(id(leaf)) for leaf in held.leaves()) == reached]
+    return values == [_UNDECIDING[held.operator]]
+
+
 def _spans(condition):
     """The (line, col, end_line, end_col) of each leaf of condition, in
     order."""
@@ -460,13 +489,26 @@ class _Built:
         for each, value in zip(decision_paths.possible(condition), decision_paths.values(condition)):
             if None not in (gives, value) and value != gives:
                 continue
-            state = Step((name, tuple(each)), onward(tuple(each)))
+            state = Step((name, tuple(each)), self._untested(name, tuple(each), onward(tuple(each)), raising))
             for at, outcome in reversed(list(zip(_spans(condition), each))):
                 node = self.spans.get(at)
                 if outcome is not None and node is not None and not self._elsewhere(node, self.nodes[name]):
                     state = self.expression(node, state, outcome, raising)
             branches.append(state)
         return Fork(tuple(branches))
+
+    def _untested(self, name, path, then, raising):
+        """The state running the untested operands that path, one of the
+        decision named name's, reaches, then going on to then. An and's or
+        an or's last operand, its value the whole's, is no leaf: it runs
+        after the decision steps, able to raise as expression says, on the
+        paths whose operands before it leave the whole undecided."""
+        condition = self.conditions[name]
+        for node, held in _choices(self.nodes[name], condition):
+            if _undecided(held, condition, path):
+                for operand in node.values[len(held.operands):]:
+                    then = self.expression(operand, then, raising=raising)
+        return then
 
     def _elsewhere(self, node, decision):
         """Whether node, a leaf of decision's node, runs in a frame of its
@@ -535,10 +577,19 @@ _QUIET = (
 
 def _loud(node):
     """Whether running node can raise with no raise written: it is not
-    quiet, as _QUIET says, or one of its children is loud. A not is quiet:
-    it only tests its operand."""
-    quiet = isinstance(node, _QUIET) or (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not))
-    return not quiet or any(_loud(child) for child in ast.iter_child_nodes(node))
+    quiet, as _quiet says, or one of its children is loud."""
+    return not _quiet(node) or _loud_child(node)
+
+
+def _quiet(node):
+    """Whether node's own code cannot raise: it is _QUIET, or a not, which
+    only tests its operand."""
+    return isinstance(node, _QUIET) or (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not))
+
+
+def _loud_child(node):
+    """Whether any of node's children is loud, as _loud says."""
+    return any(_loud(child) for child in ast.iter_child_nodes(node))
 
 
 @dataclass(frozen=True)
