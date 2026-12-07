@@ -334,7 +334,7 @@ def report(
     and the ways reporter names it as failing."""
     config = _config(root, cover, coverage_dir, report, None, skip, groups, events, (loops, max_paths))
     files = _covered_files(config.covered)
-    reports = [_same_measuring(path, events) for path in runs]
+    reports = [_same_files(path, _same_measuring(path, events), files) for path in runs]
     decisions = _decisions(files)
     none = (result.operands(decisions, {}), result.paths(decisions, {}), None)
     operands, paths, reached = _added(none, [_tallied(each) for each in reports])
@@ -403,6 +403,13 @@ def _same_measuring(path, events):
     return report
 
 
+def _same_files(path, report, files):
+    """report, the JSON report at path, when it lists files, {path:
+    source_file.File}, as File.same_files has it; else ValueError."""
+    File.same_files(path, files, report["files"])
+    return report
+
+
 def _report(config, evaluations, part):
     """For a part, writes evaluations' counts, every logged event rebuilt,
     as that part's JSON file. For the main run, adds every part's counts to
@@ -423,7 +430,7 @@ def _report(config, evaluations, part):
         part_file = config.coverage_dir / f"path_coverage.{part}.json"
         part_file.write_text(_report_text(part_report))
         return
-    parts = [json.loads(path.read_text()) for path in _parts(config)]
+    parts = [_same_files(path, json.loads(path.read_text()), files) for path in _parts(config)]
     operands, paths, reached = _added((operands, paths, reached), [_tallied(each) for each in parts])
     ways = merge_ways([ways, *(ways_report.unlisted(each["ways"], each["tests"]) for each in parts)])
     _finish(config, files, operands, paths, (reached, ways))
@@ -438,7 +445,7 @@ def _finish(config, files, operands, paths, counted):
     only the decisions and flows inside its scope."""
     reached, ways = counted
     flows = method_statements.flows(files, paths, reached)
-    listed = within_methods.of(files, operands, paths, counted, loops=config.loops, max_paths=config.max_paths)
+    listed = within_methods.of(files, paths, counted, loops=config.loops, max_paths=config.max_paths)
     kept_operands = _kept(operands, config.lines)
     kept_paths = _kept(paths, config.lines)
     kept_flows = _kept(flows, config.lines)
@@ -446,7 +453,7 @@ def _finish(config, files, operands, paths, counted):
     report["loops"], report["max_paths"] = config.loops, config.max_paths
     report["totals"] = _totals(kept_paths, kept_flows, config.groups)
     report["flows"] = _kept(listed, config.lines)
-    report["tree"] = _in_flows(within_methods.tree(files, operands), report["flows"])
+    report["tree"] = _in_flows(within_methods.tree(files), report["flows"])
     text = _report_text(report)
     config.coverage_dir.mkdir(parents=True, exist_ok=True)
     (config.coverage_dir / "path_coverage.json").write_text(text)
@@ -634,17 +641,18 @@ def _parts(config):
 
 
 def _report_json(operands, paths, files, reached, events):
-    """The JSON report: {"$schema": its schema's URL, "files": [path, ...],
+    """The JSON report: {"$schema": its schema's URL, "files": {path: sha256},
     "decisions": operands, "paths": {decision: {"leaves": [...], "taken":
     [...]}}, "kinds": [name, ...], "measured_by": {tool: version},
-    "events": events}. files lists the paths of files, in path order. The
+    "events": events}. files gives the sha256 of each of files' text, in
+    path order, so a later step can tell the files it reads are these. The
     kinds name what was measured, measured_by the tools that measured it
     and events the mode its events came from. It holds "reached": {name:
     runs} when reached is known, even empty, as a run that reached no
     statement says so."""
     report = {
         "$schema": SCHEMA_URL,
-        "files": sorted(files),
+        "files": {path: files[path].sha256 for path in sorted(files)},
         "decisions": operands,
         "paths": paths_report.of(paths, files),
         "kinds": kinds.names(),

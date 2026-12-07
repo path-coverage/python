@@ -50,9 +50,11 @@ def write(source_root, run_json, out_json, groups):
     """Writes into out_json the source report of the saved run at
     run_json. It shows the run's files, read under source_root, with
     the decisions the run reports, and the files of groups, {name:
-    [glob, ...]}."""
+    [glob, ...]}. A file read that is not the one the run measured is
+    refused, as File.same_files has it, and nothing is written."""
     run = json.loads(Path(run_json).read_text())
     files = {path: File.of(path, (Path(source_root) / path).read_text()).kept(run["paths"]) for path in run["files"]}
+    File.same_files(run_json, files, run["files"])
     paths = {decision: found["taken"] for decision, found in run["paths"].items()}
     Path(out_json).write_text(json.dumps(source_report.of(files, paths, run["flows"], groups)))
 

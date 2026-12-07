@@ -1,3 +1,5 @@
+import pytest
+
 from path_coverage.gaps import code, has_gap, lines
 from listings import CAN_ATTEST_PATHS
 from tallies import untested
@@ -18,6 +20,22 @@ def test_d40e6a01():
         f"{DECISION} path never taken: `user.active` true, `user.admin` true",
         f"{DECISION} path never taken: `user.active` true, `user.admin` false, `flow.public` false",
     ]
+
+
+@pytest.mark.parametrize(
+    ("paths", "texts"),
+    [({DECISION: CAN_ATTEST_PATHS}, {}), ({}, TEXTS)],
+)
+def test_d40e6a05(paths, texts):
+    """Example: user.active and (user.admin or flow.public), with two of
+    its four paths taken, and no texts, or no paths, for it.
+    Every decision counted has its paths and its leaves' texts, so one
+    lost fails loudly, naming it, rather than printing a line naming no
+    leaf, or no line at all."""
+    operands = {DECISION: [{"truthy": untested(2), "falsy": untested(1)}, {"truthy": untested(0), "falsy": untested(2)}, {"truthy": untested(2), "falsy": untested(0)}]}
+    with pytest.raises(KeyError) as raised:
+        lines(operands, paths, texts)
+    assert raised.value.args == (DECISION,)
 
 
 def test_d40e6a02():

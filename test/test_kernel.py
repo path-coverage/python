@@ -125,7 +125,8 @@ def test_e5a70c01(tmp_path, capsys):
     with a new trail, then with no trails.
     A covered module imported after start is instrumented.
     The report at exit writes every decision's counts and paths as JSON,
-    with every covered file listed. Each path has its count, and each leaf its line:col span.
+    with every covered file listed with the sha256 of its text, as shasum
+    gives it. Each path has its count, and each leaf its line:col span.
     It names the kinds measured, as runs measuring others differ.
     It lists each flow, is_new's here, a row for its and, its 3 ways and
     its 2 calls, and how each flow's rows nest: the and at the top, inside
@@ -141,7 +142,7 @@ def test_e5a70c01(tmp_path, capsys):
     then, otherwise = {"at": "6:16", "path": [True]}, {"at": "6:16", "path": [False]}
     assert _report_json(tmp_path) == {
         "$schema": "https://path-coverage.github.io/schemas/v4/path_coverage.schema.json",
-        "files": ["src/single_and_trails.py"],
+        "files": {"src/single_and_trails.py": "2b016c5c43115897e8396f96e11de8e9f047a281c8f16418b109c7426a42f8a2"},
         "decisions": {
             ternary: [{"truthy": listed_untested(1), "falsy": listed_untested(1)}],
             decision: [
@@ -219,6 +220,31 @@ def test_e5a70c02(tmp_path, capsys):
         f"{decision} path never taken: `trail_id in trails` true, {NEW} true\n"
         f"{decision} path never taken: `trail_id in trails` false\n"
     )
+
+
+def test_e5a70c47(tmp_path, capsys):
+    """Example: an xdist worker's part listing single_and_trails.py with
+    other text than the main run reads at exit, as when it is edited while
+    the run goes on.
+    The part's decisions may not be the file's now, so the main run
+    refuses to add it, naming the part and the file, and writes no
+    report."""
+    project = PROJECTS / "single_and"
+    settings = {"root": project, "cover": ["src/**/*.py"], "coverage_dir": tmp_path}
+    main_exits = []
+    path_coverage.start(**settings, on_exit=main_exits.append)
+    path_coverage.stop()
+    with _measured(path_coverage.start, **settings, part="gw0"):
+        _imported(project, "single_and_trails").is_new("T2", {})
+    part = tmp_path / "path_coverage.gw0.json"
+    report = json.loads(part.read_text())
+    report["files"] = {"src/single_and_trails.py": "0" * 64}
+    part.write_text(json.dumps(report))
+    with pytest.raises(ValueError) as refused:
+        main_exits[0]()
+    assert str(refused.value) == f"{part} measured other files: src/single_and_trails.py"
+    assert not (tmp_path / "path_coverage.json").exists()
+    assert capsys.readouterr().out == ""
 
 
 def test_e5a70c04(tmp_path, capsys):
@@ -449,6 +475,31 @@ def test_e5a70c12(tmp_path, capsys):
     run, refusal = _rewritten_run_refusal(tmp_path, "kinds", ["chain", "choice", "contains"])
     capsys.readouterr()
     assert refusal == f"{run} measured other kinds"
+    assert not (tmp_path / "merged").exists()
+
+
+TRAILS_SHA256 = "2b016c5c43115897e8396f96e11de8e9f047a281c8f16418b109c7426a42f8a2"
+
+
+@pytest.mark.parametrize(
+    ("files", "differing"),
+    [
+        ({"src/single_and_trails.py": "0" * 64}, "src/single_and_trails.py"),
+        ({}, "src/single_and_trails.py"),
+        ({"src/single_and_trails.py": TRAILS_SHA256, "src/fee.py": "1" * 64}, "src/fee.py"),
+    ],
+)
+def test_e5a70c46(tmp_path, capsys, files, differing):
+    """Example: report of a run whose JSON lists other files than those
+    covered now: single_and_trails.py with other text, as when it was
+    edited after the run; no files; or one more file, as a run of another
+    cover writes it.
+    Its decisions may not be the files' decisions now, so report refuses
+    it, naming the run and each file that differs, and writes no
+    report."""
+    run, refusal = _rewritten_run_refusal(tmp_path, "files", files)
+    capsys.readouterr()
+    assert refusal == f"{run} measured other files: {differing}"
     assert not (tmp_path / "merged").exists()
 
 

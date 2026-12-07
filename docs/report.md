@@ -7,7 +7,7 @@
 As the process exits (or, under the pytest plugin, as pytest finishes):
 
 - `path_coverage.json` is written to `coverage_dir`, listing every
-  covered file under `files`. The source report,
+  covered file under `files`, with the sha256 of its text. The source report,
   `path_coverage.source.json`, is not: the `path_coverage_source`
   command writes it from the saved run, after the run. Each has a JSON
   Schema, with examples, in

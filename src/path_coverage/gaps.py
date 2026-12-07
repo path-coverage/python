@@ -8,11 +8,13 @@ def lines(operands, paths, texts):
     """The gap lines, in manifest order, of operands and paths (as
     result.operands and result.paths give them), each leaf named by its
     source text in texts ({decision: [text, ...]}), eg
-    "k.py:2:4 path never taken: `ok(id)` true, `new(id)` false"."""
+    "k.py:2:4 path never taken: `ok(id)` true, `new(id)` false". Every
+    decision of operands has its paths and texts; one missing raises
+    KeyError naming it."""
     return [
         line
         for decision, counts in operands.items()
-        for line in _decision_gaps(decision, counts, paths.get(decision, []), texts.get(decision, []))
+        for line in _decision_gaps(decision, counts, paths[decision], texts[decision])
     ]
 
 

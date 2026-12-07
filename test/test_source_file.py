@@ -25,6 +25,16 @@ def test_9d4e2a02():
     assert file.columns.place(2, 17) == "2:16"
 
 
+def test_9d4e2a04():
+    """Example: tag, whose line 2 holds "é", 76 bytes in UTF-8.
+    A File carries the sha256 of its text's UTF-8 bytes, as shasum gives
+    it for the file on disk, so a later step can tell whether the file that
+    it reads is the one that this run measured."""
+    text = 'def tag(order):\n    label = "é" if order["paid"] else "-"\n    return label\n'
+    file = File.of("src/tags.py", text)
+    assert file.sha256 == "26006c4bf5abe66db96be95351ffa861df96f170489b6ba55332430f6b57819c"
+
+
 def test_9d4e2a03():
     """Example: ship, its if at 2:4 and its return's or at 4:19, keeping
     the or and a decision of another file.

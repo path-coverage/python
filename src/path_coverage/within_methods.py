@@ -17,11 +17,11 @@ MAX_PATHS = 4096
 PATHS_CAP = 65536
 
 
-def of(files, operands, paths, counted, loops=False, max_paths=MAX_PATHS):
+def of(files, paths, counted, loops=False, max_paths=MAX_PATHS):
     """{flow decision: flow} of every flow in files, {path relative to root:
     source_file.File}. It gives each function's, by its def's decision,
-    then each top flow's, by its first line, as flow gives them. operands
-    and paths are as result gives them, loops and max_paths as
+    then each top flow's, by its first line, as flow gives them. paths
+    is as result gives them, loops and max_paths as
     function_flows has them. counted is (reached, ways), as
     Evaluations.ways has them: reached gives each statement's Tally of
     runs, None when not known; ways gives each function's ways taken.
@@ -31,19 +31,18 @@ def of(files, operands, paths, counted, loops=False, max_paths=MAX_PATHS):
     listed = {}
     for file in files.values():
         listed.update(function_flows(file, paths, counted, (loops, max_paths)))
-        lines = lines_of(file.text, file.decisions, operands)
-        listed.update(top_flows(file, lines, paths))
+        listed.update(top_flows(file, lines_of(file), paths))
     return listed
 
 
-def tree(files, operands):
+def tree(files):
     """{path: {flow "line:col": {row "line:col": place}}} of every flow in
     files, as of lists them, each row placed as paths_tree places it: how
-    the rows of each flow nest. operands as result gives them."""
+    the rows of each flow nest."""
     nested = {}
     for path, file in files.items():
         flows = paths_tree.of(file)
-        lines = lines_of(file.text, file.decisions, operands)
+        lines = lines_of(file)
         for (first, _), rows in spans(file, lines).items():
             flows[f"{path}:{first}:0"] = paths_tree.nested(file, rows)
         nested[path] = {":".join(decision.split(":")[-2:]): rows for decision, rows in flows.items()}

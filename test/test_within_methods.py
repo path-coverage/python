@@ -1,6 +1,6 @@
 import signal
 
-from path_coverage import within_methods, manifest, result
+from path_coverage import within_methods, manifest
 from listings import SHOP_PATHS, then_taken
 from path_coverage.source_file import File
 from path_coverage.tally import Tally
@@ -23,7 +23,7 @@ def test_d3c9a129():
     test_a, test_b = "test/test_total.py::test_a", "test/test_total.py::test_b"
     ways = {"k.py:1:0": {both: Tally({test_a: 1}), one: Tally({test_b: 1})}}
     files = {"k.py": file}
-    flow = within_methods.of(files, result.operands(decisions, {}), paths, (None, ways))["k.py:1:0"]
+    flow = within_methods.of(files, paths, (None, ways))["k.py:1:0"]
     assert flow["covered"] == [
         {"way": [{"at": "4:08", "path": [True]}, {"at": "6:04"}], "tests": Tally({test_a: 1, test_b: 1})},
         {"way": [{"at": "4:08", "path": [False]}, {"at": "6:04"}], "tests": Tally({test_a: 1})},
@@ -49,11 +49,9 @@ def test_d3c9a12a():
 
 def _listed(source, paths, reached):
     """The listed flows of source, as if it were k.py, from paths and
-    reached, its operands all zero, with no ways taken."""
-    file = File.of("k.py", source)
-    decisions = file.decisions
-    files = {"k.py": file}
-    return within_methods.of(files, result.operands(decisions, {}), paths, (reached, {}))
+    reached, with no ways taken."""
+    files = {"k.py": File.of("k.py", source)}
+    return within_methods.of(files, paths, (reached, {}))
 
 
 def _never_run_flow(source):
@@ -81,7 +79,6 @@ def _save_flow(**options):
     """save's flow, as within_methods.of lists it with options (loops,
     max_paths), after two calls with dry_run false and 2+ records."""
     file = File.of("k.py", SAVE)
-    decisions = file.decisions
     taken = (("k.py:2:4", (False,)), ("k.py:4:4", ("2+ items",), frozenset({()})), ("k.py:6:4", (True,)), ("k.py:8:4",))
     counted = ({"k.py:1:0": untested(2)}, {"k.py:1:0": {taken: untested(2)}})
     paths = {
@@ -89,7 +86,7 @@ def _save_flow(**options):
         "k.py:6:4": [{"path": [True], "tests": untested(2)}, {"path": [False], "tests": untested(0)}],
     }
     files = {"k.py": file}
-    return within_methods.of(files, result.operands(decisions, {}), paths, counted, **options)["k.py:1:0"]
+    return within_methods.of(files, paths, counted, **options)["k.py:1:0"]
 
 
 def test_d3c9a101():
@@ -147,7 +144,7 @@ def test_d3c9a103():
     top, inside no other decision."""
     top = {"parent": None, "in": None, "on": None, "leaf": None, "gives": None}
     file = File.of("k.py", SHOP)
-    tree = within_methods.tree({"k.py": file}, result.operands(file.decisions, {}))
+    tree = within_methods.tree({"k.py": file})
     assert tree == {"k.py": {"2:0": {"3:21": top}, "1:0": {"1:9": top}, "5:0": {"5:13": top}}}
 
 
@@ -203,7 +200,6 @@ def test_d3c9a105():
         "    return price\n"
     )
     file = File.of("k.py", source)
-    decisions = file.decisions
     taken = (("k.py:2:16", (True, None)), ("k.py:2:4", (True,)), ("k.py:4:4",))
     counted = ({"k.py:1:0": untested(1)}, {"k.py:1:0": {taken: untested(1)}})
     paths = {
@@ -215,7 +211,7 @@ def test_d3c9a105():
         ],
     }
     files = {"k.py": file}
-    flow = within_methods.of(files, result.operands(decisions, {}), paths, counted)["k.py:1:0"]
+    flow = within_methods.of(files, paths, counted)["k.py:1:0"]
     assert flow["gaps"] == [
         [{"at": "2:16", "path": [False, True]}, {"at": "2:04", "path": [True]}, {"at": "4:04"}],
         [{"at": "2:16", "path": [False, False]}, {"at": "2:04", "path": [False]}, {"at": "4:04"}],
@@ -252,11 +248,10 @@ def test_d3c9a120():
     the flow lists that way as an impossible way taken."""
     source = "BACKOFFS = ()\ndef retry(call):\n" + BACKOFFS_LOOP
     file = File.of("k.py", source)
-    decisions = file.decisions
     taken = (("k.py:3:4", ("0 items",)), ("k.py:5:4",))
     counted = ({"k.py:2:0": untested(1)}, {"k.py:2:0": {taken: untested(1)}})
     files = {"k.py": file}
-    flow = within_methods.of(files, result.operands(decisions, {}), {}, counted, loops=True)["k.py:2:0"]
+    flow = within_methods.of(files, {}, counted, loops=True)["k.py:2:0"]
     assert flow["impossible_taken"] == [[{"at": "3:04", "path": ["0 items"]}, {"at": "5:04"}]]
 
 
@@ -294,12 +289,11 @@ def test_d3c9a123():
     the very paths it lists: a break ends its pass, so restock has 3, not
     over 3, and its flow lists them, each a gap."""
     file = File.of("k.py", RESTOCK)
-    decisions = file.decisions
     files = {"k.py": file}
     counted = ({}, {})
     never = [{"path": [True], "tests": untested(0)}, {"path": [False], "tests": untested(0)}]
     paths = {"k.py:3:8": never, "k.py:5:8": never}
-    flow = within_methods.of(files, result.operands(decisions, {}), paths, counted, max_paths=3)["k.py:1:0"]
+    flow = within_methods.of(files, paths, counted, max_paths=3)["k.py:1:0"]
     assert (flow["ways"], len(flow["gaps"])) == (3, 3)
 
 

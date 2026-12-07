@@ -16,6 +16,10 @@ from .walk import Walk
 # How many events the log holds before they are rebuilt.
 LIMIT = 100_000
 
+# The count each outcome of a leaf adds to. Only True and False are
+# outcomes, so a lost outcome fails loudly instead of counting as false.
+_COUNTED = {True: "truthy", False: "falsy"}
+
 
 class Shape:
     """What rebuilding needs of one decision: its name, and its possible
@@ -237,11 +241,12 @@ class Evaluations:
                 self._count(shape, index, False)
 
     def _count(self, shape, index, outcome):
-        """Counts outcome of shape's leaf index."""
+        """Counts outcome, True or False, of shape's leaf index; any other
+        outcome, eg a lost one's None, raises KeyError."""
         counts = self.counts.get((shape.name, index))
         if counts is None:
             counts = self.counts[(shape.name, index)] = {"truthy": Tally(), "falsy": Tally()}
-        counts["truthy" if outcome else "falsy"].add(self.test)
+        counts[_COUNTED[outcome]].add(self.test)
 
     def _taken(self, frame, shape, path):
         """Counts one more evaluation of shape taking path, a step of the

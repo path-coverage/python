@@ -1,6 +1,7 @@
 """File, a covered source file parsed once, carried to everything that
 reads it rather than re-parsed by each."""
 
+import hashlib
 from typing import NamedTuple
 
 from path_coverage import manifest
@@ -10,7 +11,7 @@ from path_coverage.columns import Columns
 class File(NamedTuple):
     """A covered file, parsed once. It holds its path and text, the one
     tree parsed from it, its decisions with the node of that tree each
-    is, its Columns, and its disabled lines."""
+    is, its Columns, its disabled lines, and the sha256 of its text."""
 
     path: str
     text: str
@@ -19,16 +20,30 @@ class File(NamedTuple):
     nodes: dict
     columns: Columns
     disabled: set
+    sha256: str
 
     @classmethod
     def of(cls, path, text):
         """The File of text, the source at path, its decisions named in
         path, their nodes in the one tree its parse gives, the Columns of
         its text, and the line numbers it disables, as manifest.found gives
-        them."""
+        them. Its sha256 is the hex digest of its text's UTF-8 bytes."""
         columns = Columns(text)
         tree, decisions, nodes, disabled = manifest.found(text, path, columns)
-        return cls(path, text, tree, decisions, nodes, columns, disabled)
+        sha256 = hashlib.sha256(text.encode()).hexdigest()
+        return cls(path, text, tree, decisions, nodes, columns, disabled, sha256)
+
+    @staticmethod
+    def same_files(run, files, listed):
+        """Raises ValueError naming run, a saved run's path, and each
+        file that differs, unless files, {path: File}, are the files
+        listed, {path: sha256}, as run's JSON report lists them: the same
+        paths, each with the same text. A run of other text may have other
+        decisions."""
+        now = {path: file.sha256 for path, file in files.items()}
+        differing = sorted({path for path, _ in now.items() ^ listed.items()})
+        if differing:
+            raise ValueError(f"{run} measured other files: {', '.join(differing)}")
 
     def kept(self, keeping):
         """This File with only its decisions that keeping names, and only

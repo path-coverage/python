@@ -1,4 +1,5 @@
 import json
+import shutil
 import sys
 
 import pytest
@@ -27,6 +28,27 @@ def test_3b8f1d06(tmp_path):
     with _measured(path_coverage.start, root=project, cover=["src/*.py"], skip=["src/*_flows.py"], coverage_dir=tmp_path, report=[]):
         pass
     assert list(_viewed(project, tmp_path)["files"]) == ["src/never_imported_policies.py", "src/never_imported_rules.py"]
+
+
+def test_3b8f1d07(tmp_path, capsys):
+    """Example: a run of single_and, then its single_and_trails.py edited,
+    a comment added, before the source report is written.
+    The file read is not the one the run measured, so its decisions may
+    not be the run's: path_coverage_source refuses, naming the run and the
+    file, and writes no report."""
+    with _measured_trails(tmp_path / "run") as trails:
+        trails.is_new("T2", {})
+    capsys.readouterr()
+    edited = tmp_path / "edited"
+    shutil.copytree(PROJECTS / "single_and", edited)
+    trails_py = edited / "src" / "single_and_trails.py"
+    trails_py.write_text(trails_py.read_text() + "# edited\n")
+    run = tmp_path / "run" / "path_coverage.json"
+    out = tmp_path / "source.json"
+    with pytest.raises(ValueError) as refused:
+        source_view.main([str(edited), str(run), str(out)])
+    assert str(refused.value) == f"{run} measured other files: src/single_and_trails.py"
+    assert not out.exists()
 
 
 def test_3b8f1d03(tmp_path, capsys):

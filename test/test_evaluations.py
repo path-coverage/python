@@ -1,3 +1,5 @@
+import pytest
+
 from path_coverage import decision_paths, manifest
 from path_coverage.evaluations import (
     Answer,
@@ -230,6 +232,16 @@ def test_3c9e5113():
     assert evaluations.log == []
     assert evaluations.reached == {"k.py:1:0": Tally({rush: 1, post: 2}), "k.py:3:4": Tally({rush: 1, post: 2})}
     assert evaluations.ways == {"k.py:1:0": {(("k.py:3:4",),): Tally({rush: 1, post: 2})}}
+
+
+def test_3c9e5116():
+    """Example: ok(id) and new(id), ok's outcome noted as None, as a
+    lost outcome would be. Only True and False are outcomes, so counting
+    it fails loudly rather than counting it as false."""
+    shape = _shape(TRAILS, "k.py:2:23")
+    with pytest.raises(KeyError) as raised:
+        _run(Evaluations(), (7, (Outcome(shape, 0, None),)))
+    assert raised.value.args == (None,)
 
 
 def test_3c9e510c():
