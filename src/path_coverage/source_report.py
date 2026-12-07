@@ -15,12 +15,12 @@ def of(files, paths, flows, groups):
     """The source report of a run, headed by its schema's URL and version. It
     holds no operators ignored, the covered files of each of groups, {name:
     [glob, ...]} or None, and each top of the rows of flows, {flow decision:
-    flow}, coloured. It holds each of files', {path: (source, decisions)},
+    flow}, coloured. It holds each of files', {path: source_file.File},
     lines and decisions, each decision's paths as paths has them, its fold
     headed by its row's top."""
     rows = [row for flow in flows.values() for row in flow["rows"]]
     tops = {row["decision"]: row["top"] for row in rows}
-    shown = {path: _file(source, decisions, paths, tops) for path, (source, decisions) in files.items()}
+    shown = {path: _file(file.text, file.decisions, paths, tops) for path, file in files.items()}
     return {
         "$schema": SCHEMA_URL,
         "schema": SCHEMA,

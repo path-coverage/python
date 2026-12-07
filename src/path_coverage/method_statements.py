@@ -7,7 +7,6 @@ from dataclasses import dataclass
 
 from . import decision_paths, leaving
 from . import totals as path_totals
-from .columns import Columns
 from .manifest import (
     INLINED,
     UNMEASURED,
@@ -17,10 +16,8 @@ from .manifest import (
     keyword_before,
     operator_keywords,
     decision_at,
-    decisions,
     roles,
 )
-from .manifest import found as manifest_found
 
 
 @dataclass(frozen=True)
@@ -59,35 +56,35 @@ UNSEEN = (
 OWN_FRAMES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda, ast.GeneratorExp)
 
 
-def of(source, path):
-    """{def decision: [Statement, ...]} for each function in source, in source
-    order. Example: def f(): x = 1; return x gives = and return rows."""
-    return {decision: rows for decision, (_, rows) in collected(source, path).items()}
+def of(file):
+    """{def decision: [Statement, ...]} for each function in file, a
+    source_file.File, in source order. Example: def f(): x = 1; return x
+    gives = and return rows."""
+    return {decision: rows for decision, (_, rows) in collected(file).items()}
 
 
-def names(source, path):
-    """{def decision: its name} for each function in source, eg {"k.py:4:4":
+def names(file):
+    """{def decision: its name} for each function in file, eg {"k.py:4:4":
     "ship"}, each its flow's title."""
-    return {decision: node.name for decision, (node, _) in collected(source, path).items()}
+    return {decision: node.name for decision, (node, _) in collected(file).items()}
 
 
-def lasts(source, path):
-    """{def decision: its last line} for each function in source, eg
+def lasts(file):
+    """{def decision: its last line} for each function in file, eg
     {"k.py:4:4": 6}, where its flow ends."""
-    return {decision: node.end_lineno for decision, (node, _) in collected(source, path).items()}
+    return {decision: node.end_lineno for decision, (node, _) in collected(file).items()}
 
 
-def loops(source, path):
-    """{def decision: the names of its loops} for each function in source,
+def loops(file):
+    """{def decision: the names of its loops} for each function in file,
     in source order. Each is a for statement or a generator of a list, set
     or dict comprehension that its own calls run, named by its for keyword.
     There are none inside a nested def, class, lambda or generator
     expression, whose code runs in a frame of its own. Example: {"k.py:1:0": ["k.py:3:4"]}."""
-    columns = Columns(source)
     found = {}
-    for decision, (node, _) in collected(source, path).items():
-        places = loop_places(source, node)
-        found[decision] = [columns.name(path, *places[loop]) for loop in _own_loops(node)]
+    for decision, (node, _) in collected(file).items():
+        places = loop_places(file.text, node)
+        found[decision] = [file.columns.name(file.path, *places[loop]) for loop in _own_loops(node)]
     return found
 
 
@@ -108,30 +105,29 @@ def _own_loops(function):
     return found
 
 
-def reaches(source, path):
-    """The names of where runs are counted, in every function in source, in
+def reaches(file):
+    """The names of where runs are counted, in every function in file, in
     source order. First comes each function's entry, by its def's decision,
     so its calls are counted. Then comes each of its rows that is no
     decision, named where its statement starts, eg ["k.py:2:0", "k.py:3:4"]."""
     return [
         name
-        for decision, rows in of(source, path).items()
+        for decision, rows in of(file).items()
         for name in [decision, *(row.name for row in rows if row.decision is None)]
     ]
 
 
-def counted(source, path):
+def counted(file):
     """The names of the statements that reaches does not name, in source order,
-    function by function, eg ["k.py:3:4"]: those of every function in source
+    function by function, eg ["k.py:3:4"]: those of every function in file
     whose runs are counted with no step of a way. With reaches, they
     tell the tests that run any line of a function."""
-    columns = Columns(source)
-    reached = set(reaches(source, path))
+    reached = set(reaches(file))
     return [
         name
-        for function in _defs(ast.parse(source))
+        for function in _defs(file.tree)
         for each in _own_statements(function)
-        if (name := columns.name(path, each.lineno, each.col_offset)) not in reached
+        if (name := file.columns.name(file.path, each.lineno, each.col_offset)) not in reached
     ]
 
 
@@ -155,14 +151,14 @@ def _own_statements(function):
     return sorted(found, key=lambda each: (each.lineno, each.col_offset))
 
 
-def top_rows(source, path):
-    """A Statement row for each decision in source on no function's flow,
+def top_rows(file):
+    """A Statement row for each decision in file on no function's flow,
     outside every function, for the flow of its own lines, in the order
     written: its operator, an elif's elif, and its paths. Example: RATE = 2
     if FAST else 1 gives a ternary row at 1:7."""
-    found = decisions(source, path)
-    in_flows = {row.decision for rows in of(source, path).values() for row in rows}
-    lines = source.splitlines()
+    found = file.decisions
+    in_flows = {row.decision for rows in of(file).values() for row in rows}
+    lines = file.text.splitlines()
     rows = [_top_row(lines, name, found[name]) for name in found if name not in in_flows]
     return sorted(rows, key=lambda row: (row.line, row.column))
 
@@ -177,34 +173,34 @@ def _top_row(lines, name, condition):
     return Statement(line, column, char_column, top, paths, name, name)
 
 
-def top_level(source, path, paths):
-    """[taken, possible] of the paths of the decisions in source on no
+def top_level(file, paths):
+    """[taken, possible] of the paths of the decisions in file on no
     function's flow, as top_rows gives them; paths as result.paths gives
     them. Example: RATE = 2 if FAST else 1, with its then taken, gives [1, 2]."""
-    names = [row.decision for row in top_rows(source, path)]
+    names = [row.decision for row in top_rows(file)]
     return path_totals.alone({name: paths[name] for name in names})
 
 
-def totals(source, path, paths, reached):
-    """{def decision: [taken, size]} of each function's flow in source, its
+def totals(file, paths, reached):
+    """{def decision: [taken, size]} of each function's flow in file, its
     rows' taken as taken gives them from paths and reached; a row not known
     counts as not taken, never more than it ran. Example: {"k.py:1:0": [2,
     4]}, 2 of ship's 4 paths taken."""
     return {
         decision: [sum(count or 0 for count in taken(rows, paths, reached)), size(rows)]
-        for decision, rows in of(source, path).items()
+        for decision, rows in of(file).items()
     }
 
 
 def flows(files, paths, reached):
     """{def decision: [taken, size]} of every function's flow in files,
-    {path relative to root: (source, decisions)}, as totals gives them, and each
+    {path relative to root: source_file.File}, as totals gives them, and each
     file's top level's, as top_level gives it, named for line 0, which no
     function is on. Example: {"k.py:1:0": [2, 4], "k.py:0:0": [1, 2]}."""
     found = {}
-    for path, (source, _) in files.items():
-        found.update(totals(source, path, paths, reached))
-        found[f"{path}:0:0"] = top_level(source, path, paths)
+    for path, file in files.items():
+        found.update(totals(file, paths, reached))
+        found[f"{path}:0:0"] = top_level(file, paths)
     return found
 
 
@@ -247,14 +243,12 @@ def _taken_decision(row, paths):
     return sum(1 for each in paths[row.decision] if each["tests"].total > 0)
 
 
-def collected(source, path):
-    """{def decision: (def node, rows)} for each function in source, in source
+def collected(file):
+    """{def decision: (def node, rows)} for each function in file, in source
     order, its rows found in the very tree the manifest found its decisions
     in, so each decision is known by its node."""
-    tree, found, nodes, _ = manifest_found(source, path)
-    finder = _Rows(path, source, found, nodes)
-    columns = Columns(source)
-    return {columns.name(path, node.lineno, node.col_offset): (node, finder.rows(node)) for node in _defs(tree)}
+    finder = _Rows(file)
+    return {file.columns.name(file.path, node.lineno, node.col_offset): (node, finder.rows(node)) for node in _defs(file.tree)}
 
 
 def _defs(tree):
@@ -319,17 +313,16 @@ class _Filter:
 class _Rows:
     """Finds the rows of a function's statements."""
 
-    def __init__(self, path, source, found, nodes):
-        """Names rows after path; found is the {decision: Condition} of source,
-        and nodes its {decision: the node that it is}, a filter's being its test,
-        as manifest.found gives them, of the tree whose rows are found."""
-        self.path = path
-        self.columns = Columns(source)
-        self.found = found
-        self.filters, self.named = roles(found, nodes)
-        self.keywords = if_keywords(source)
-        self.operators = operator_keywords(source)
-        self.lines = source.splitlines()
+    def __init__(self, file):
+        """Finds rows in file's tree, a source_file.File's, named after its
+        path, each decision known by its node there."""
+        self.path = file.path
+        self.columns = file.columns
+        self.found = file.decisions
+        self.filters, self.named = roles(file.decisions, file.nodes)
+        self.keywords = if_keywords(file.text)
+        self.operators = operator_keywords(file.text)
+        self.lines = file.text.splitlines()
 
     def rows(self, function):
         """The Statement rows of function's body that shape a path, flat, in

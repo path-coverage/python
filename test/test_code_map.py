@@ -6,6 +6,7 @@ from _pytest.assertion.rewrite import rewrite_asserts
 
 from path_coverage import code_map, inserted_records, scopes, source_map
 from path_coverage.evaluations import Evaluations, Shape
+from path_coverage.source_file import File
 from sources import COPIED, FIRST_SMALL, KIND, SIZE
 
 
@@ -20,7 +21,7 @@ def _rewritten(source):
     """(the source_map.Source of source, the file k.py, its tree as
     path_coverage rewrites it before compiling, each leaf manifest.wrapped
     names wrapped)."""
-    found = source_map.Source(source, "k.py", scopes.whole(source))
+    found = source_map.Source(File.of("k.py", source),scopes.whole(source))
     return found, inserted_records.rewrite(ast.parse(source), found, inserted_records.Recorder(Evaluations()), "monitoring")
 
 
@@ -33,7 +34,7 @@ def _tables(source):
     """{code name: Table} for each code object compiled from source, a file
     k.py, as code_map maps them."""
     module = _module(source)
-    return {code.co_name: table for code, table in code_map.tables(module, source_map.Source(source, "k.py", scopes.whole(source))).items()}
+    return {code.co_name: table for code, table in code_map.tables(module, source_map.Source(File.of("k.py", source),scopes.whole(source))).items()}
 
 
 def _branches(table):
@@ -93,7 +94,7 @@ def test_7b20d402():
     take."""
     module = _module(FEE)
     fee = module.co_consts[0]
-    tables = code_map.tables(module, source_map.Source(FEE, "k.py", scopes.whole(FEE)))
+    tables = code_map.tables(module, source_map.Source(File.of("k.py", FEE),scopes.whole(FEE)))
     jump = next(ins for ins in dis.get_instructions(fee) if ins.opname.startswith("POP_JUMP"))
     assert tables[fee].right[jump.offset][0] == jump.argval
 
@@ -254,7 +255,7 @@ def test_7b20d40b():
     POP_ITER after its END_FOR. Each is found there as well."""
     module = compile(LATE, "k.py", "exec")
     late = module.co_consts[0]
-    table = code_map.tables(module, source_map.Source(LATE, "k.py", scopes.whole(LATE)))[late]
+    table = code_map.tables(module, source_map.Source(File.of("k.py", LATE),scopes.whole(LATE)))[late]
     listed = list(dis.get_instructions(late))
     after = {ins.offset: listed[at + 1] for at, ins in enumerate(listed[:-1])}
     jumps = [offset for offset in sorted(table.left) if after[offset].opname == "NOT_TAKEN"]

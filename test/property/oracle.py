@@ -16,8 +16,8 @@ import ast
 import itertools
 from collections import Counter
 
-from path_coverage import manifest, method_statements
-from path_coverage.columns import Columns
+from path_coverage import method_statements
+from path_coverage.source_file import File
 
 # How many items a block call was given, as path_coverage.json lists them.
 ITEMS = ("0 items", "1 item", "2+ items")
@@ -79,9 +79,9 @@ class Oracle:
 
     def __init__(self, source, path):
         """Starts with no call added."""
-        tree, conditions, nodes, _ = manifest.found(source, path)
-        columns = Columns(source)
-        reaches = {*method_statements.reaches(source, path), *method_statements.counted(source, path)}
+        file = File.of(path, source)
+        tree, conditions, nodes, columns = file.tree, file.decisions, file.nodes, file.columns
+        reaches = {*method_statements.reaches(file), *method_statements.counted(file)}
         run = tree.body[1]
         self.entry = columns.name(path, run.lineno, run.col_offset)
         self.sizes = {name: len(condition.leaves()) for name, condition in conditions.items()}

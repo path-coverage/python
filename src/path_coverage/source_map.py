@@ -9,7 +9,6 @@ objects onto these facts, and a rewrite wraps the nodes they name."""
 import ast
 
 from . import decision_paths, leaving, manifest, method_statements, scopes
-from .columns import Columns
 from .evaluations import Count, Reach, Shape
 from .spans import span
 
@@ -32,14 +31,13 @@ class Source:
     {decision name: the name of the while whose test holds it}, as it runs
     again with each test."""
 
-    def __init__(self, source, path, kept):
-        """source, the text of the file path, as decisions name it, kept
-        the line numbers measured, eg scopes.whole(source): a decision on
-        no kept line has no shape and no leaf, so none is wrapped."""
+    def __init__(self, file, kept):
+        """file, a source_file.File, with kept the line numbers measured,
+        eg scopes.whole(file.text): a decision on no kept line has no shape
+        and no leaf, so none is wrapped."""
         self.kept = kept
-        tree, conditions, nodes, _ = manifest.found(source, path)
-        conditions = {name: condition for name, condition in conditions.items() if scopes.line(name) in kept}
-        columns = Columns(source)
+        tree, nodes = file.tree, file.nodes
+        conditions = {name: condition for name, condition in file.decisions.items() if scopes.line(name) in kept}
         self.tree = tree
         self.parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
         self.spans = {span(node): node for node in ast.walk(tree) if isinstance(node, (ast.expr, ast.stmt, ast.pattern))}
@@ -49,21 +47,20 @@ class Source:
         self.matches = []
         for name, condition in conditions.items():
             self._note(self.shapes[name], condition, nodes[name])
-        self._name_rows(source, path, columns)
-        self._name_loops(source, path, columns, {name: nodes[name] for name in conditions})
+        self._name_rows(file)
+        self._name_loops(file, {name: nodes[name] for name in conditions})
 
-    def _name_rows(self, source, path, columns):
-        """Notes, of source, the text of the file path, its columns
-        counted by columns: each code object's node, by (name, first
-        line); each function's entry's name; each return or raise whose
+    def _name_rows(self, file):
+        """Notes, of file, a source_file.File: each code object's node, by
+        (name, first line); each function's entry's name; each return or raise whose
         runs are counted, with its name. It notes marks too: each statement
         whose runs are counted, with the action counting them. That is a
         Reach for such a return or raise, a step of its way, and a Count
         for each other statement of a function, so the tests that run any
         of its lines are known."""
-        tree = self.tree
-        reaches = set(method_statements.reaches(source, path))
-        counted = set(method_statements.counted(source, path))
+        tree, path, columns = self.tree, file.path, file.columns
+        reaches = set(method_statements.reaches(file))
+        counted = set(method_statements.counted(file))
         self.scopes = {(getattr(node, "name", SCOPE_NAMES.get(type(node))), first_line(node)): node for node in ast.walk(tree) if isinstance(node, SCOPES)}
         self.entries = {
             (node.name, first_line(node)): columns.name(path, node.lineno, node.col_offset)
@@ -86,16 +83,16 @@ class Source:
             ),
         ]
 
-    def _name_loops(self, source, path, columns, decisions):
-        """Notes, of source, the text of the file path, its columns
-        counted by columns, and decisions, {name: node} of its kept ones.
+    def _name_loops(self, file, decisions):
+        """Notes, of file, a source_file.File, and decisions, {name: node}
+        of its kept ones.
         It notes each for's iterable and each while's test, by where it is
         written, with its loop's name; the loops holding each decision,
         counted statement and loop; and the while whose test holds each
         decision."""
-        kept = self.kept
+        kept, path, columns = self.kept, file.path, file.columns
         self._loop_names = {
-            node: columns.name(path, *place) for node, place in manifest.loop_places(source, self.tree).items() if place[0] in kept
+            node: columns.name(path, *place) for node, place in manifest.loop_places(file.text, self.tree).items() if place[0] in kept
         }
         whiles = self._kept_whiles(path, columns)
         self.fors = {span(node.iter): name for node, name in self._loop_names.items()}

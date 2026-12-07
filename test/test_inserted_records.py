@@ -20,6 +20,7 @@ from path_coverage.evaluations import (
     Unmatched,
 )
 from path_coverage.inserted_records import BlockAnswer, BlockItems, Items, Leaf, Mark
+from path_coverage.source_file import File
 from sources import DRAIN, FIRST_PAID_OPENING
 
 SOURCE = (
@@ -54,7 +55,7 @@ def _rewritten(source, mode="monitoring"):
     source, the file k.py, with the records mode inserts. The recorder
     takes its calls as made from the test calling this, as one calling
     record itself makes them; _ran takes them from the code it runs."""
-    found = source_map.Source(source, "k.py", scopes.whole(source))
+    found = source_map.Source(File.of("k.py", source),scopes.whole(source))
     recorder = inserted_records.Recorder(Evaluations())
     recorder.calls_from(sys._getframe(1).f_code)
     return inserted_records.rewrite(ast.parse(source), found, recorder, mode), recorder, found
@@ -448,7 +449,7 @@ def test_4a8c2e0c():
     Code on no kept line gets no record: first_paid runs as plain Python,
     no entry, no reach and no pass of its loop recorded."""
     source = FIRST_PAID_OPENING + "    return None\n"
-    found = source_map.Source(source, "k.py", scopes.lines(source, "paid"))
+    found = source_map.Source(File.of("k.py", source),scopes.lines(source, "paid"))
     recorder = inserted_records.Recorder(Evaluations())
     tree = inserted_records.rewrite(ast.parse(source), found, recorder, "rewrite")
     assert ast.unparse(tree).split("\n\n")[1] == ast.unparse(ast.parse(source)).split("\n\n")[1]
@@ -533,12 +534,12 @@ def test_4a8c2e0f():
     )
     namespace = _ran(tree, recorder)
     evaluations = recorder.evaluations
-    evaluations.loops.update(source_map.Source(DRAIN, "k.py", scopes.whole(DRAIN)).loops)
-    evaluations.repeats.update(source_map.Source(DRAIN, "k.py", scopes.whole(DRAIN)).repeats)
+    evaluations.loops.update(source_map.Source(File.of("k.py", DRAIN),scopes.whole(DRAIN)).loops)
+    evaluations.repeats.update(source_map.Source(File.of("k.py", DRAIN),scopes.whole(DRAIN)).repeats)
     assert [namespace["drain"]([1, 2], 5), namespace["drain"]([], 5)] == [2, 0]
     evaluations.flush()
     evaluations.close()
-    possible = method_machine.ways(DRAIN, "k.py", loops=True)["k.py:1:0"]["possible"]
+    possible = method_machine.ways(File.of("k.py", DRAIN), loops=True)["k.py:1:0"]["possible"]
     taken = [witnessed for way in evaluations.ways["k.py:1:0"] for witnessed in method_machine.witnessed(way, loops=True)]
     assert sorted(taken) == [
         (("k.py:3:16", (False, None)), ("k.py:3:4", ("0 items",)), ("k.py:6:4",)),

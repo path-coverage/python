@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from path_coverage import paths_tree, manifest, decision_paths
+from path_coverage import paths_tree, decision_paths
+from path_coverage.source_file import File
 from sources import SIZE
 
 TOP = (None, None, None, None, None)
@@ -9,7 +10,7 @@ TOP = (None, None, None, None, None)
 def _places(source):
     """(parent, in, on, leaf, gives) of each row of source's one flow, its
     def on line 1, as if source were k.py."""
-    rows = paths_tree.of(source, "k.py", manifest.decisions(source, "k.py"))["k.py:1:0"]
+    rows = paths_tree.of(File.of("k.py", source))["k.py:1:0"]
     keys = ("parent", "in", "on", "leaf", "gives")
     return {key: tuple(place[name] for name in keys) for key, place in rows.items()}
 
@@ -159,9 +160,10 @@ def _misplaced(source):
     """Each misfit of every flow of source, as if it were k.py. The misfits
     are a parent that is no row of its flow, a row on no path, a path that
     its parent does not have, and a row that is its own ancestor."""
-    decisions = manifest.decisions(source, "k.py")
+    file = File.of("k.py", source)
+    decisions = file.decisions
     found = []
-    for rows in paths_tree.of(source, "k.py", decisions).values():
+    for rows in paths_tree.of(file).values():
         inner = [place for place in rows.values() if place["parent"]]
         for place in inner:
             parent = place["parent"]

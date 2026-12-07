@@ -1,38 +1,35 @@
 """What the reports say about each decision's paths beyond their counts, worked
 out from each covered file's source: where each leaf is, and what it says."""
 
-from .columns import Columns
-
 
 def of(paths, files):
     """{decision: {"leaves": [...], "taken": [...]}}: taken is each path and its
     count, as result.paths gives them, and leaves each leaf's
     ["line:col", "line:col"] span, so a tool can recover each leaf exactly.
-    files is {path: (source, decisions)}."""
+    files is {path: source_file.File}."""
     spans = _each_decision(files, _spans)
     return {decision: {"leaves": spans[decision], "taken": taken} for decision, taken in paths.items()}
 
 
 def texts(files):
     """{decision: [each leaf's source text]} for every decision in files."""
-    return _each_decision(files, lambda source, leaf: _segment(source, leaf))
+    return _each_decision(files, lambda file, leaf: _segment(file.text, leaf))
 
 
 def _each_decision(files, of_leaf):
-    """{decision: [of_leaf(source, leaf) for each leaf]} for every decision in
-    files."""
+    """{decision: [of_leaf(file, leaf) for each leaf]} for every decision in
+    files, each file the File holding it."""
     return {
-        decision: [of_leaf(source, leaf) for leaf in condition.leaves()]
-        for source, decisions in files.values()
-        for decision, condition in decisions.items()
+        decision: [of_leaf(file, leaf) for leaf in condition.leaves()]
+        for file in files.values()
+        for decision, condition in file.decisions.items()
     }
 
 
-def _spans(source, leaf):
-    """leaf's ["line:col", "line:col"], each column counted in characters
-    from 0, as decision names count them."""
-    columns = Columns(source)
-    return [columns.place(leaf.line, leaf.col), columns.place(leaf.end_line, leaf.end_col)]
+def _spans(file, leaf):
+    """leaf's ["line:col", "line:col"] in file, each column counted in
+    characters from 0, as decision names count them."""
+    return [file.columns.place(leaf.line, leaf.col), file.columns.place(leaf.end_line, leaf.end_col)]
 
 
 def _segment(source, leaf):

@@ -6,6 +6,7 @@ from function_grammar import FunctionGrammar
 
 from path_coverage import inserted_records, scopes, source_map
 from path_coverage.evaluations import Evaluations
+from path_coverage.source_file import File
 
 SEEDS = range(1, 41)
 
@@ -31,7 +32,7 @@ def _compiles(source):
 
 def _inserted(source, mode):
     """The parse of source, the file k.py, with the records mode inserts."""
-    found = source_map.Source(source, "k.py", scopes.whole(source))
+    found = source_map.Source(File.of("k.py", source),scopes.whole(source))
     return inserted_records.rewrite(ast.parse(source), found, inserted_records.Recorder(Evaluations()), mode)
 
 

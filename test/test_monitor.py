@@ -8,6 +8,7 @@ import pytest
 
 from path_coverage import code_map, frames, inserted_records, monitor, rewrite, scopes, source_map
 from path_coverage.evaluations import Enter, Evaluations
+from path_coverage.source_file import File
 from measured_runs import measured_run
 from sources import COPIED, FEE_OPENING, FIRST_SMALL, KIND_OPENING
 from tallies import untested
@@ -413,7 +414,7 @@ def _codes(source):
     k.py, once measured, logging on the Evaluations returned third."""
     module = compile(source, "k.py", "exec")
     evaluations = Evaluations()
-    monitor.measure(module, source_map.Source(source, "k.py", scopes.whole(source)), evaluations)
+    monitor.measure(module, source_map.Source(File.of("k.py", source),scopes.whole(source)), evaluations)
     functions = {const.co_name: const for const in module.co_consts if hasattr(const, "co_code")}
     return module, functions, evaluations
 
@@ -449,7 +450,7 @@ def test_d86a1f11():
     happens; a right branch that goes where its jump does not is ignored."""
     module, functions, evaluations = _codes(MEMBER)
     member, fee = functions["member"], functions["fee"]
-    tables = code_map.tables(compile(MEMBER, "k.py", "exec"), source_map.Source(MEMBER, "k.py", scopes.whole(MEMBER)))
+    tables = code_map.tables(compile(MEMBER, "k.py", "exec"), source_map.Source(File.of("k.py", MEMBER),scopes.whole(MEMBER)))
     member_table, fee_table = (table for code, table in tables.items() if code.co_name in functions)
     jump = min(member_table.left)
     goes_to, _ = member_table.right[jump]
@@ -484,7 +485,7 @@ def test_d86a1f14():
     anywhere else, as at the frame running fee's call of probe."""
     module, functions, _ = _codes(MEMBER)
     fee = functions["fee"]
-    tables = code_map.tables(compile(MEMBER, "k.py", "exec"), source_map.Source(MEMBER, "k.py", scopes.whole(MEMBER)))
+    tables = code_map.tables(compile(MEMBER, "k.py", "exec"), source_map.Source(File.of("k.py", MEMBER),scopes.whole(MEMBER)))
     mark = min(next(table for code, table in tables.items() if code.co_name == "fee").marks)
     line_started, _ = _inside(module, "fee", lambda: monitor._line_started(fee, 6), 100)
     assert [monitor._kept(fee, mark), monitor._kept(fee, 0), line_started] == [None, DISABLE, DISABLE]

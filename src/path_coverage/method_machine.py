@@ -8,7 +8,6 @@ import builtins
 from dataclasses import dataclass, replace
 
 from . import decision_paths, manifest, method_statements, stable_names
-from .columns import Columns
 from .spans import holds, span
 
 
@@ -62,29 +61,29 @@ class _Exits:
     implicit: object
 
 
-def paths(source, path, loops=False):
-    """{def decision: [path, ...]} of each function in source, at path:
-    every path its machine's dry run gives, each its steps as
-    Evaluations.ways has a way's; a loop is no fork, as _Built._loop
-    says, unless loops is True."""
-    return {decision: _distinct(entry) for decision, (_, entry) in _machines(source, path, loop_forks=loops)[1].items()}
+def paths(file, loops=False):
+    """{def decision: [path, ...]} of each function in file, a
+    source_file.File: every path its machine's dry run gives, each its
+    steps as Evaluations.ways has a way's; a loop is no fork, as
+    _Built._loop says, unless loops is True."""
+    return {decision: _distinct(entry) for decision, (_, entry) in _machines(file, loop_forks=loops).items()}
 
 
-def counts(source, path, loops=False):
-    """{def decision: how many paths} of each function in source, at path,
-    loops as paths has them: counted over its machine's states, each once,
-    so a function of billions of paths is counted without walking them."""
-    return {decision: _count(entry, {}) for decision, (_, entry) in _machines(source, path, loop_forks=loops)[1].items()}
+def counts(file, loops=False):
+    """{def decision: how many paths} of each function in file, loops as
+    paths has them: counted over its machine's states, each once, so a
+    function of billions of paths is counted without walking them."""
+    return {decision: _count(entry, {}) for decision, (_, entry) in _machines(file, loop_forks=loops).items()}
 
 
-def ways(source, path, skipping=frozenset(), loops=False):
+def ways(file, skipping=frozenset(), loops=False):
     """{def decision: {"possible": paths, "impossible": paths}} of each
-    function in source, at path, but those whose decision is in skipping.
-    Its paths are as paths gives them, loops as there: impossible those
-    giving a stable name, as stable_names finds it, both outcomes."""
-    conditions, machines = _machines(source, path, loop_forks=loops)
-    leaves = {name: _spans(condition) for name, condition in conditions.items()}
-    never_empty = _never_empty_lines(source)
+    function in file but those whose decision is in skipping. Its paths
+    are as paths gives them, loops as there: impossible those giving a
+    stable name, as stable_names finds it, both outcomes."""
+    machines = _machines(file, loop_forks=loops)
+    leaves = {name: _spans(condition) for name, condition in file.decisions.items()}
+    never_empty = _never_empty_lines(file.text)
     found = {}
     for decision, (function, entry) in machines.items():
         if decision in skipping:
@@ -118,25 +117,23 @@ def witnessed(way, loops=False):
     return found
 
 
-def _machines(source, path, loop_forks):
-    """(conditions, {def decision: (def node, its machine's entry state)})
-    of each function in source, at path, conditions {decision:
-    Condition}, its loops forks only when loop_forks is True."""
-    tree, conditions, built = _build(source, path, loop_forks)
-    columns = Columns(source)
-    return conditions, {
-        columns.name(path, node.lineno, node.col_offset): (node, built.block(node.body, END, _Exits(_uncaught, END, None, None, None)))
-        for node in ast.walk(tree)
+def _machines(file, loop_forks):
+    """{def decision: (def node, its machine's entry state)} of each
+    function in file, its loops forks only when loop_forks is True."""
+    built = _build(file, loop_forks)
+    return {
+        file.columns.name(file.path, node.lineno, node.col_offset): (node, built.block(node.body, END, _Exits(_uncaught, END, None, None, None)))
+        for node in ast.walk(file.tree)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
 
 
-def top_counter(source, path):
+def top_counter(file):
     """A function that gives how many ways one run can go through rows, a top
-    flow's decision rows in source, at path. It counts them as a function's
-    are counted: its outermost decisions one after another, each deciding
-    those inside it. source is built once, for all its top flows."""
-    _, _, built = _build(source, path, False)
+    flow's decision rows in file. It counts them as a function's are
+    counted: its outermost decisions one after another, each deciding
+    those inside it. file is built once, for all its top flows."""
+    built = _build(file, False)
 
     def count(rows):
         """How many ways one run can go through rows, as top_counter says."""
@@ -150,19 +147,16 @@ def top_counter(source, path):
     return count
 
 
-def _build(source, path, loop_forks):
-    """(tree, conditions, built) of source, at path: its parse, {decision:
-    Condition}, and the _Built of its states, its loops forks only when
-    loop_forks is True."""
-    tree, conditions, nodes, disabled = manifest.found(source, path)
-    columns = Columns(source)
-    rows = set(method_statements.reaches(source, path))
-    loops = {id(node): columns.name(path, *place) for node, place in manifest.loop_places(source, tree).items()}
-    built = _Built(
-        (conditions, nodes, loops), tree, rows, lambda node: columns.name(path, node.lineno, node.col_offset),
-        (loop_forks, disabled),
+def _build(file, loop_forks):
+    """The _Built of the states of file's functions, its loops forks only
+    when loop_forks is True."""
+    columns, path = file.columns, file.path
+    rows = set(method_statements.reaches(file))
+    loops = {id(node): columns.name(path, *place) for node, place in manifest.loop_places(file.text, file.tree).items()}
+    return _Built(
+        (file.decisions, file.nodes, loops), file.tree, rows, lambda node: columns.name(path, node.lineno, node.col_offset),
+        (loop_forks, file.disabled),
     )
-    return tree, conditions, built
 
 
 def _spans(condition):

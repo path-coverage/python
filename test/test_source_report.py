@@ -1,4 +1,5 @@
 from path_coverage import decision_paths, manifest, source_report
+from path_coverage.source_file import File
 from tallies import untested
 
 KATA = "def kata(id):\n    while ok(id) and new(id): break\n"
@@ -46,8 +47,9 @@ def test_5e2a9130():
     each group, each flow row's top coloured, a return's too, and each
     covered file's lines and decisions, each decision's fold headed by its flow
     row's top."""
-    decisions = manifest.decisions(KATA, "k.py")
-    files = {"k.py": (KATA, decisions)}
+    file = File.of("k.py", KATA)
+    decisions = file.decisions
+    files = {"k.py": file}
     flows = {
         "k.py:1:0": {"rows": [{"decision": "k.py:2:17", "top": "and"}, {"decision": None, "top": "return"}]}
     }

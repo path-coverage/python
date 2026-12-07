@@ -453,11 +453,12 @@ def _display(items, plain):
 def decisions(source, path):
     """{decision: Condition} for each decision in source, each decision named
     "path:line:col" of where decision_at places it, its col in characters."""
-    return found(source, path)[1]
+    return found(source, path, Columns(source))[1]
 
 
-def found(source, path):
-    """(tree, decisions, nodes, disabled) of source: its parse; {decision:
+def found(source, path, columns):
+    """(tree, decisions, nodes, disabled) of source, columns its Columns,
+    which name each decision's column: its parse; {decision:
     Condition}, as decisions gives it; {decision: the node of tree it is}.
     A filter's node is its test, so what Python compiled from a node can be
     traced to its decision. disabled is the line numbers not analysed, as
@@ -467,7 +468,7 @@ def found(source, path):
     tree = ast.parse(source)
     operators = operator_keywords(source)
     parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
-    finder = _DecisionFinder(path, Columns(source), if_keywords(source), builtin_blocks(tree), operators, parents)
+    finder = _DecisionFinder(path, columns, if_keywords(source), builtin_blocks(tree), operators, parents)
     finder.visit(tree)
     disabled = disabled_lines(source, path)
     for node in ast.walk(tree):

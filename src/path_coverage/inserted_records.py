@@ -28,6 +28,7 @@ from dataclasses import dataclass
 
 from . import frames, manifest, scopes
 from .evaluations import Answer, Begin, End, Enter, Exhausted, Item, Matched, Opened, Outcome, Pass, Shape, Unmatched
+from .source_file import File
 from .source_map import Source, first_line
 from .spans import span
 
@@ -529,7 +530,7 @@ def instrumented(text, name, path, evaluations, compiler, kept, mode):
     are its source_map.Source; its parse with the records mode inserts,
     logging on evaluations, compiled by compiler; and the function the
     inserted calls call, which the module must bind as NAME."""
-    source = Source(text, name, kept)
+    source = Source(File.of(name, text), kept)
     recorder = Recorder(evaluations)
     code = compiler(rewrite(ast.parse(text), source, recorder, mode), path)
     recorder.calls_from(code)

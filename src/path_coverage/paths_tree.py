@@ -27,29 +27,28 @@ class Region:
     leaf: int | None
 
 
-def of(source, path, decisions):
-    """{def decision: {"line:col": place}} for each function in source, its
-    decisions {decision: Condition}, as nested places its rows. Example:
-    def f(a): if a: x = 1 gives the write the if as its parent, in its
-    then arm, on its path 0."""
-    return {
-        decision: nested(source, decisions, rows) for decision, rows in method_statements.of(source, path).items()
-    }
+def of(file):
+    """{def decision: {"line:col": place}} for each function in file, a
+    source_file.File, as nested places its rows. Example: def f(a): if a:
+    x = 1 gives the write the if as its parent, in its then arm, on its
+    path 0."""
+    return {decision: nested(file, rows) for decision, rows in method_statements.of(file).items()}
 
 
-def nested(source, decisions, rows):
-    """{"line:col": place} of each of rows, a flow's, decisions being {decision:
-    Condition}. Each is placed in the innermost region of another row's decision
-    holding all of its own decision's code, or, for a row that is no decision, where
+def nested(file, rows):
+    """{"line:col": place} of each of rows, a flow's in file. Each is
+    placed in the innermost region of another row's decision holding all
+    of its own decision's code, or, for a row that is no decision, where
     it starts. A place is {"parent": the "line:col" of that decision, "in": its
     arm's kind, "on": the indices of that decision's possible paths, as
     decision_paths.possible orders them, that run the row, "leaf": the index of
     the leaf holding it, "gives": None}. It is TOP for a row in no region."""
+    decisions = file.decisions
     regions = [
         region
         for row in rows
         if row.decision
-        for region in _regions(source, key_of(row), decisions[row.decision])
+        for region in _regions(file.text, key_of(row), decisions[row.decision])
     ]
     places = {}
     for row in rows:

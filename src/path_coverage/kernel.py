@@ -15,7 +15,6 @@ from . import (
     inserted_records,
     kinds,
     within_methods,
-    manifest,
     measured_by,
     method_statements,
     monitor,
@@ -30,6 +29,7 @@ from . import (
     ways_report,
 )
 from .evaluations import Evaluations
+from .source_file import File
 from .tally import Tally
 from .merge import merge, merge_paths, merge_ways
 
@@ -440,7 +440,7 @@ def _finish(config, files, operands, paths, counted):
     text = _report_text(report)
     config.coverage_dir.mkdir(parents=True, exist_ok=True)
     (config.coverage_dir / "path_coverage.json").write_text(text)
-    kept_files = {path: (source, _kept(decisions, config.lines)) for path, (source, decisions) in files.items()}
+    kept_files = {path: file.kept(config.lines[path]) for path, file in files.items()}
     source = source_report.of(kept_files, paths, report["flows"], config.groups)
     (config.coverage_dir / "path_coverage.source.json").write_text(json.dumps(source))
     texts = paths_report.texts(files)
@@ -576,13 +576,13 @@ def _any_matches(paths, glob):
 
 
 def _files(config):
-    """{path relative to root: (source, decisions)} for every covered file,
-    whether or not the run imported it, all its decisions, as _finish
-    keeps only those on config.lines."""
+    """{path relative to root: File} of every covered file. It holds each
+    file whether or not the run imported it, with all its decisions, as
+    _finish keeps only those on config.lines."""
     files = {}
     for cover in config.cover:
         for relative, source in _found(config, scopes.glob(cover)).items():
-            files[relative] = (source, manifest.decisions(source, relative))
+            files[relative] = File.of(relative, source)
     return files
 
 
@@ -617,7 +617,7 @@ def _kept(named, lines):
 
 def _decisions(files):
     """Every decision of files, in one manifest."""
-    return {decision: c for _, file_decisions in files.values() for decision, c in file_decisions.items()}
+    return {decision: c for file in files.values() for decision, c in file.decisions.items()}
 
 
 def _parts(config):
