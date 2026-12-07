@@ -1,3 +1,5 @@
+import itertools
+
 import pytest
 
 from path_coverage import ways_report
@@ -13,6 +15,23 @@ def test_4e7a1b01(name, label):
     A row's line:column is read from the end of its name, its column two
     digits, so a colon in its path is no part of it."""
     assert ways_report.at(name) == label
+
+
+SHIP_WAYS = [
+    ((("k.py:2:4", (True,)), ("k.py:3:8",)), Tally({"test_ship": 2})),
+    ((("k.py:2:4", (False,)), ("k.py:4:4", (True,)), ("k.py:5:8",)), Tally({"test_ship": 1})),
+    ((("k.py:2:4", (False,)), ("k.py:4:4", (False,)), ("k.py:6:4",)), Tally({"test_free": 1})),
+]
+
+
+@pytest.mark.parametrize("order", list(itertools.permutations(SHIP_WAYS)))
+def test_4e7a1b03(order):
+    """Example: ship's three ways, its if at 2:04 true, or false with its
+    elif at 4:04 true or false, finished in each of the six orders.
+    The ways are listed in one order whichever order they were finished
+    in, as a call's way finishes only when its frame's id is reused or the
+    run ends, and which ids CPython reuses varies by platform."""
+    assert ways_report.taken(dict(order)) == ways_report.taken(dict(SHIP_WAYS))
 
 
 def test_4e7a1b02():

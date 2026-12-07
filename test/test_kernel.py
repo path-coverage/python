@@ -187,8 +187,8 @@ def test_e5a70c01(tmp_path, capsys):
                     {"at": "6:38", "top": "and", "paths": 3, "taken": 2, "decision": decision},
                 ],
                 "taken": [
-                    {"way": [{"at": "6:38", "path": [True, True]}, then], "tests": listed_untested(1)},
                     {"way": [{"at": "6:38", "path": [False, None]}, otherwise], "tests": listed_untested(1)},
+                    {"way": [{"at": "6:38", "path": [True, True]}, then], "tests": listed_untested(1)},
                 ],
                 "passes": {},
                 "covered": [
@@ -293,8 +293,8 @@ def test_e5a70c04(tmp_path, capsys):
     }
     assert report["paths"][decision]["taken"] == _taken(1, 1, 0)
     assert report["flows"]["src/single_and_trails.py:4:0"]["taken"] == [
-        {"way": [{"at": "6:38", "path": [True, True]}, {"at": "6:16", "path": [True]}], "tests": listed_untested(1)},
         {"way": [{"at": "6:38", "path": [True, False]}, {"at": "6:16", "path": [False]}], "tests": listed_untested(1)},
+        {"way": [{"at": "6:38", "path": [True, True]}, {"at": "6:16", "path": [True]}], "tests": listed_untested(1)},
     ]
     assert capsys.readouterr().out == (
         f"{decision} path never taken: `trail_id in trails` false\n"
@@ -1284,8 +1284,8 @@ def test_e5a70c2d(tmp_path, capsys):
         "would save R1\n",
         [None, 1, 1],
         [
-            {"way": [{"at": "2:04", "path": [True]}, {"at": "4:08"}], "tests": listed_untested(1)},
             {"way": [{"at": "2:04", "path": [False]}, {"at": "6:04", "path": [True]}, {"at": "8:04"}], "tests": listed_untested(2)},
+            {"way": [{"at": "2:04", "path": [True]}, {"at": "4:08"}], "tests": listed_untested(1)},
         ],
     ]
 
@@ -1304,8 +1304,8 @@ def test_e5a70c2e(tmp_path, capsys):
     flows = _written_rereport(tmp_path, "merged")["flows"]
     assert [flows["src/saving.py:4:0"]["taken"], "taken" in flows["src/saving.py:1:0"]] == [
         [
-            {"way": [{"at": "5:04", "path": [True]}, {"at": "7:08"}], "tests": listed_untested(1)},
             {"way": [{"at": "5:04", "path": [False]}, {"at": "9:04", "path": [True]}, {"at": "11:04"}], "tests": listed_untested(1)},
+            {"way": [{"at": "5:04", "path": [True]}, {"at": "7:08"}], "tests": listed_untested(1)},
         ],
         False,
     ]
@@ -1335,8 +1335,8 @@ def test_e5a70c2f(tmp_path):
         ["start", "start"],
         [["done"], ["skip", "done"]],
         [
-            {"way": [{"at": "3:04", "path": [True]}], "tests": listed_untested(1)},
             {"way": [{"at": "3:04", "path": [False]}], "tests": listed_untested(1)},
+            {"way": [{"at": "3:04", "path": [True]}], "tests": listed_untested(1)},
         ],
     ]
 
@@ -1385,8 +1385,8 @@ def test_e5a70c32(tmp_path):
     assert [found, flow["taken"], flow["passes"]] == [
         ["O2", None],
         [
-            {"way": [{"at": "2:04", "path": ["2+ items"], "passes": [prompt, late]}], "tests": listed_untested(1)},
             {"way": [{"at": "2:04", "path": ["1 item"], "passes": [prompt]}, {"at": "5:04"}], "tests": listed_untested(1)},
+            {"way": [{"at": "2:04", "path": ["2+ items"], "passes": [prompt, late]}], "tests": listed_untested(1)},
         ],
         {
             "2:04": [
@@ -1421,8 +1421,8 @@ def test_e5a70c33(tmp_path):
     assert [found, flows["src/spans.py:1:0"]["taken"], flows["src/spans.py:4:0"]["taken"]] == [
         [True, False, False],
         [
-            {"way": [{"at": "2:32", "path": [True]}], "tests": listed_untested(2)},
             {"way": [{"at": "2:32", "path": [False]}], "tests": listed_untested(1)},
+            {"way": [{"at": "2:32", "path": [True]}], "tests": listed_untested(2)},
         ],
         [{"way": [{"at": "5:04"}], "tests": listed_untested(3)}],
     ]
@@ -1444,14 +1444,14 @@ def test_e5a70c34(tmp_path):
     assert [found, flow["taken"], flow["passes"]] == [
         [[30, 30], [30], []],
         [
-            {"way": [{"at": "2:04"}, {"at": "2:28", "path": ["2+ items"], "passes": [unpaid, paid]}], "tests": listed_untested(1)},
-            {"way": [{"at": "2:04"}, {"at": "2:28", "path": ["1 item"], "passes": [paid]}], "tests": listed_untested(1)},
             {"way": [{"at": "2:04"}, {"at": "2:28", "path": ["0 items"], "passes": []}], "tests": listed_untested(1)},
+            {"way": [{"at": "2:04"}, {"at": "2:28", "path": ["1 item"], "passes": [paid]}], "tests": listed_untested(1)},
+            {"way": [{"at": "2:04"}, {"at": "2:28", "path": ["2+ items"], "passes": [unpaid, paid]}], "tests": listed_untested(1)},
         ],
         {
             "2:28": [
-                {"way": [{"at": "2:48", "path": [True]}], "tests": listed_untested(3)},
                 {"way": [{"at": "2:48", "path": [False]}], "tests": listed_untested(1)},
+                {"way": [{"at": "2:48", "path": [True]}], "tests": listed_untested(3)},
             ]
         },
     ]
@@ -1463,14 +1463,14 @@ PAID_PASS, UNPAID_PASS = [{"at": "4:08", "path": [True]}], [{"at": "4:08", "path
 
 TOTALLED = [
     [
-        {"way": [{"at": "3:04", "path": ["2+ items"], "passes": [UNPAID_PASS, PAID_PASS]}, {"at": "6:04"}], "tests": listed_untested(1)},
-        {"way": [{"at": "3:04", "path": ["1 item"], "passes": [PAID_PASS]}, {"at": "6:04"}], "tests": listed_untested(1)},
         {"way": [{"at": "3:04", "path": ["0 items"], "passes": []}, {"at": "6:04"}], "tests": listed_untested(1)},
+        {"way": [{"at": "3:04", "path": ["1 item"], "passes": [PAID_PASS]}, {"at": "6:04"}], "tests": listed_untested(1)},
+        {"way": [{"at": "3:04", "path": ["2+ items"], "passes": [UNPAID_PASS, PAID_PASS]}, {"at": "6:04"}], "tests": listed_untested(1)},
     ],
     {
         "3:04": [
-            {"way": [{"at": "4:08", "path": [True]}], "tests": listed_untested(3)},
             {"way": [{"at": "4:08", "path": [False]}], "tests": listed_untested(1)},
+            {"way": [{"at": "4:08", "path": [True]}], "tests": listed_untested(3)},
         ]
     },
 ]

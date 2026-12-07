@@ -1,7 +1,9 @@
+import gc
 import itertools
 import sys
 import textwrap
 import threading
+import weakref
 from types import SimpleNamespace
 
 import pytest
@@ -419,6 +421,36 @@ def _codes(source):
     return module, functions, evaluations
 
 
+def test_d86a1f21():
+    """Example: member's module measured, then the test's own references
+    to its code dropped.
+    Its code objects stay alive while measured. Each one's events are
+    found by its id, and an id names one object only while that object
+    lives. So a code compiled later never takes a measured code's id, and
+    with it, that code's events."""
+    module, functions, _ = _codes(MEMBER)
+    alive = [weakref.ref(code) for code in (module, *functions.values())]
+    del module, functions
+    gc.collect()
+    assert [ref() is not None for ref in alive] == [True, True, True]
+
+
+def test_d86a1f22():
+    """Example: member's module measured, then forgotten.
+    Forgetting stops measuring every code object measured so far: member's
+    start is then refused as from code never measured, and its code is no
+    longer kept alive, so no test can see what another measured."""
+    module, functions, _ = _codes(MEMBER)
+    member = functions["member"]
+    monitor.forget()
+    alive = weakref.ref(module)
+    with pytest.raises(KeyError):
+        monitor._started(member, 0)
+    del module, functions, member
+    gc.collect()
+    assert alive() is None
+
+
 def _inside(module, name, callbacks, *args):
     """(what callbacks() gives, the id of the frame it is called from),
     called from inside a call of module's function name with args, as
@@ -495,16 +527,19 @@ def test_d86a1f13():
     """Example: the start callback, for member's code, for the module's,
     and for code never measured.
     member's start logs its entry, counted once the log is rebuilt; the
-    module's, no function's, has no flow, so it is disabled, as is the
-    start of code never measured: never seen again."""
+    module's, no function's, has no flow, so it is disabled: never seen
+    again. Only measured code has its events on, so an event from code
+    never measured is refused loudly, as no run can send one."""
     module, functions, evaluations = _codes(MEMBER)
     unmeasured = compile("RATE = 3\n", "k.py", "exec")
     member_started, _ = _inside(module, "member", lambda: monitor._started(functions["member"], 0), True, True)
-    started = [member_started, *(monitor._started(code, 0) for code in (module, unmeasured))]
+    started = [member_started, monitor._started(module, 0)]
     assert [started, [actions for _, actions in evaluations.log]] == [
-        [None, DISABLE, DISABLE],
+        [None, DISABLE],
         [(Enter("k.py:1:0"),)],
     ]
+    with pytest.raises(KeyError):
+        monitor._started(unmeasured, 0)
     evaluations.flush()
     assert evaluations.reached == {"k.py:1:0": untested(1)}
 

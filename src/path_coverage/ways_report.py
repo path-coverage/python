@@ -11,10 +11,13 @@ from . import naming, tally
 
 def taken(walked):
     """[{"way": [step, ...], "tests": Tally}] of walked, {way: Tally}, one
-    unit's ways as Evaluations.ways has them, in the order first taken.
+    unit's ways as Evaluations.ways has them, sorted by their JSON. A way
+    is counted when its call's frame id is reused or the run ends, which
+    varies by platform, so the order that counted them means nothing.
     Example: {(("k.py:2:4", (True,)), ("k.py:4:8",)): t} gives
     [{"way": [{"at": "2:04", "path": [True]}, {"at": "4:08"}], "tests": t}]."""
-    return [{"way": way(each), "tests": counted} for each, counted in walked.items()]
+    listed = [{"way": way(each), "tests": counted} for each, counted in walked.items()]
+    return sorted(listed, key=lambda each: json.dumps(each["way"]))
 
 
 def way(steps):

@@ -11,6 +11,7 @@ seen there again. The package is never itself measured, as it would
 measure itself."""
 
 import sys
+from dataclasses import dataclass
 
 from . import code_map, frames, inserted_records
 from .evaluations import Enter
@@ -26,17 +27,37 @@ LOCAL = EVENTS.BRANCH_LEFT | EVENTS.BRANCH_RIGHT | EVENTS.INSTRUCTION | EVENTS.P
 # profiler or coverage last.
 TOOLS = (3, 4, 5, 2, 0, 1)
 
-# What each event means, by (id(code), offset): branches left, (Evaluations,
-# actions); branches right, (Evaluations, offset gone to, actions);
-# instructions, (Evaluations, actions). Starts by id(code): (Evaluations,
-# actions), each a function's entry.
-_left = {}
-_right = {}
-_marks = {}
-_entries = {}
 
-# Every code object mapped, kept alive so its id names no other.
-_codes = []
+
+@dataclass(frozen=True, slots=True)
+class Measured:
+    """A measured code object, and what each of its events means, logged
+    on evaluations. By offset, left holds a branch left's actions, right
+    a branch right's (offset gone to, actions), and marks an instruction's
+    actions. entry holds its start's actions, a function's entry, or None
+    for code with no flow."""
+
+    code: object
+    evaluations: object
+    left: dict
+    right: dict
+    marks: dict
+    entry: tuple | None
+
+    def noted(self, actions):
+        """None, keeping the event, having noted actions, what it means, on
+        evaluations under _key(code). When actions is None, the event means
+        nothing, so it gives DISABLE, with no frame looked for."""
+        if actions is None:
+            return DISABLE
+        self.evaluations.note(_key(self.code), actions)
+        return None
+
+
+# Each measured code object's Measured, by id(code). The Measured holds its
+# code, so the code lives as long as its entry does, and its id names no
+# other object while the entry is there to be found.
+_measured = {}
 
 
 def compiled(tree, path):
@@ -67,16 +88,21 @@ def measure(code, source, evaluations):
     for each, table in code_map.tables(code, source).items():
         if (0 if each is code else each.co_firstlineno) not in source.kept:
             continue
-        key = id(each)
-        _codes.append(each)
-        _left.update({(key, offset): (evaluations, actions) for offset, actions in table.left.items()})
-        _right.update({(key, offset): (evaluations, *found) for offset, found in table.right.items()})
-        _left.update({(key, alias): _left[(key, offset)] for alias, offset in table.left_aliases.items()})
-        _right.update({(key, alias): _right[(key, offset)] for alias, offset in table.right_aliases.items()})
-        _marks.update({(key, offset): (evaluations, actions) for offset, actions in table.marks.items()})
-        if table.entry is not None:
-            _entries[key] = (evaluations, (Enter(table.entry),))
+        left = {**table.left, **{alias: table.left[offset] for alias, offset in table.left_aliases.items()}}
+        right = {**table.right, **{alias: table.right[offset] for alias, offset in table.right_aliases.items()}}
+        entry = None if table.entry is None else (Enter(table.entry),)
+        _measured[id(each)] = Measured(each, evaluations, left, right, dict(table.marks), entry)
         MONITORING.set_local_events(_tool, each, LOCAL)
+
+
+def forget():
+    """Stops measuring every code object measured so far: its events are
+    turned off, and it is no longer kept alive. A run measures for the
+    life of its process, so only tests forget, that none sees what
+    another measured."""
+    for measured in _measured.values():
+        MONITORING.set_local_events(_tool, measured.code, 0)
+    _measured.clear()
 
 
 def _claim():
@@ -106,24 +132,27 @@ def _key(code):
 
 def _branched_left(code, offset, _destination):
     """Logs what a left branch at offset in code means."""
-    return _noted(_left.get((id(code), offset)), code)
+    measured = _measured[id(code)]
+    return measured.noted(measured.left.get(offset))
 
 
 def _branched_right(code, offset, destination):
     """Logs what a right branch at offset in code means, when it goes where
     its jump goes: Python 3.14 also reports one from a loop's end that
     names the last jump taken, which it never took."""
-    found = _right.get((id(code), offset))
+    measured = _measured[id(code)]
+    found = measured.right.get(offset)
     if found is None:
         return DISABLE
-    evaluations, goes_to, actions = found
+    goes_to, actions = found
     if destination == goes_to:
-        evaluations.note(_key(code), actions)
+        measured.evaluations.note(_key(code), actions)
 
 
 def _instruction(code, offset):
     """Logs what reaching the instruction at offset in code means."""
-    return _noted(_marks.get((id(code), offset)), code)
+    measured = _measured[id(code)]
+    return measured.noted(measured.marks.get(offset))
 
 
 def _line_started(code, _line):
@@ -137,27 +166,16 @@ def _kept(code, offset):
     there is marked. Python 3.14 drops an instruction event at the start of
     a line once another tool, eg coverage.py, disables its own line event
     there, unless a line event is still wanted. DISABLE anywhere else."""
-    return None if (id(code), offset) in _marks else DISABLE
+    return None if offset in _measured[id(code)].marks else DISABLE
 
 
 def _started(code, _offset):
     """Logs the start of a measured function, its entry, which starts its
     call's way in its frame. Disables the start of any other code, eg a
-    generator expression's, which has no flow, and of code never
-    measured."""
-    return _noted(_entries.get(id(code)), code)
-
-
-def _noted(found, code):
-    """Notes found, (evaluations, actions) an event in code means, on
-    evaluations under _key(code), the key of the frame running code: None,
-    keeping the event; DISABLE, the event meaning nothing, when found is
-    None, with no frame looked for."""
-    if found is None:
-        return DISABLE
-    evaluations, actions = found
-    evaluations.note(_key(code), actions)
-    return None
+    generator expression's, which has no flow. Only measured code has its
+    events on, so code never measured raises KeyError: no run sends one."""
+    measured = _measured[id(code)]
+    return measured.noted(measured.entry)
 
 
 # This package's tool id, claimed once, as it is first imported.

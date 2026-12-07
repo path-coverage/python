@@ -2,6 +2,8 @@ import importlib.util
 import tempfile
 from pathlib import Path
 
+import pytest
+
 SPEC = importlib.util.spec_from_file_location(
     "run_mutants", Path(__file__).parent.parent / "bin" / "run_mutants.py"
 )
@@ -126,6 +128,20 @@ def test_5d29a70c():
     statuses = {*status_by_exit_code.values(), "no tests", "harness failed"}
     assert {each for each in statuses if not run_mutants.fails(each)} == {"killed"}
     assert run_mutants.fails("timeout")
+
+
+@pytest.mark.parametrize(
+    ("seconds", "limit"),
+    [(0.0, 2), (0.05, 3), (1.46, 10), (23.12, 118), (40.03, 203)],
+)
+def test_5d29a70d(seconds, limit):
+    """Example: the unmutated seconds of the tests of five mutants, from
+    none to _decides' 164 tests.
+    A job may take five times its tests' seconds, and two seconds more,
+    in whole seconds, before it times out. Jobs that ran all their tests
+    under a full parallel load took at most 2.8 times their tests'
+    seconds, with less than half a second more for the smallest."""
+    assert run_mutants.wall_limit(seconds) == limit
 
 
 def test_5d29a705():

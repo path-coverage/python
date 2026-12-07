@@ -47,6 +47,12 @@ TIMED_OUT = 36
 # failure, which fails every mutated function.
 CLEAN = ""
 FORCED_FAIL = "fail"
+# A job's time limit: SLOWDOWN times the seconds its tests took unmutated,
+# and OVERHEAD seconds more. Jobs that ran all their tests under a full
+# parallel load took at most 2.8 times their tests' seconds, and the
+# smallest less than half a second more, so each has a margin.
+SLOWDOWN = 5
+OVERHEAD = 2
 # How many ended jobs between each progress line.
 PROGRESS_EVERY = 500
 
@@ -161,6 +167,13 @@ def against_baseline(failing, baseline):
     mutants can make one change: new, those beyond the baseline; stale,
     the baseline's beyond the failing, killed now."""
     return list((Counter(failing) - Counter(baseline)).elements()), list((Counter(baseline) - Counter(failing)).elements())
+
+
+def wall_limit(seconds):
+    """How many whole seconds a job runs before it times out, when its
+    tests took seconds unmutated. It is SLOWDOWN times those, and OVERHEAD
+    more, for the tests' collection and a full parallel load."""
+    return math.ceil(SLOWDOWN * seconds + OVERHEAD)
 
 
 def fails(status):
@@ -281,14 +294,12 @@ class Jobs:
     its log and exit code in a run directory, its temp files in a scratch."""
 
     def __init__(self, run_dir, scratch):
-        """Loads the runner mutmut runs tests with, and its time limits, to
-        run jobs recorded in run_dir, a RunDirectory, each with its temp
-        files in scratch, a Scratch."""
-        from mutmut.configuration import config
+        """Loads the runner mutmut runs tests with, to run jobs recorded in
+        run_dir, a RunDirectory, each with its temp files in scratch, a
+        Scratch."""
         from mutmut.runners.harness import PytestRunner
 
         self.runner = PytestRunner()
-        self.config = config()
         self.workers = os.cpu_count()
         self.run_dir = run_dir
         self.scratch = scratch
@@ -347,8 +358,8 @@ class Jobs:
     def _fork(self, label, mutant, tests, seconds):
         """The pid of a child running tests with mutant on. Its output goes
         in its log, and its temp files in its own scratch dir. When
-        seconds is given, it runs under the CPU limit mutmut sets and a wall
-        limit of half that, as an endless loop would never end."""
+        seconds is given, it runs under wall_limit's time limit, as an
+        endless loop would never end."""
         sys.stdout.flush()
         sys.stderr.flush()
         pid = os.fork()
@@ -393,15 +404,14 @@ class Jobs:
             os._exit(code)
 
     def _limit(self, seconds):
-        """Limits this process to the CPU time mutmut gives tests that took
-        seconds, and the wall time of half that."""
-        limit = math.ceil(
-            (seconds + self.config.timeout_constant) * self.config.timeout_multiplier * 2
-        )
+        """Limits this process, whose tests took seconds unmutated, to
+        wall_limit's wall time, and to as much CPU time: the CPU limit
+        ends a loop in C, which never runs the alarm's Python handler."""
+        limit = wall_limit(seconds)
         cpu = limit + int(process_time())
         resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 1))
         signal.signal(signal.SIGALRM, lambda *_: os._exit(TIMED_OUT))
-        signal.alarm(max(1, limit // 2))
+        signal.alarm(limit)
 
     def _stop(self, label, why):
         """Exits 1, printing why and job label's output."""

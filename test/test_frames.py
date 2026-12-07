@@ -30,7 +30,7 @@ CALLBACKS = {
 }
 
 # Every function of monitor's an event runs through, callbacks included.
-MONITOR_FUNCTIONS = [*CALLBACKS.values(), "_key", "_kept", "_noted"]
+MONITOR_FUNCTIONS = [*CALLBACKS.values(), "_key", "_kept"]
 
 
 def _passed_through(function):
@@ -51,6 +51,7 @@ def _through_extra_frames(monkeypatch):
     until the with-block ends."""
     for name in MONITOR_FUNCTIONS:
         monkeypatch.setattr(monitor, name, _passed_through(getattr(monitor, name)))
+    monkeypatch.setattr(monitor.Measured, "noted", _passed_through(monitor.Measured.noted))
     monkeypatch.setattr(inserted_records, "_key", _passed_through(inserted_records._key))
     monkeypatch.setattr(inserted_records.Recorder, "record", _passed_through(inserted_records.Recorder.record))
     for event, name in CALLBACKS.items():
