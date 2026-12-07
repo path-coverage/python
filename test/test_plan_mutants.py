@@ -59,8 +59,11 @@ def test_c84f1d05():
 
 def test_c84f1d06():
     """Each mutant is planned, by its src file and key, with its sorted
-    tests and its description. A mutant of an if's one-line arm gets the
-    if's tests; a mutant of lines that no test reached gets none."""
+    tests, its description, and its identity. The identity is the
+    description without its line, as an edit elsewhere in the file moves
+    the line, and a baseline of survivors must keep naming the mutant.
+    A mutant of an if's one-line arm gets the if's tests; a mutant of
+    lines that no test reached gets none."""
     mutants = [
         (PATH, "path_coverage.tally.x_add__mutmut_4"),
         (PATH, f"path_coverage.tally.{TOTAL_MUTANT}"),
@@ -77,6 +80,13 @@ def test_c84f1d06():
                     "+    if counted is None: counted = tallies[at] = None",
                 ]
             ),
+            "identity": "\n".join(
+                [
+                    "src/path_coverage/tally.py: add",
+                    f"-{IF_LINE}",
+                    "+    if counted is None: counted = tallies[at] = None",
+                ]
+            ),
         },
         {
             "key": f"path_coverage.tally.{TOTAL_MUTANT}",
@@ -84,6 +94,13 @@ def test_c84f1d06():
             "description": "\n".join(
                 [
                     "src/path_coverage/tally.py:21: Tally.total",
+                    "-        return sum(self.by_test.values())",
+                    "+        return sum(None)",
+                ]
+            ),
+            "identity": "\n".join(
+                [
+                    "src/path_coverage/tally.py: Tally.total",
                     "-        return sum(self.by_test.values())",
                     "+        return sum(None)",
                 ]

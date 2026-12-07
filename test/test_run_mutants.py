@@ -100,6 +100,34 @@ def test_5d29a709(tmp_path):
     assert run.pending(["clean"]) == ["clean"]
 
 
+ADD_NONE = "src/path_coverage/tally.py: add\n-    if counted is None:\n+    if counted is not None:"
+TOTAL_NONE = "src/path_coverage/tally.py: Tally.total\n-        return sum(self.by_test.values())\n+        return sum(None)"
+ADD_ZERO = "src/path_coverage/tally.py: add\n-    counted.add(test, 1)\n+    counted.add(test, 0)"
+
+
+def test_5d29a70b():
+    """Example: add's negated if surviving twice and Tally.total's sum(None)
+    once, against a baseline of add's negated if once and add's
+    counted.add(test, 0).
+    Survivors are counted by identity, as two mutants can make the same
+    change in one function. A survivor beyond the baseline is new; a
+    baseline entry beyond the survivors is stale, killed now, and must
+    leave the baseline, so the baseline names exactly what survives."""
+    new, stale = run_mutants.against_baseline([ADD_NONE, TOTAL_NONE, ADD_NONE], [ADD_NONE, ADD_ZERO])
+    assert (new, stale) == ([ADD_NONE, TOTAL_NONE], [ADD_ZERO])
+
+
+def test_5d29a70c():
+    """Only a mutant its tests killed passes. One that timed out fails, as
+    a timeout cannot tell a mutant that loops from tests that are slow.
+    Each other status that a job can end with fails too."""
+    from mutmut.stats import status_by_exit_code
+
+    statuses = {*status_by_exit_code.values(), "no tests", "harness failed"}
+    assert {each for each in statuses if not run_mutants.fails(each)} == {"killed"}
+    assert run_mutants.fails("timeout")
+
+
 def test_5d29a705():
     """A job whose harness raised has a status of its own, not one of
     mutmut's, as it says nothing of the mutant."""

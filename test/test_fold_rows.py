@@ -17,6 +17,12 @@ def _of_kind(rows, kind):
     return [row for row in rows if row["kind"] == kind]
 
 
+def _and_taken_once_each(*operands):
+    """The tree of an and of operands with two paths, taken once each: on
+    the first the and is true, on the second false."""
+    return {"operator": "and", "counts": [1, 1], "cells": [True, False], "operands": list(operands)}
+
+
 def test_a91f2b01():
     """Example: user.active and user.admin, a path never taken, then two
     taken, once and 1284 times.
@@ -49,19 +55,14 @@ def test_a91f2b02():
     The nested or is a row of its own, with its value on each path, its
     operator coloured as the keyword it is.
     Its operands are indented under its branch: a tee to y, an ell to z."""
-    tree = {
-        "operator": "and",
-        "counts": [1, 1],
-        "cells": [True, False],
-        "operands": [
-            {"text": "x", "cells": [True, False]},
-            {
-                "operator": "or",
-                "cells": [True, None],
-                "operands": [{"text": "y", "cells": [True, None]}, {"text": "z", "cells": [None, None]}],
-            },
-        ],
-    }
+    tree = _and_taken_once_each(
+        {"text": "x", "cells": [True, False]},
+        {
+            "operator": "or",
+            "cells": [True, None],
+            "operands": [{"text": "y", "cells": [True, None]}, {"text": "z", "cells": [None, None]}],
+        },
+    )
     rows = fold_rows.rows(tree)
     assert [(row["kind"], row["branch"], *_shown(row)) for row in rows[1:]] == [
         ("operand", "ths", "x", "T", "F"),
@@ -75,19 +76,14 @@ def test_a91f2b09():
     """Example: (y or z) and x, two paths taken once each.
     The nested or is not the and's last operand, so its own operands are
     indented under a bar running on down to x: a tee to y, an ell to z."""
-    tree = {
-        "operator": "and",
-        "counts": [1, 1],
-        "cells": [True, False],
-        "operands": [
-            {
-                "operator": "or",
-                "cells": [True, False],
-                "operands": [{"text": "y", "cells": [True, False]}, {"text": "z", "cells": [None, False]}],
-            },
-            {"text": "x", "cells": [True, None]},
-        ],
-    }
+    tree = _and_taken_once_each(
+        {
+            "operator": "or",
+            "cells": [True, False],
+            "operands": [{"text": "y", "cells": [True, False]}, {"text": "z", "cells": [None, False]}],
+        },
+        {"text": "x", "cells": [True, None]},
+    )
     rows = fold_rows.rows(tree)
     assert [(row["kind"], row["branch"], *_shown(row)) for row in rows[1:]] == [
         ("subtree", "ths", "or", "T", "F"),

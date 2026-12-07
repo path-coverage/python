@@ -183,3 +183,11 @@ RESTOCK = (
     "            item.reorder()\n"
     "    return items\n"
 )
+
+# ship, whose default rate is a ternary the module's code evaluates as it
+# runs the def, then a ternary in its body that a call of ship evaluates.
+SHIP_RATE_DEFAULT = (
+    "FAST = True\n"
+    "def ship(fast, rate=2 if FAST else 1):\n"
+    "    return rate if fast else 0\n"
+)

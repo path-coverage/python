@@ -1,7 +1,8 @@
 """Generates mutmut's mutants of src/ into mutants/, and runs each mutant
 against only the tests bin/plan_mutants.py chose for it: those
 path_coverage's report says reached the lines the mutant changes. Prints
-each mutant those tests do not kill, and exits 1 when there is any.
+each mutant those tests do not kill that the baseline does not list, and
+each baseline entry they kill now, and exits 1 when there is any.
 
 Each run writes into a directory of its own under mutants/runs: each job's
 log, and its exit code the moment it ends. A run that dies loses only the
@@ -33,8 +34,9 @@ EXAMPLE = """\
 example:
   bin/run_mutants.py generate
   bin/plan_mutants.py reports/paths/path_coverage.json mutants/plan.json
-  bin/run_mutants.py run mutants/plan.json
-  bin/run_mutants.py run mutants/plan.json --resume mutants/runs/20261207T101500.123456
+  bin/run_mutants.py run mutants/plan.json --baseline mutants_baseline.json
+  bin/run_mutants.py run mutants/plan.json --baseline mutants_baseline.json --resume mutants/runs/20261207T101500.123456
+  bin/run_mutants.py run mutants/plan.json --baseline mutants_baseline.json --write-baseline
 """
 
 # The exit code of a job whose harness raised, which no pytest exit gives.
@@ -45,9 +47,6 @@ TIMED_OUT = 36
 # failure, which fails every mutated function.
 CLEAN = ""
 FORCED_FAIL = "fail"
-# The statuses that count as the tests telling a mutant apart; any other,
-# eg survived or suspicious, is reported.
-KILLED = {"killed", "timeout"}
 # How many ended jobs between each progress line.
 PROGRESS_EVERY = 500
 
@@ -69,12 +68,23 @@ def main(argv):
         metavar="RUN_DIR",
         help="the directory of an earlier run of the plan: run only its jobs with no exit recorded",
     )
+    running.add_argument(
+        "--baseline",
+        metavar="FILE",
+        required=True,
+        help="the identities of the mutants recorded as failing: the run fails on any other, and on any killed now",
+    )
+    running.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="write the identities of this run's failing mutants to the baseline instead of checking against it",
+    )
     args = parser.parse_args(argv)
     if args.command == "generate":
         generate()
     else:
         run_dir = RunDirectory(args.resume) if args.resume else RunDirectory.fresh(RUNS)
-        run(json.loads(Path(args.plan).read_text()), run_dir)
+        run(json.loads(Path(args.plan).read_text()), run_dir, Path(args.baseline), args.write_baseline)
 
 
 def generate():
@@ -95,11 +105,13 @@ def generate():
     create_mutants(os.cpu_count())
 
 
-def run(planned, run_dir):
+def run(planned, run_dir, baseline, write_baseline):
     """Runs each mutant of planned, as bin/plan_mutants.py lists them,
-    against its tests, its log and exit in run_dir, then prints each one not
-    killed, and exits 1 when there is any, or when the tests cannot tell any
-    mutant apart."""
+    against its tests, its log and exit in run_dir. Then, with
+    write_baseline, it writes the identities of the mutants not killed to
+    baseline, a path. Otherwise it prints each one not killed that baseline
+    does not list, and each baseline entry killed now, and exits 1 when
+    there is any, or when the tests cannot tell any mutant apart."""
     imported = sorted(name for name in sys.modules if name.split(".")[0] == "path_coverage")
     if imported:
         sys.exit(f"path_coverage is imported before its mutants run: {', '.join(imported)}")
@@ -124,13 +136,38 @@ def run(planned, run_dir):
         each["key"]: status(exits[each["key"]]) if each["tests"] else "no tests"
         for each in planned
     }
-    failing = [each for each in planned if statuses[each["key"]] not in KILLED]
-    for each in failing:
-        print(f"{each['description']}\n  {statuses[each['key']]}\n")
     for name, count in sorted(Counter(statuses.values()).items()):
         print(f"{name}: {count}")
-    if failing:
+    failing = [each for each in planned if fails(statuses[each["key"]])]
+    identities = [each["identity"] for each in failing]
+    if write_baseline:
+        baseline.write_text(json.dumps(sorted(identities), indent=2) + "\n")
+        print(f"{len(identities)} failing mutants written to {baseline}")
+        return
+    new, stale = against_baseline(identities, json.loads(baseline.read_text()))
+    described = {each["identity"]: f"{each['description']}\n  {statuses[each['key']]}" for each in failing}
+    for identity in new:
+        print(f"{described[identity]}\n")
+    for identity in stale:
+        print(f"{identity}\n  killed now: take it out of {baseline}\n")
+    print(f"new failing mutants: {len(new)}, baseline entries killed now: {len(stale)}")
+    if new or stale:
         sys.exit(1)
+
+
+def against_baseline(failing, baseline):
+    """(new, stale) of failing, the identities of the mutants not killed,
+    against baseline, those recorded as failing, each counted, as two
+    mutants can make one change: new, those beyond the baseline; stale,
+    the baseline's beyond the failing, killed now."""
+    return list((Counter(failing) - Counter(baseline)).elements()), list((Counter(baseline) - Counter(failing)).elements())
+
+
+def fails(status):
+    """Whether a mutant whose job ended with status is reported: every
+    status but killed is, a timeout too, as it cannot tell a mutant that
+    loops from tests that are slow."""
+    return status != "killed"
 
 
 def status(exit_code):

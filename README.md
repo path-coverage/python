@@ -18,6 +18,7 @@ It was started by the engineers at
 - [Use when you cannot edit the code!](#use-when-you-cannot-edit-the-code)
 - [Reporting saved runs](#reporting-saved-runs)
 - [Not analysing a block](#not-analysing-a-block)
+- [How path_coverage is tested](#how-path_coverage-is-tested)
 - [Further docs](#further-docs)
 
 ## What is path coverage
@@ -78,8 +79,8 @@ code it replaces, [disable](#not-analysing-a-block) the block instead.
 
 ## Installation
 
-path_coverage needs CPython 3.14, and only 3.14: it reads the bytecode
-CPython compiles, which each release may change. Install the wheel of a
+path_coverage needs CPython 3.14. It reads the bytecode CPython compiles, 
+which each release may change. Install the wheel of a
 [release](https://github.com/path-coverage/python/releases), eg:
 
 ```sh
@@ -204,6 +205,33 @@ Each of these is refused, with the file and line it is on:
 - a `# path: disable` without a `# path: enable` after it
 - a statement that starts between the two comments and ends after the
   `# path: enable`
+
+## How path_coverage is tested
+
+path_coverage holds itself to the bar it sets:
+
+- Example-based tests of every module, each pinning one concrete case.
+- Property tests: functions generated from a seeded grammar, called with
+  every combination of their leaves' values, the paths each call takes
+  checked against an oracle that derives them from a trace of the call.
+- path_coverage measures its own code and tests as they run: every path
+  of both is taken, and no function has more than 16 paths.
+- coverage.py's line and branch coverage of both is 100%.
+- Every JSON report a run writes is checked against its schema.
+- Mutation testing: each mutant of `src/` that
+  [mutmut](https://github.com/boxed/mutmut) makes is run
+  against only the tests that path_coverage's own report says reached
+  the lines it changes. A mutant that survives them, times out, or that
+  no test reaches, is a finding, unless `mutants_baseline.json` lists it
+  among today's findings, which are yet to be triaged.
+- No duplicate code, as [arid](https://pypi.org/project/arid/) detects it.
+- A docstring on every def and class, its readability judged with
+  [spaCy](https://spacy.io).
+- No likely bug that [ruff](https://github.com/astral-sh/ruff) can find.
+
+CI runs every check but mutation testing, which is run locally
+(`make check_mutants`). [Development](docs/development.md) has the
+details.
 
 ## Further docs
 

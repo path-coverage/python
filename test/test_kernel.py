@@ -12,7 +12,7 @@ import pytest
 
 import path_coverage
 from path_coverage import inserted_records
-from sources import SAVE, SHIP_EXPRESS, TOTAL
+from sources import SAVE, SHIP_EXPRESS, SHIP_RATE_DEFAULT, TOTAL
 from tallies import UNTESTED_TESTS, listed_untested
 
 PROJECTS = Path(__file__).parent / "projects"
@@ -43,6 +43,17 @@ def _measured(start, *args, **settings):
         path_coverage.stop()
     [report] = exits
     report()
+
+
+def _main_run(**settings):
+    """The exit of a main run started with settings and stopped at once,
+    so that it reaches nothing itself. Calling the exit adds the parts its
+    workers wrote since, then writes the report."""
+    exits = []
+    path_coverage.start(**settings, on_exit=exits.append)
+    path_coverage.stop()
+    [report] = exits
+    return report
 
 
 def _report_json(coverage_dir, name="path_coverage.json"):
@@ -231,9 +242,7 @@ def test_e5a70c47(tmp_path, capsys):
     report."""
     project = PROJECTS / "single_and"
     settings = {"root": project, "cover": ["src/**/*.py"], "coverage_dir": tmp_path}
-    main_exits = []
-    path_coverage.start(**settings, on_exit=main_exits.append)
-    path_coverage.stop()
+    main_exit = _main_run(**settings)
     with _measured(path_coverage.start, **settings, part="gw0"):
         _imported(project, "single_and_trails").is_new("T2", {})
     part = tmp_path / "path_coverage.gw0.json"
@@ -241,7 +250,7 @@ def test_e5a70c47(tmp_path, capsys):
     report["files"] = {"src/single_and_trails.py": "0" * 64}
     part.write_text(json.dumps(report))
     with pytest.raises(ValueError) as refused:
-        main_exits[0]()
+        main_exit()
     assert str(refused.value) == f"{part} measured other files: src/single_and_trails.py"
     assert not (tmp_path / "path_coverage.json").exists()
     assert capsys.readouterr().out == ""
@@ -260,9 +269,7 @@ def test_e5a70c04(tmp_path, capsys):
     stale.parent.mkdir(exist_ok=True)
     stale.write_text('{"decisions": {}}')
     settings = {"root": project, "cover": ["src/**/*.py"], "coverage_dir": tmp_path}
-    main_exits = []
-    path_coverage.start(**settings, on_exit=main_exits.append)
-    path_coverage.stop()
+    main_exit = _main_run(**settings)
     assert not stale.exists()
     with _measured(path_coverage.start, **settings, part="gw0"):
         trails = _imported(project, "single_and_trails")
@@ -273,7 +280,7 @@ def test_e5a70c04(tmp_path, capsys):
     part = _report_json(tmp_path, "path_coverage.gw0.json")
     reached = ["src/single_and_trails.py:4:0", "src/single_and_trails.py:6:4"]
     assert (part["events"], sorted(part["reached"])) == ("monitoring", reached)
-    main_exits[0]()
+    main_exit()
     assert sorted(_report_json(tmp_path)["reached"]) == reached
     decision = "src/single_and_trails.py:6:38"
     report = _report_json(tmp_path)
@@ -949,12 +956,7 @@ def test_e5a70c48(tmp_path, capsys):
     The default is evaluated once, by the module's code as it runs the
     def, never by a call of ship, so it is no decision of ship's. It is
     neither measured nor reported, and the one gap is in ship's body."""
-    source = (
-        "FAST = True\n"
-        "def ship(fast, rate=2 if FAST else 1):\n"
-        "    return rate if fast else 0\n"
-    )
-    _written_src(tmp_path, "ship.py", source)
+    _written_src(tmp_path, "ship.py", SHIP_RATE_DEFAULT)
     with _measured_written(tmp_path, cover=["src/ship.py::ship"], report=["gaps"]):
         assert _imported(tmp_path, "ship").ship(True) == 2
     assert sorted(_report_json(tmp_path)["decisions"]) == ["src/ship.py:3:16"]

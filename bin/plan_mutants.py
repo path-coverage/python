@@ -68,9 +68,10 @@ def _mutants(mutants):
 
 
 def plan(mutants, src_of, module_of, report):
-    """[{key, tests, description}] for each (src file, key) in mutants: the
-    sorted ids of the tests that report, a saved path_coverage report, says
-    reached the lines the mutant changes, and its description. src_of(path)
+    """[{key, tests, description, identity}] for each (src file, key) in
+    mutants: the sorted ids of the tests that report, a saved path_coverage
+    report, says reached the lines the mutant changes, its description, and
+    its identity, its description without its line. src_of(path)
     gives a src file's text, module_of(path) the module mutmut wrote for it."""
     planned = []
     for path, key in mutants:
@@ -82,6 +83,7 @@ def plan(mutants, src_of, module_of, report):
                 "key": key,
                 "tests": sorted(reached_by(report, path, source, _lines(change))),
                 "description": _described(path, mutant, change),
+                "identity": _identity(path, mutant, change),
             }
         )
     return planned
@@ -113,20 +115,28 @@ def _lines(change):
 
 def _described(src_path, mutant, change):
     """description of mutant, in src_path, from change, as _changes gives it."""
-    def_line, before, after, opcodes = change
-    return "\n".join(
-        [
-            f"{src_path}:{def_line + opcodes[0][1]}: {_name_in_src(mutant)}",
-            *[
-                text
-                for _, start, end, after_start, after_end in opcodes
-                for text in [
-                    *[f"-{line}" for line in before[start:end]],
-                    *[f"+{line}" for line in after[after_start:after_end]],
-                ]
-            ],
+    def_line, _, _, opcodes = change
+    return "\n".join([f"{src_path}:{def_line + opcodes[0][1]}: {_name_in_src(mutant)}", *_texts(change)])
+
+
+def _identity(src_path, mutant, change):
+    """mutant's description, in src_path, from change, without its line:
+    what names it however an edit elsewhere in the file moves it."""
+    return "\n".join([f"{src_path}: {_name_in_src(mutant)}", *_texts(change)])
+
+
+def _texts(change):
+    """The lines change, as _changes gives it, took out, each led by -,
+    and those it put in, each led by +."""
+    _, before, after, opcodes = change
+    return [
+        text
+        for _, start, end, after_start, after_end in opcodes
+        for text in [
+            *[f"-{line}" for line in before[start:end]],
+            *[f"+{line}" for line in after[after_start:after_end]],
         ]
-    )
+    ]
 
 
 def _changes(src_source, module_source, mutant):

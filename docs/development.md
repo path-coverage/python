@@ -26,6 +26,30 @@ runs locally exactly as it does in CI:
   `bin/`, by the rules `pyproject.toml`'s `[tool.ruff.lint]` selects:
   only those whose hits are almost always real bugs, never style.
 
+Mutation testing is run locally, not in CI:
+
+- `make check_mutants`: mutmut generates the mutants of `src/` into
+  `mutants/`; `bin/plan_mutants.py` picks each mutant's tests, those
+  that the report the last `make check_tests` wrote says reached the
+  lines it changes, so run that first; and `bin/run_mutants.py` runs
+  them. A mutant fails when it survives its tests, times out, as a
+  timeout cannot tell a mutant that loops from tests that are slow, or
+  no test reached it. The check fails on a failing mutant that `mutants_baseline.json`
+  does not list, and on one it lists that is killed now, so the
+  baseline names exactly the mutants that fail today. A mutant is
+  named there by its file, its function and the lines it changes, not
+  by its line number, so an edit elsewhere in the file leaves it named.
+  Each mutant's result is written to disk as it ends, in a directory of
+  the run's own under `mutants/runs`, so a run that dies loses only the
+  mutants in flight, and `bin/run_mutants.py run mutants/plan.json
+  --baseline mutants_baseline.json --resume <that directory>` runs only
+  the others.
+
+`make mutants_baseline` runs the mutants as `make check_mutants` does,
+then writes every failing mutant to `mutants_baseline.json` instead of
+checking against it. Run it after killing a baselined mutant, so the
+baseline shrinks.
+
 On each push to `main`, CI then runs `make publish_badges`, which writes
 the README's path-coverage, max-paths, duplication and ruff badges from that
 run's reports and force-pushes them as the `badges` branch.

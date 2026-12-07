@@ -1,6 +1,6 @@
 from path_coverage import scopes, source_map
 from path_coverage.source_file import File
-from sources import DRAIN, FIRST_PAID_OPENING, PAID_OPENING
+from sources import DRAIN, FIRST_PAID_OPENING, PAID_OPENING, SHIP_RATE_DEFAULT
 
 
 def test_c4e81d08():
@@ -8,12 +8,7 @@ def test_c4e81d08():
     else 1, measuring ship's lines alone.
     The default is evaluated by the module's code, which a cover of ship
     does not measure, so only the ternary in ship's body has a shape."""
-    source = (
-        "FAST = True\n"
-        "def ship(fast, rate=2 if FAST else 1):\n"
-        "    return rate if fast else 0\n"
-    )
-    found = source_map.Source(File.of("k.py", source), scopes.lines(source, "ship"))
+    found = source_map.Source(File.of("k.py", SHIP_RATE_DEFAULT), scopes.lines(SHIP_RATE_DEFAULT, "ship"))
     assert list(found.shapes) == ["k.py:3:16"]
 
 

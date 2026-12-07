@@ -1,4 +1,4 @@
-.PHONY: venv test test_core check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings check_lint check_mutants badges publish_badges
+.PHONY: venv test test_core check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings check_lint plan_mutants check_mutants mutants_baseline badges publish_badges
 
 space := $(subst ,, )
 
@@ -57,15 +57,26 @@ check_duplicate_code: ${INSTALLED}
 check_docstrings: ${INSTALLED}
 	${PYTHON} ${PWD}/bin/check_docstrings.py
 
-# Fails when a mutant of src/ survives the tests that reached the lines it
-# changes, or no test reached them: mutmut generates the mutants into
-# mutants/, bin/plan_mutants.py picks each one's tests from the report the
-# last check_tests wrote, so run it first, and bin/run_mutants.py runs
-# them. Planning imports path_coverage, so it runs in a process of its own.
-check_mutants: ${INSTALLED}
+# Generates the mutants of src/ into mutants/, and plans each one's tests
+# into mutants/plan.json from the report the last check_tests wrote.
+# Planning imports path_coverage, so it runs in a process of its own.
+plan_mutants: ${INSTALLED}
 	${PYTHON} ${PWD}/bin/run_mutants.py generate
 	PYTHONPATH=${PWD}/src ${PYTHON} ${PWD}/bin/plan_mutants.py ${PWD}/reports/paths/path_coverage.json ${PWD}/mutants/plan.json
-	${PYTHON} ${PWD}/bin/run_mutants.py run ${PWD}/mutants/plan.json
+
+# Fails when a mutant of src/ survives the tests that reached the lines it
+# changes, times out, or no test reached them, unless mutants_baseline.json
+# lists it, and when a mutant it lists is killed now, so the baseline names
+# exactly what fails: mutmut generates the mutants into mutants/,
+# bin/plan_mutants.py picks each one's tests from the report the last
+# check_tests wrote, so run it first, and bin/run_mutants.py runs them.
+check_mutants: plan_mutants
+	${PYTHON} ${PWD}/bin/run_mutants.py run ${PWD}/mutants/plan.json --baseline ${PWD}/mutants_baseline.json
+
+# Runs the mutants as check_mutants does, then writes every failing mutant to
+# mutants_baseline.json instead of checking against it.
+mutants_baseline: plan_mutants
+	${PYTHON} ${PWD}/bin/run_mutants.py run ${PWD}/mutants/plan.json --baseline ${PWD}/mutants_baseline.json --write-baseline
 
 # Fails when ruff finds a likely bug in src/, test/ or bin/, by the rules
 # pyproject.toml's [tool.ruff.lint] selects. It writes every finding to
