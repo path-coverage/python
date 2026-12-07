@@ -11,6 +11,7 @@ import ast
 from . import decision_paths, leaving, manifest, method_statements, scopes
 from .columns import Columns
 from .evaluations import Count, Reach, Shape
+from .spans import span
 
 # The nodes Python compiles to a code object of their own.
 SCOPES = method_statements.OWN_FRAMES
@@ -122,8 +123,8 @@ class Source:
             return
         patterns = ()
         if isinstance(node, ast.Match):
-            self.matches.append((node, shape, case_leaves(node)))
-            patterns = {pattern for pattern, _ in case_leaves(node)}
+            patterns = case_patterns(node)
+            self.matches.append((node, shape, patterns))
         for index, leaf in enumerate(condition.leaves()):
             if index not in patterns:
                 self.leaves.setdefault((leaf.line, leaf.col, leaf.end_line, leaf.end_col), []).append((shape, index))
@@ -175,25 +176,19 @@ class Source:
         return node
 
 
-def case_leaves(match):
-    """[(pattern leaf index, guard leaf index or None), ...] of each of
-    match's cases, in the manifest's leaf order."""
+def case_patterns(match):
+    """The leaf index of each of match's cases' patterns, in order, as the
+    manifest orders its leaves: each case's pattern, then its guard, when
+    it has one. Example: case 1 if a, case 2 gives (0, 2)."""
     found = []
     at = 0
     for case in match.cases:
-        guarded = case.guard is not None
-        found.append((at, at + 1 if guarded else None))
-        at += 1 + guarded
-    return found
+        found.append(at)
+        at += 1 + (case.guard is not None)
+    return tuple(found)
 
 
 def first_line(node):
     """The line Python starts node's code object at: its first decorator's,
     else its own."""
     return min([node.lineno, *(decorator.lineno for decorator in getattr(node, "decorator_list", []))])
-
-
-def span(node):
-    """Where node is written, (line, col, end_line, end_col), as ast counts
-    them."""
-    return (node.lineno, node.col_offset, node.end_lineno, node.end_col_offset)

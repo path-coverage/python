@@ -175,6 +175,35 @@ def test_3c9e5109():
     }
 
 
+def test_3c9e5114():
+    """Example: any_late called twice, given one prompt order, then given
+    two prompt orders and a late one.
+    One item is counted as 1, three as 2+; leaf 0 is true for each, as
+    each was given items. Each call's way holds its any's path as a step."""
+    shape = _shape(LATE, "k.py:2:11")
+    evaluations = Evaluations()
+    evaluations.loops.update({"k.py:2:11": ()})
+    _run(
+        evaluations,
+        ((5, 1), (Enter("k.py:1:0"), Begin(shape), Item(shape), Answer(shape, False), End(shape))),
+        ((6, 1), (Enter("k.py:1:0"), Begin(shape))),
+        ((6, 1), (Item(shape), Answer(shape, False), Item(shape), Answer(shape, False))),
+        ((6, 1), (Item(shape), Answer(shape, True), End(shape))),
+    )
+    evaluations.close()
+    assert evaluations.decision_paths == {"k.py:2:11": {("1 item", False): untested(1), ("2+ items", True): untested(1)}}
+    assert evaluations.counts == {
+        ("k.py:2:11", 0): {"truthy": untested(2), "falsy": Tally()},
+        ("k.py:2:11", 1): {"truthy": untested(1), "falsy": untested(3)},
+    }
+    assert evaluations.ways == {
+        "k.py:1:0": {
+            (("k.py:2:11", ("1 item", False)),): untested(1),
+            (("k.py:2:11", ("2+ items", True)),): untested(1),
+        }
+    }
+
+
 def test_3c9e510a():
     """Example: ship's return reached twice
     reached holds each statement's runs; one never reached has none."""
@@ -268,6 +297,56 @@ def test_3c9e510d():
             (("k.py:3:4", ("0 items",), frozenset()), ("k.py:6:4",)): untested(1),
         },
         "k.py:3:4": {(("k.py:4:8", (True,)),): untested(3), (("k.py:4:8", (False,)),): untested(1)},
+    }
+
+
+RESTOCK = (
+    "def restock(shelves):\n"
+    "    for shelf in shelves:\n"
+    "        for item in shelf:\n"
+    "            if item.low:\n"
+    "                break\n"
+    "        if shelf.full:\n"
+    "            shelf.tidy()\n"
+    "    return None\n"
+)
+
+
+def test_3c9e5115():
+    """Example: restock of one full shelf holding one low item: a for over
+    shelves, holding a for over items, left by a break on a low one, then
+    an if on the shelf.
+    The inner for, left with no Exhausted, is closed by the shelf's if,
+    the next step of the outer pass, and its pass is counted on it. The
+    outer pass holds it, as 1 item, then the if; the call holds the outer
+    for, as 1 item."""
+    loops = {
+        "k.py:2:4": (),
+        "k.py:3:8": ("k.py:2:4",),
+        "k.py:4:12": ("k.py:2:4", "k.py:3:8"),
+        "k.py:6:8": ("k.py:2:4",),
+        "k.py:8:4": (),
+    }
+    low, full = _shape(RESTOCK, "k.py:4:12"), _shape(RESTOCK, "k.py:6:8")
+    evaluations = Evaluations()
+    evaluations.loops.update(loops)
+    _run(
+        evaluations,
+        (1, (Enter("k.py:1:0"),)),
+        (1, (Pass("k.py:2:4"),)),
+        (1, (Pass("k.py:3:8"),)),
+        (1, (Outcome(low, 0, True),)),
+        (1, (Outcome(full, 0, True),)),
+        (1, (Exhausted("k.py:2:4"),)),
+        (1, (Reach("k.py:8:4"),)),
+    )
+    evaluations.close()
+    ordered = (("k.py:4:12", (True,)),)
+    shelf = (("k.py:3:8", ("1 item",), frozenset({ordered})), ("k.py:6:8", (True,)))
+    assert evaluations.ways == {
+        "k.py:1:0": {(("k.py:2:4", ("1 item",), frozenset({shelf})), ("k.py:8:4",)): untested(1)},
+        "k.py:2:4": {shelf: untested(1)},
+        "k.py:3:8": {ordered: untested(1)},
     }
 
 

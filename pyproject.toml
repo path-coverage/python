@@ -7,7 +7,9 @@ build-backend = "setuptools.build_meta"
 name = "path_coverage"
 dynamic = ["version"]
 description = "Path coverage for Python: the paths taken within each decision, and within each method"
-requires-python = ">=3.14"
+# Only 3.14: code_map reads the bytecode CPython 3.14 compiles, which any
+# release may change, so a later one is taken on only with the suite run on it.
+requires-python = ">=3.14,<3.15"
 readme = "README.md"
 license = "BSD-2-Clause"
 license-files = ["LICENSE.md"]
@@ -25,6 +27,11 @@ docstrings = [
 duplication = ["uv"]
 # What make check_lint needs: ruff, pinned, as each release adds rules.
 lint = ["ruff==0.17.6"]
+# What make check_mutants needs: mutmut, pinned, as bin/mutants.py calls
+# its internals (create_mutants, set_mutant_under_test), which any release
+# may change; it makes the mutants, and the tests path_coverage says reach
+# each mutant's lines are the only ones run against it.
+mutation = ["mutmut==3.8.1"]
 
 [project.scripts]
 path_coverage_collector = "path_coverage.collector:command"
@@ -137,6 +144,15 @@ select = [
 # random numbers, seeded, only to make data a seed always remakes, never
 # a secret; and runs the commands it tests, from arguments it builds.
 "test/**" = ["S101", "S311", "S603"]
+
+# What mutmut reads as bin/run_mutants.py generates the mutants into
+# mutants/, a copy of the repo whose src/ holds every mutant: the code to
+# mutate is src/, and the tests run against a mutant leave no cache; bin/
+# is copied as test/test_plan_mutants.py tests a script there.
+[tool.mutmut]
+source_paths = ["src"]
+also_copy = ["bin"]
+pytest_add_cli_args = ["-p", "no:cacheprovider"]
 
 [tool.pytest.ini_options]
 testpaths = ["test"]

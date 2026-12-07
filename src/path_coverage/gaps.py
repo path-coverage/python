@@ -49,19 +49,15 @@ def code(text):
     return f"{fence}{text}{fence}"
 
 
-def operand_gap(counts):
-    """The one outcome this operand is missing, if any; a fixed leaf, which
-    can have one outcome only, needs only to run."""
+def has_gap(counts):
+    """Whether this operand is missing an outcome: it never ran, or it was
+    never true or never false; a fixed leaf, which can have one outcome
+    only, needs only to run."""
     if _never_ran(counts):
-        return ["never evaluated"]
+        return True
     if counts.get("only"):
-        return []
-    elif counts["truthy"].total == 0:
-        return ["never true"]
-    elif counts["falsy"].total == 0:
-        return ["never false"]
-    else:
-        return []
+        return False
+    return counts["truthy"].total == 0 or counts["falsy"].total == 0
 
 
 def _never_ran(counts):

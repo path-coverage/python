@@ -1,6 +1,8 @@
 """What the reports say about each decision's paths beyond their counts, worked
 out from each covered file's source: where each leaf is, and what it says."""
 
+from .columns import Columns
+
 
 def of(paths, files):
     """{decision: {"leaves": [...], "taken": [...]}}: taken is each path and its
@@ -29,13 +31,8 @@ def _each_decision(files, of_leaf):
 def _spans(source, leaf):
     """leaf's ["line:col", "line:col"], each column counted in characters
     from 0, as decision names count them."""
-    return [_at(source, leaf.line, leaf.col), _at(source, leaf.end_line, leaf.end_col)]
-
-
-def _at(source, line, byte_col):
-    """"line:col" of the byte column byte_col of line in source."""
-    text = source.encode().splitlines(keepends=True)[line - 1]
-    return f"{line}:{len(text[:byte_col].decode())}"
+    columns = Columns(source)
+    return [columns.place(leaf.line, leaf.col), columns.place(leaf.end_line, leaf.end_col)]
 
 
 def _segment(source, leaf):

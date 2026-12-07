@@ -6,6 +6,8 @@ way giving it both outcomes is impossible."""
 
 import ast
 
+from .spans import span
+
 
 def of(function, leaves):
     """{leaf span: (name, flipped)} of those of leaves, Leaf spans as
@@ -17,8 +19,8 @@ def of(function, leaves):
     read_by_leaves = [name for name, _ in reading.values()]
     parameters = _parameters(function)
     return {
-        span: read
-        for span, read in reading.items()
+        at: read
+        for at, read in reading.items()
         if read[0] in parameters and uses.count(read[0]) == read_by_leaves.count(read[0])
     }
 
@@ -27,9 +29,9 @@ def _reading(function, leaves):
     """{leaf span: (name, flipped)} of each of leaves that is a name, or not
     a name, as _read reads them. leaves are spans in function, its def's
     node."""
-    nodes = {_span(node): node for node in ast.walk(function) if hasattr(node, "end_col_offset")}
-    reading = {span: _read(nodes.get(span)) for span in set(leaves)}
-    return {span: read for span, read in reading.items() if read}
+    nodes = {span(node): node for node in ast.walk(function) if hasattr(node, "end_col_offset")}
+    reading = {at: _read(nodes.get(at)) for at in set(leaves)}
+    return {at: read for at, read in reading.items() if read}
 
 
 def _parameters(function):
@@ -46,8 +48,3 @@ def _read(node):
         return (node.operand.id, True)
     else:
         return None
-
-
-def _span(node):
-    """node's (line, col, end_line, end_col), as a Leaf has them."""
-    return (node.lineno, node.col_offset, node.end_lineno, node.end_col_offset)

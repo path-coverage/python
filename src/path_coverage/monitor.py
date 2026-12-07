@@ -12,7 +12,7 @@ measure itself."""
 
 import sys
 
-from . import code_map, inserted_records
+from . import code_map, frames, inserted_records
 from .evaluations import Enter
 
 MONITORING = sys.monitoring
@@ -101,12 +101,12 @@ def _key(code):
     That pair keeps code with no flow, eg a generator expression, from
     logging into the way of a finished call whose frame id CPython has
     reused."""
-    return (id(sys._getframe(2)), id(code))
+    return (id(frames.running({id(code)})), id(code))
 
 
 def _branched_left(code, offset, _destination):
     """Logs what a left branch at offset in code means."""
-    return _noted(_left.get((id(code), offset)), _key(code))
+    return _noted(_left.get((id(code), offset)), code)
 
 
 def _branched_right(code, offset, destination):
@@ -123,13 +123,13 @@ def _branched_right(code, offset, destination):
 
 def _instruction(code, offset):
     """Logs what reaching the instruction at offset in code means."""
-    return _noted(_marks.get((id(code), offset)), _key(code))
+    return _noted(_marks.get((id(code), offset)), code)
 
 
 def _line_started(code, _line):
     """Keeps the line event where an instruction is marked, at the offset
-    the frame is at; disables it anywhere else."""
-    return _kept(code, sys._getframe(1).f_lasti)
+    the frame running code is at; disables it anywhere else."""
+    return _kept(code, frames.running({id(code)}).f_lasti)
 
 
 def _kept(code, offset):
@@ -145,17 +145,18 @@ def _started(code, _offset):
     call's way in its frame. Disables the start of any other code, eg a
     generator expression's, which has no flow, and of code never
     measured."""
-    return _noted(_entries.get(id(code)), _key(code))
+    return _noted(_entries.get(id(code)), code)
 
 
-def _noted(found, key):
-    """Notes found, (evaluations, actions) an event means, on evaluations
-    under key, its frame's, as _key gives it in the callback: None, keeping
-    the event; DISABLE, the event meaning nothing, when found is None."""
+def _noted(found, code):
+    """Notes found, (evaluations, actions) an event in code means, on
+    evaluations under _key(code), the key of the frame running code: None,
+    keeping the event; DISABLE, the event meaning nothing, when found is
+    None, with no frame looked for."""
     if found is None:
         return DISABLE
     evaluations, actions = found
-    evaluations.note(key, actions)
+    evaluations.note(_key(code), actions)
     return None
 
 

@@ -24,12 +24,12 @@ tests, no branch tells, as its other events come from sys.monitoring;
 rewrite mode inserts every record its events come from."""
 
 import ast
-import sys
 from dataclasses import dataclass
 
-from . import manifest, scopes
+from . import frames, manifest, scopes
 from .evaluations import Answer, Begin, End, Enter, Exhausted, Item, Matched, Opened, Outcome, Pass, Shape, Unmatched
-from .source_map import Source, first_line, span
+from .source_map import Source, first_line
+from .spans import span
 
 # The name the inserted calls call, bound in each measured module.
 NAME = "__path_coverage__"
@@ -174,19 +174,28 @@ class Recorder:
     evaluations."""
 
     def __init__(self, evaluations):
-        """No record yet, logging on evaluations."""
+        """No record yet, logging on evaluations, and no code yet that its
+        calls are made from."""
         self.evaluations = evaluations
         self.records = []
+        self.codes = {}
 
     def key(self, record):
         """The key of a new call making record."""
         self.records.append(record)
         return len(self.records) - 1
 
+    def calls_from(self, code):
+        """Takes code, and every code object nested in it, as what makes the
+        calls, so each record is logged from the frame running one of them.
+        Keeps them alive, so no id of theirs names other code."""
+        self.codes = {id(each): each for each in frames.tree(code)}
+
     def record(self, key, value=None):
         """What the call keyed key gives back for value, its record logged
-        from the frame that made the call."""
-        return self.records[key].logged(self.evaluations, sys._getframe(1), value)
+        from the frame that made the call: the nearest running code that
+        calls_from took, however many frames lie between."""
+        return self.records[key].logged(self.evaluations, frames.running(self.codes), value)
 
 
 def _kept_marks(source):
@@ -260,7 +269,7 @@ def _loop_records(tree, source):
 
 def _match_records(tree, source):
     """{"matches"} of source, a source_map.Source, tree its parse: each
-    match's shape and cases."""
+    match's shape and its cases' pattern leaf indexes."""
     return {"matches": _match_shapes(source)}
 
 
@@ -284,9 +293,9 @@ def _generator_record(child, parent, expression, shape):
 
 
 def _match_shapes(source):
-    """{span: (shape, cases)} of each match in source, a
-    source_map.Source."""
-    return {span(node): (shape, cases) for node, shape, cases in source.matches}
+    """{span: (shape, patterns)} of each match in source, a
+    source_map.Source, patterns its cases' pattern leaf indexes."""
+    return {span(node): (shape, patterns) for node, shape, patterns in source.matches}
 
 
 # The fields of an _Inserter each kind of record it inserts sets, by kind.
@@ -363,8 +372,8 @@ class _Inserter(ast.NodeTransformer):
         """When item is a match whose records are inserted, left open, [the
         record statement saying no case of item was taken]; else []."""
         if isinstance(item, ast.Match) and span(item) in self.matches and manifest.left_open(item):
-            shape, cases = self.matches[span(item)]
-            return [self._mark(item, Unmatched(shape, tuple(pattern for pattern, _ in cases)))]
+            shape, patterns = self.matches[span(item)]
+            return [self._mark(item, Unmatched(shape, patterns))]
         return []
 
     def _body_marked(self, found, parent):
@@ -389,9 +398,8 @@ class _Inserter(ast.NodeTransformer):
         match = self.parents[case]
         if span(match) not in self.matches:
             return ()
-        shape, cases = self.matches[span(match)]
-        patterns = tuple(pattern for pattern, _ in cases)
-        pattern = cases[match.cases.index(case)][0]
+        shape, patterns = self.matches[span(match)]
+        pattern = patterns[match.cases.index(case)]
         return (Matched(shape, pattern, patterns[: patterns.index(pattern)]),)
 
     def _mark(self, statement, action):
@@ -418,7 +426,7 @@ class _Inserter(ast.NodeTransformer):
         as _block_record gives it, or as a match's subject, as
         _subject_record does; None when it is neither."""
         block = self._block_record(child, parent)
-        return self._subject_record(child, parent) if block is None else block
+        return self._subject_record(parent) if block is None else block
 
     def _leaf_wrapped(self, child, parent):
         """child, an expression held by parent, in the call that records
@@ -467,10 +475,10 @@ class _Inserter(ast.NodeTransformer):
         two levels up, or one up for its element."""
         return parent if isinstance(parent, ast.GeneratorExp) else self.parents.get(parent)
 
-    def _subject_record(self, child, parent):
-        """The record of child, held by parent, when it is the subject of a
-        match whose records are inserted, opening it, the subject being the
-        only expression a match holds; else None."""
+    def _subject_record(self, parent):
+        """The record of parent's subject, opening the match, when parent is
+        a match whose records are inserted; else None. A match holds one
+        expression only, its subject."""
         if isinstance(parent, ast.Match) and span(parent) in self.matches:
             return Mark((Opened(self.matches[span(parent)][0]),))
         return None
@@ -502,7 +510,7 @@ class _Inserter(ast.NodeTransformer):
         """A call of NAME, keyed for record, given arguments, placed where
         the node at is."""
         key = ast.Constant(self.recorder.key(record))
-        call = ast.Call(func=ast.Name(id=NAME, ctx=ast.Load()), args=[key, *arguments], keywords=[])
+        call = ast.Call(func=ast.Name(id=NAME), args=[key, *arguments])
         for part in (call, call.func, key):
             ast.copy_location(part, at)
         return call
@@ -524,6 +532,7 @@ def instrumented(text, name, path, evaluations, compiler, kept, mode):
     source = Source(text, name, kept)
     recorder = Recorder(evaluations)
     code = compiler(rewrite(ast.parse(text), source, recorder, mode), path)
+    recorder.calls_from(code)
     return code, recorder.record, source
 
 

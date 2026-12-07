@@ -71,6 +71,32 @@ def test_a91f2b02():
     ]
 
 
+def test_a91f2b09():
+    """Example: (y or z) and x, two paths taken once each.
+    The nested or is not the and's last operand, so its own operands are
+    indented under a bar running on down to x: a tee to y, an ell to z."""
+    tree = {
+        "operator": "and",
+        "counts": [1, 1],
+        "cells": [True, False],
+        "operands": [
+            {
+                "operator": "or",
+                "cells": [True, False],
+                "operands": [{"text": "y", "cells": [True, False]}, {"text": "z", "cells": [None, False]}],
+            },
+            {"text": "x", "cells": [True, None]},
+        ],
+    }
+    rows = fold_rows.rows(tree)
+    assert [(row["kind"], row["branch"], *_shown(row)) for row in rows[1:]] == [
+        ("subtree", "ths", "or", "T", "F"),
+        ("operand", "vssths", "y", "T", "F"),
+        ("operand", "vsslhs", "z", "", "F"),
+        ("operand", "lhs", "x", "T", ""),
+    ]
+
+
 def test_a91f2b03():
     """Example: if order.big: ... else: ..., one of its two paths taken.
     An if's fold has no row for its arms: which arm a path takes follows
@@ -108,6 +134,23 @@ def test_a91f2b04():
     assert [_shown(leaves), leaves["at"], leaves["branch"]] == [["return", "leaves", ""], [6, 8, 6, 16], "lhs"]
 
 
+def test_a91f2b0a():
+    """Example: return 5 if big else rush or paid, each path taken once.
+    An arm holding a condition shows the condition's operator and its
+    value on each path, not which paths took the arm; its operands follow,
+    indented under it."""
+    source = "def fee(big, rush, paid):\n    return 5 if big else rush or paid\n"
+    [condition] = decisions(source, "k.py").values()
+    paths = [{"path": path, "tests": untested(1)} for path in possible(condition)]
+    rows = fold_rows.rows(tree_of(source, condition, paths))
+    assert [[row["kind"], row["branch"], *_shown(row)] for row in rows[1:]] == [
+        ["operand", "ths", "big", "T", "F", "F"],
+        ["arm", "ths", "? 5", "taken", "", ""],
+        ["arm", "lhs", ": or", "", "T", "F"],
+        ["operand", "ssslhs", "rush", "", "T", "F"],
+    ]
+
+
 def test_a91f2b08():
     """Example: if order.pickup: total -= 2; return total, its then
     taken once, its predicate false once.
@@ -143,7 +186,8 @@ def test_a91f2b07():
 def test_a91f2b05():
     """Example: "big" if order.big else "small", its else taken.
     A ternary's fold keeps a row for each arm, ? and :, as its arms are
-    part of its one expression, each marking the paths that took it."""
+    part of its one expression, each marking the paths that took it, and
+    each branching from the ternary: a tee, then an ell to the last."""
     tree = {
         "operator": "ternary",
         "counts": [0, 1],
@@ -154,9 +198,9 @@ def test_a91f2b05():
             {"arm": "else", "text": '"small"', "leaving": None, "cells": [False, True], "body": None},
         ],
     }
-    assert [_shown(row) for row in _of_kind(fold_rows.rows(tree), "arm")] == [
-        ['? "big"', "taken", ""],
-        [': "small"', "", "taken"],
+    assert [[row["branch"], *_shown(row)] for row in _of_kind(fold_rows.rows(tree), "arm")] == [
+        ["ths", '? "big"', "taken", ""],
+        ["lhs", ': "small"', "", "taken"],
     ]
 
 

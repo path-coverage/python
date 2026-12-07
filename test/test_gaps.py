@@ -1,4 +1,4 @@
-from path_coverage.gaps import code, lines, operand_gap
+from path_coverage.gaps import code, has_gap, lines
 from listings import CAN_ATTEST_PATHS
 from tallies import untested
 
@@ -29,12 +29,20 @@ def test_d40e6a02():
 
 
 def test_d40e6a04():
-    """Example: tags or [], its tags once truthy and once falsy, so its []
-    evaluated once
-    [] can only be falsy, so having run it has no gap, though it was never
-    true; tags, taken both ways, has none either."""
-    counts = [{"truthy": untested(1), "falsy": untested(1)}, {"truthy": untested(0), "falsy": untested(1), "only": "falsy"}]
-    assert [operand_gap(each) for each in counts] == [[], []]
+    """Example: the operands of tags or [] and of user.active and
+    user.admin, each run as their counts say.
+    An operand has a gap when it never ran, or was never true or never
+    false; [] can only be falsy, so having run it has no gap, though it
+    was never true; one taken both ways has none."""
+    counts = [
+        {"truthy": untested(1), "falsy": untested(1)},
+        {"truthy": untested(0), "falsy": untested(1), "only": "falsy"},
+        {"truthy": untested(0), "falsy": untested(0), "only": "falsy"},
+        {"truthy": untested(0), "falsy": untested(0)},
+        {"truthy": untested(0), "falsy": untested(3)},
+        {"truthy": untested(2), "falsy": untested(0)},
+    ]
+    assert [has_gap(each) for each in counts] == [False, False, True, True, True, True]
 
 
 def test_d40e6a03():

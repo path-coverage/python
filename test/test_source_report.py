@@ -86,6 +86,17 @@ def _labels(source, kind):
     return [row["label"] for row in fold if row["kind"] == kind]
 
 
+def test_5e2a9171():
+    """Example: ship, an if on paid with an else, its row's top if/else.
+    The fold's first row, the decision's own, is labelled by its row's
+    top, not its operator, if, each keyword coloured as one."""
+    source = "def ship(paid):\n    if paid:\n        return 1\n    else:\n        return 0\n"
+    decisions = manifest.decisions(source, "k.py")
+    paths = [{"path": path, "tests": untested(0)} for path in decision_paths.possible(decisions["k.py:2:4"])]
+    fold = source_report.decision(source, decisions, "k.py:2:4", paths, "if/else")["fold"]
+    assert fold[0]["label"] == {"text": "if/else", "tokens": [[0, 2, "k"], [3, 7, "k"]]}
+
+
 def test_5e2a9150():
     """Example: return f(a,  # first, then b) and c on the next line.
     The operand reads as one line, its line break and the indent after it

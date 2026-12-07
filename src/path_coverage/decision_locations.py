@@ -3,6 +3,7 @@ end_line, end_col], so a page can light the code a fold row stands for."""
 
 import re
 
+from .columns import Columns
 from .manifest import Arm, Condition
 
 
@@ -17,8 +18,7 @@ def located(source, condition, tree):
             node = located(source, operand, node)
         elif isinstance(operand, Arm):
             body = located(source, operand.body, node["body"]) if operand.body else None
-            written = operand.at or operand.extent
-            node = {**node, "body": body, "at": position(source, *written) if written else None}
+            node = {**node, "body": body, "at": position(source, *operand.extent) if operand.extent else None}
         else:
             node = {**node, "at": position(source, operand.line, operand.col, operand.end_line, operand.end_col)}
         operands.append(node)
@@ -39,13 +39,14 @@ def else_at(source, condition):
     found = re.search(rb"\belse\s*:\s*\Z", before)
     if not found:
         return None
-    else_line = before[: found.start()].count(b"\n") + 1
-    else_col = found.start() - (before.rfind(b"\n", 0, found.start()) + 1)
+    preceding = before[: found.start()]
+    else_line = preceding.count(b"\n") + 1
+    else_col = len(preceding) - (preceding.rfind(b"\n") + 1)
     return position(source, else_line, else_col, else_line, else_col + 4)
 
 
 def position(source, line, col, end_line, end_col):
     """[line, col, end_line, end_col] with the byte columns ast gives as
     character columns."""
-    lines = source.encode().splitlines(keepends=True)
-    return [line, len(lines[line - 1][:col].decode()), end_line, len(lines[end_line - 1][:end_col].decode())]
+    columns = Columns(source)
+    return [line, columns.char(line, col), end_line, columns.char(end_line, end_col)]

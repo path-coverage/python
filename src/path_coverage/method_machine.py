@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 
 from . import decision_paths, manifest, method_statements, stable_names
 from .columns import Columns
+from .spans import holds, span
 
 
 @dataclass(frozen=True)
@@ -117,7 +118,7 @@ def witnessed(way, loops=False):
     return found
 
 
-def _machines(source, path, loop_forks=False):
+def _machines(source, path, loop_forks):
     """(conditions, {def decision: (def node, its machine's entry state)})
     of each function in source, at path, conditions {decision:
     Condition}, its loops forks only when loop_forks is True."""
@@ -170,19 +171,8 @@ def _spans(condition):
     return [(leaf.line, leaf.col, leaf.end_line, leaf.end_col) for leaf in condition.leaves()]
 
 
-def _span(node):
-    """node's (line, col, end_line, end_col), as a leaf's are written."""
-    return (node.lineno, node.col_offset, node.end_lineno, node.end_col_offset)
-
-
 # The comment on a loop's line declaring it is never given no items.
 NEVER_EMPTY = "# path: impossible 0 items"
-
-
-def _holds(outer, inner):
-    """Whether the span outer, (line, col, end_line, end_col), holds the
-    span inner."""
-    return outer[:2] <= inner[:2] and inner[2:] <= outer[2:]
 
 
 def _never_empty_lines(source):
@@ -200,9 +190,9 @@ def _contradicts(way, leaves, stable):
     decision's leaf spans, stable as stable_names.of gives it."""
     given = {}
     for step in way:
-        for span, outcome in zip(leaves.get(step[0], []), step[1] if len(step) > 1 else ()):
-            if span in stable and isinstance(outcome, bool):
-                name, flipped = stable[span]
+        for at, outcome in zip(leaves.get(step[0], []), step[1] if len(step) > 1 else ()):
+            if at in stable and isinstance(outcome, bool):
+                name, flipped = stable[at]
                 if given.setdefault(name, outcome != flipped) != (outcome != flipped):
                     return True
     return False
@@ -221,11 +211,8 @@ class _Built:
         manifest.disabled_lines gives them."""
         self.conditions, self.nodes, self.loops = found
         self.loop_forks, self.disabled = settings
-        # A filter's node is its test, which may be a decision too, so
-        # filters are found by their test apart from the other decisions.
-        self.filters = {id(node): name for name, node in self.nodes.items() if self.conditions[name].operator == "filter"}
-        self.names = {id(node): name for name, node in self.nodes.items() if self.conditions[name].operator != "filter"}
-        self.spans = {_span(node): node for node in ast.walk(tree) if isinstance(node, ast.expr)}
+        self.filters, self.names = manifest.roles(self.conditions, self.nodes)
+        self.spans = {span(node): node for node in ast.walk(tree) if isinstance(node, ast.expr)}
         self.parents = {id(child): parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
         self.rows = rows
         self.named = named
@@ -236,7 +223,7 @@ class _Built:
         decisions in its arms too. A statement's, eg an if's or a match's,
         or a filter's, is as _decided does, its body not run."""
         node = self.nodes[name]
-        if isinstance(node, ast.expr) and self.names.get(id(node)) == name:
+        if isinstance(node, ast.expr) and self.names.get(node) == name:
             return self.expression(node, then)
         else:
             return self._decided(name, lambda _each: then)
@@ -246,8 +233,8 @@ class _Built:
         node's span holds inner's, or, the two the same node, outer is the
         filter whose test inner is."""
         if self.nodes[outer] is self.nodes[inner]:
-            return self.filters.get(id(self.nodes[outer])) == outer
-        return _holds(_span(self.nodes[outer]), _span(self.nodes[inner]))
+            return self.filters.get(self.nodes[outer]) == outer
+        return holds(span(self.nodes[outer]), span(self.nodes[inner]))
 
     def block(self, statements, then, exits):
         """The state running statements, one after another, then going on
@@ -346,7 +333,7 @@ class _Built:
         decision_paths.cases_picked gives it, or picking none goes on to
         then. A subject that can raise, as _loud says, goes out by
         exits.implicit before any case is picked."""
-        name = self.names[id(statement)]
+        name = self.names[statement]
         bodies = [self.block(case.body, then, exits) for case in statement.cases]
         condition = self.conditions[name]
         picked = dict(zip(map(tuple, decision_paths.possible(condition)), decision_paths.cases_picked(condition)))
@@ -404,7 +391,7 @@ class _Built:
         path whose test is true its body, else its else, a decision in its
         test decided first, as _decided says."""
         arms = {True: self.block(statement.body, then, exits), False: self.block(statement.orelse, then, exits)}
-        return self._decided(self.names[id(statement)], lambda each: arms[each[0]], raising=exits.implicit)
+        return self._decided(self.names[statement], lambda each: arms[each[0]], raising=exits.implicit)
 
     def expression(self, node, then, gives=None, raising=None):
         """The state running node, then going on to then. A decision takes
@@ -426,7 +413,7 @@ class _Built:
             return self.expression(node.generators[0].iter, then, raising=raising)
         if isinstance(node, manifest.INLINED):
             return self._comprehension(node, node.generators, then, raising)
-        name = self.names.get(id(node))
+        name = self.names.get(node)
         if name is not None:
             return self._named(node, name, (then, raising), gives)
         else:
@@ -480,8 +467,8 @@ class _Built:
             if None not in (gives, value) and value != gives:
                 continue
             state = Step((name, tuple(each)), onward(tuple(each)))
-            for span, outcome in reversed(list(zip(_spans(condition), each))):
-                node = self.spans.get(span)
+            for at, outcome in reversed(list(zip(_spans(condition), each))):
+                node = self.spans.get(at)
                 if outcome is not None and node is not None and not self._elsewhere(node, self.nodes[name]):
                     state = self.expression(node, state, outcome, raising)
             branches.append(state)
@@ -515,7 +502,7 @@ class _Built:
         state = self._comprehension(node, generators[1:], then, raising)
         for test in reversed(generator.ifs):
             state = self._decided(
-                self.filters[id(test)], lambda each, onward=state: onward if each[0] else then, raising=raising
+                self.filters[test], lambda each, onward=state: onward if each[0] else then, raising=raising
             )
         return self._passes(generator.iter, (self.loops[id(generator)], self.loop_forks), (then, state), raising)
 

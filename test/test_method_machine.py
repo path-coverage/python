@@ -604,6 +604,183 @@ def test_5b1f3c1a():
     ]
 
 
+def test_5b1f3c61():
+    """Example: one pass of a for over orders, holding a for over their
+    lines, then one pass of that inner for, taking its if true.
+    With loops on, a loop inside a pass's way is a fork of its own: the
+    outer for's 1+ items, then the inner's, then the if's choice."""
+    paid = (("k.py:4:12", (True,)),)
+    inner = (("k.py:3:8", ("1 item",), frozenset({paid})),)
+    way = (("k.py:2:4", ("1 item",), frozenset({inner})), ("k.py:6:4",))
+    assert method_machine.witnessed(way, loops=True) == {
+        (("k.py:2:4", ("1+ items",)), ("k.py:3:8", ("1+ items",)), *paid, ("k.py:6:4",)),
+    }
+
+
+def test_5b1f3c62():
+    """Example: total, a for over load() inside a try catching OSError;
+    check, a raise from wrap(ok) inside a try catching TypeError; fail, a
+    raise of a conditional expression; grade, a match whose case falls
+    through to an if.
+    A loop's iterable can raise, as a cause can, so each goes to the
+    handler, with loops as forks too, before its loop's step; the ValueError raised is no TypeError, so ends check. The
+    exception raised runs its decisions. A case's body falling off its
+    end goes on after the match."""
+    sources = [
+        "def total(load):\n    try:\n        for order in load():\n            if order:\n"
+        "                return 1\n    except OSError:\n        return 0\n    return 2\n",
+        "def check(ok, wrap):\n    try:\n        if not ok:\n            raise ValueError('bad') from wrap(ok)\n"
+        "        return 1\n    except TypeError:\n        return 0\n",
+        "def fail(strict):\n    raise ValueError if strict else TypeError\n",
+        "def grade(score, bonus):\n    match score:\n        case 1:\n            score = 2\n"
+        "    if bonus:\n        return score\n    return 0\n",
+    ]
+    assert [method_machine.paths(source, "k.py")["k.py:1:0"] for source in sources] == [
+        [(("k.py:4:12", (True,)), ("k.py:5:16",)), (("k.py:4:12", (False,)), ("k.py:8:4",)), (("k.py:7:8",),)],
+        [
+            (("k.py:3:8", (True,)), ("k.py:4:12",)),
+            (("k.py:3:8", (True,)), ("k.py:4:12",), ("k.py:7:8",)),
+            (("k.py:3:8", (False,)), ("k.py:5:8",)),
+        ],
+        [(("k.py:2:21", (True,)),), (("k.py:2:21", (False,)),)],
+        [
+            (("k.py:2:4", (True,)), ("k.py:5:4", (True,)), ("k.py:6:8",)),
+            (("k.py:2:4", (True,)), ("k.py:5:4", (False,)), ("k.py:7:4",)),
+            (("k.py:2:4", (False,)), ("k.py:5:4", (True,)), ("k.py:6:8",)),
+            (("k.py:2:4", (False,)), ("k.py:5:4", (False,)), ("k.py:7:4",)),
+        ],
+    ]
+    assert method_machine.paths(sources[0], "k.py", loops=True)["k.py:1:0"] == [
+        (("k.py:3:8", ("0 items",)), ("k.py:8:4",)),
+        (("k.py:3:8", ("1+ items",)), ("k.py:4:12", (True,)), ("k.py:5:16",)),
+        (("k.py:3:8", ("1+ items",)), ("k.py:4:12", (False,)), ("k.py:8:4",)),
+        (("k.py:7:8",),),
+    ]
+
+
+def test_5b1f3c63():
+    """Example: inside a try, a match on load(). In a loop, a continue
+    through a finally. A KeyError raised through an inner finally, then
+    past an inner handler of ValueError, to an outer handler of KeyError.
+    Inside a try, a nested def, then a generator expression over load().
+    A raise goes out through each finally on its way, keeping its class,
+    to the first handler catching it; a continue through the finally to
+    the loop. A match's subject, a def's making and a generator's first
+    iterable can raise with no raise written, so each goes to the
+    handler."""
+    sources = [
+        "def size(load):\n    try:\n        match load():\n            case 1:\n                return 1\n"
+        "    except OSError:\n        return 0\n    return 2\n",
+        "def tally(xs, log):\n    for x in xs:\n        try:\n            if x:\n                continue\n"
+        "        finally:\n            log.done = 1\n        if log:\n            return 1\n    return 0\n",
+        "def fetch(strict, log):\n    try:\n        try:\n            if strict:\n                raise KeyError('k')\n"
+        "        finally:\n            log.done = 1\n    except KeyError:\n        return 0\n    return 1\n",
+        "def fetch(strict):\n    try:\n        try:\n            if strict:\n                raise KeyError('k')\n"
+        "        except ValueError:\n            return 2\n    except KeyError:\n        return 0\n    return 1\n",
+        "def wrap(fast):\n    try:\n        def inner():\n            return 1\n"
+        "    except NameError:\n        return 0\n    return inner if fast else None\n",
+        "def firsts(load, fast):\n    try:\n        found = (x for x in load())\n"
+        "    except OSError:\n        return 0\n    return found if fast else None\n",
+    ]
+    assert [method_machine.paths(source, "k.py")["k.py:1:0"] for source in sources] == [
+        [(("k.py:3:8", (True,)), ("k.py:5:16",)), (("k.py:3:8", (False,)), ("k.py:8:4",)), (("k.py:7:8",),)],
+        [
+            (("k.py:4:12", (True,)), ("k.py:10:4",)),
+            (("k.py:4:12", (False,)), ("k.py:8:8", (True,)), ("k.py:9:12",)),
+            (("k.py:4:12", (False,)), ("k.py:8:8", (False,)), ("k.py:10:4",)),
+        ],
+        [
+            (("k.py:4:12", (True,)), ("k.py:5:16",), ("k.py:9:8",)),
+            (("k.py:4:12", (False,)), ("k.py:10:4",)),
+            (("k.py:4:12", (False,)), ("k.py:9:8",)),
+        ],
+        [(("k.py:4:12", (True,)), ("k.py:5:16",), ("k.py:9:8",)), (("k.py:4:12", (False,)), ("k.py:10:4",))],
+        [(("k.py:7:17", (True,)),), (("k.py:7:17", (False,)),), (("k.py:6:8",),)],
+        [(("k.py:6:17", (True,)),), (("k.py:6:17", (False,)),), (("k.py:5:8",),)],
+    ]
+
+
+def test_5b1f3c64():
+    """Example: size, inside a try catching AttributeError, a match on
+    kind, a plain name, its one case 1, then its one case Color.RED.
+    A plain name and a literal pattern cannot raise, so the handler is
+    never reached; Color.RED's lookup can, so it goes to the handler,
+    before the match steps."""
+    found = []
+    for pattern in ("1", "Color.RED"):
+        source = (
+            "def size(kind):\n    try:\n        match kind:\n"
+            f"            case {pattern}:\n"
+            "                return 1\n    except AttributeError:\n        return 0\n    return 2\n"
+        )
+        found.append(method_machine.paths(source, "k.py")["k.py:1:0"])
+    taken, missed = (("k.py:3:8", (True,)), ("k.py:5:16",)), (("k.py:3:8", (False,)), ("k.py:8:4",))
+    assert found == [[taken, missed], [taken, (("k.py:7:8",),), missed]]
+
+
+def test_5b1f3c65():
+    """Example: inside a try catching OSError, a list comprehension over
+    load(), a conditional expression testing load(), a not of load(), and
+    a conditional expression whose then arm is an or of plain names.
+    A call raising inside a comprehension, a test or a not goes to the
+    handler, before the conditional expression steps; names only read
+    cannot raise, so an arm of them never reaches the handler."""
+    handled = "    except OSError:\n        return 0\n    return 2\n"
+    sources = [
+        "def names(load):\n    try:\n        found = [x for x in load()]\n" + handled,
+        "def size(load):\n    try:\n        found = 1 if load() else 0\n" + handled,
+        "def empty(load):\n    try:\n        found = not load()\n" + handled,
+        "def pick(member, gold, silver):\n    try:\n        return (gold or silver) if member else 1\n" + handled,
+    ]
+    assert [method_machine.paths(source, "k.py")["k.py:1:0"] for source in sources] == [
+        [(("k.py:6:4",),), (("k.py:5:8",),)],
+        [(("k.py:3:18", (True,)), ("k.py:6:4",)), (("k.py:5:8",),), (("k.py:3:18", (False,)), ("k.py:6:4",))],
+        [(("k.py:6:4",),), (("k.py:5:8",),)],
+        [(("k.py:3:32", (True, True)),), (("k.py:3:32", (True, False)),), (("k.py:3:32", (False, None)),)],
+    ]
+
+
+def test_5b1f3c66():
+    """Example: list comprehensions, loops off. Inside a try catching
+    OSError, one whose element calls load, one whose second iterable
+    does, one whose filter does. Outside, one whose second generator has
+    a filter, and one whose element is a conditional expression after a
+    filter.
+    A call raising in any part of a comprehension goes to the handler.
+    Each generator's filters step, and the element's decisions step only
+    after a filter keeps the item."""
+    handled = "    except OSError:\n        return 0\n    return 2\n"
+    sources = [
+        "def labels(load, xs):\n    try:\n        found = [load(x) for x in xs]\n" + handled,
+        "def flat(load, xs):\n    try:\n        found = [y for x in xs for y in load(x)]\n" + handled,
+        "def kept(load, xs):\n    try:\n        found = [x for x in xs if load(x)]\n" + handled,
+        "def cells(rows):\n    return [cell for row in rows for cell in row if cell]\n",
+        "def prices(items, member):\n    return [(5 if member else 10) for item in items if item]\n",
+    ]
+    assert [method_machine.paths(source, "k.py")["k.py:1:0"] for source in sources] == [
+        [(("k.py:6:4",),), (("k.py:5:8",),)],
+        [(("k.py:6:4",),), (("k.py:5:8",),)],
+        [(("k.py:3:31", (True,)), ("k.py:6:4",)), (("k.py:5:8",),), (("k.py:3:31", (False,)), ("k.py:6:4",))],
+        [(("k.py:2:4",), ("k.py:2:49", (True,))), (("k.py:2:4",), ("k.py:2:49", (False,)))],
+        [
+            (("k.py:2:4",), ("k.py:2:52", (True,)), ("k.py:2:15", (True,))),
+            (("k.py:2:4",), ("k.py:2:52", (True,)), ("k.py:2:15", (False,))),
+            (("k.py:2:4",), ("k.py:2:52", (False,))),
+        ],
+    ]
+
+
+def test_5b1f3c67():
+    """Example: label, returning a dict whose key is a conditional
+    expression.
+    A dict's keys run as its values do, so a key's decisions step."""
+    source = "def label(fast):\n    return {('quick' if fast else 'slow'): 1}\n"
+    assert method_machine.paths(source, "k.py")["k.py:1:0"] == [
+        (("k.py:2:21", (True,)),),
+        (("k.py:2:21", (False,)),),
+    ]
+
+
 def test_5b1f3c1b():
     """Example: keep, returning a list comprehension whose filter is an
     and.
@@ -995,9 +1172,12 @@ def test_5b1f3c3e():
     else reorders a low one, then a return.
     A method's ways are counted from its machine, without walking them,
     so the count agrees with the paths listed: a break ends its pass, so
-    no way runs on from it to the second if."""
+    no way runs on from it to the second if. With loops on, the for is a
+    fork too: 0 items, or 1+ items and then a pass's 3 ways, so 4."""
     assert method_machine.counts(RESTOCK, "k.py") == {"k.py:1:0": 3}
     assert len(method_machine.paths(RESTOCK, "k.py")["k.py:1:0"]) == 3
+    assert method_machine.counts(RESTOCK, "k.py", loops=True) == {"k.py:1:0": 4}
+    assert len(method_machine.paths(RESTOCK, "k.py", loops=True)["k.py:1:0"]) == 4
 
 
 def test_5b1f3c3f():
@@ -1011,7 +1191,8 @@ def test_5b1f3c3f():
     fee: then 3, else 1, so 4. two: 2 times 2, so 4. led: the and runs
     in the generator's frame, so takes no step. The or's true path takes
     the 2 any paths giving true; each of its 2 false paths takes the 3
-    giving false, 0 items, 1 or 2+: 2 + 3 + 3."""
+    giving false, 0 items, 1 or 2+: 2 + 3 + 3.
+    ways skipping fee lists two's and led's ways, fee's none."""
     source = (
         "def fee(member, paid, big):\n"
         "    if member:\n"
@@ -1027,6 +1208,8 @@ def test_5b1f3c3f():
         "    while any(x % 2 and x > 1 for x in xs) or not xs: break\n"
     )
     assert method_machine.counts(source, "k.py") == {"k.py:1:0": 4, "k.py:7:0": 4, "k.py:11:0": 8}
+    skipped = method_machine.ways(source, "k.py", skipping=frozenset({"k.py:1:0"}))
+    assert sorted(skipped) == ["k.py:11:0", "k.py:7:0"]
 
 
 def test_5b1f3c40():

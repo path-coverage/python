@@ -2,6 +2,8 @@ import ast
 import dataclasses
 import dis
 
+from _pytest.assertion.rewrite import rewrite_asserts
+
 from path_coverage import code_map, inserted_records, scopes, source_map
 from path_coverage.evaluations import Evaluations, Shape
 from sources import COPIED, FIRST_SMALL, KIND, SIZE
@@ -14,12 +16,17 @@ def _said(action):
     return (type(action).__name__, *[field.name if isinstance(field, Shape) else field for field in fields])
 
 
-def _module(source):
-    """source, the file k.py, compiled as path_coverage compiles it, each
-    leaf manifest.wrapped names wrapped."""
+def _rewritten(source):
+    """(the source_map.Source of source, the file k.py, its tree as
+    path_coverage rewrites it before compiling, each leaf manifest.wrapped
+    names wrapped)."""
     found = source_map.Source(source, "k.py", scopes.whole(source))
-    tree = inserted_records.rewrite(ast.parse(source), found, inserted_records.Recorder(Evaluations()), "monitoring")
-    return compile(tree, "k.py", "exec")
+    return found, inserted_records.rewrite(ast.parse(source), found, inserted_records.Recorder(Evaluations()), "monitoring")
+
+
+def _module(source):
+    """source, the file k.py, compiled as path_coverage compiles it."""
+    return compile(_rewritten(source)[1], "k.py", "exec")
 
 
 def _tables(source):
@@ -298,6 +305,136 @@ def test_7b20d40c():
         ([("Outcome", "k.py:11:32", 0, True)], [("Outcome", "k.py:11:32", 0, False)]),
         ([("Outcome", "k.py:12:19", 0, True)], [("Outcome", "k.py:12:19", 0, False)]),
     ]
+
+
+NESTED = (
+    "def nested(rows, kind, d):\n"
+    "    flat = [cell for row in rows for cell in (row or d) for c in cell]\n"
+    "    keyed = {(row or kind): 1 for row in rows}\n"
+    "    return flat, keyed\n"
+)
+
+
+def test_7b20d410():
+    """Example: three loops in a comprehension. The first has no filter,
+    and the second's iterable is an or of the first's item. Then a dict
+    comprehension's key is an or of its item. The read fused with a
+    loop's write is in what is evaluated next: here the next loop's
+    iterable, and the key, which a dict's element starts with."""
+    assert _branches(_tables(NESTED)["nested"]) == [
+        ([("Pass", "k.py:2:17")], [("Exhausted", "k.py:2:17")]),
+        ([("Outcome", "k.py:2:50", 0, False)], [("Outcome", "k.py:2:50", 0, True)]),
+        ([("Pass", "k.py:2:33")], [("Exhausted", "k.py:2:33")]),
+        ([("Pass", "k.py:2:56")], [("Exhausted", "k.py:2:56")]),
+        ([("Pass", "k.py:3:30")], [("Exhausted", "k.py:3:30")]),
+        ([("Outcome", "k.py:3:18", 0, False)], [("Outcome", "k.py:3:18", 0, True)]),
+    ]
+
+
+def test_7b20d411():
+    """Example: a test's assert, rewritten by pytest as it is when the tests
+    themselves are measured. The rewriting adds locals, eg @py_assert1, that
+    Python fuses reads of, though the source reads none of them. Such a
+    read has no node, so the jumps testing it give no branch."""
+    source = "def test_total(tally):\n    assert tally.total() == 3\n"
+    found, tree = _rewritten(source)
+    rewrite_asserts(tree, source.encode())
+    tables = {code.co_name: table for code, table in code_map.tables(compile(tree, "k.py", "exec"), found).items()}
+    assert _branches(tables["test_total"]) == []
+
+
+def test_7b20d412():
+    """Example: if x is not None. Python jumps past the if's body when x is
+    None, so a jump that x is None is the test being false."""
+    source = "def present(x):\n    if x is not None:\n        return 1\n    return 2\n"
+    assert _branches(_tables(source)["present"]) == [
+        ([("Outcome", "k.py:2:4", 0, True)], [("Outcome", "k.py:2:4", 0, False)]),
+    ]
+
+
+def test_7b20d413():
+    """Example: if a and b and c. An operand that is true decides the and
+    only when it is the last; one that is false decides it false, the
+    middle one as the first."""
+    source = "def all_three(a, b, c):\n    if a and b and c:\n        return 1\n    return 2\n"
+    assert _branches(_tables(source)["all_three"]) == [
+        ([("Outcome", "k.py:2:9", 0, True)], [("Outcome", "k.py:2:9", 0, False), ("Outcome", "k.py:2:4", 0, False)]),
+        ([("Outcome", "k.py:2:9", 1, True)], [("Outcome", "k.py:2:9", 1, False), ("Outcome", "k.py:2:4", 0, False)]),
+        ([("Outcome", "k.py:2:4", 0, True)], [("Outcome", "k.py:2:4", 0, False)]),
+    ]
+
+
+def test_7b20d414():
+    """Example: a match at a module's top level. The module's code, which no
+    def or class makes, has the match's marks: where it opens and where
+    each case is reached."""
+    source = "match k:\n    case 1:\n        x = 1\n    case _:\n        x = 2\n"
+    assert _marks(_tables(source)["<module>"]) == [
+        [("Opened", "k.py:1:0")],
+        [("Matched", "k.py:1:0", 0, ())],
+        [("Matched", "k.py:1:0", 1, (0,))],
+    ]
+
+
+def test_7b20d415():
+    """Example: a break in a try whose finally closes the door. Python
+    copies the finally for each way out of the try. The break's copy runs
+    on to a copy of the return after the loop, and the for's END_FOR comes
+    straight after that return. Code does not go on from a return, so the
+    for is counted where it starts, not at its END_FOR too."""
+    source = (
+        "def first_open(doors):\n"
+        "    for door in doors:\n"
+        "        try:\n"
+        "            break\n"
+        "        finally:\n"
+        "            door.close()\n"
+        "    return doors\n"
+    )
+    assert _marks(_tables(source)["first_open"]) == [
+        [("Count", "k.py:2:4")],
+        [("Count", "k.py:3:8")],
+        [("Count", "k.py:4:12")],
+        [("Count", "k.py:6:12")],
+        [("Reach", "k.py:7:4")],
+        [("Reach", "k.py:7:4")],
+        [("Count", "k.py:6:12")],
+    ]
+
+
+def test_7b20d416():
+    """Example: global FLAG, then a try whose finally resets a. Python
+    compiles the global to no instruction, so it is counted nowhere; the
+    try's cleanup instructions come from no place in the source, so none
+    of them is taken for it. The finally is counted in each of its two
+    copies."""
+    source = (
+        "FLAG = None\n"
+        "\n"
+        "def flag(a, b):\n"
+        "    global FLAG\n"
+        "    try:\n"
+        "        FLAG = a and b\n"
+        "    finally:\n"
+        "        a = None\n"
+    )
+    assert _marks(_tables(source)["flag"]) == [
+        [("Count", "k.py:5:4")],
+        [("Count", "k.py:6:8")],
+        [("Count", "k.py:8:8")],
+        [("Count", "k.py:8:8")],
+    ]
+
+
+def test_7b20d417():
+    """Example: a match at the top level, one case's guard calling a
+    lambda; and one whose case body holds a generator expression.
+    A lambda's or a generator expression's code is a scope of its own, so
+    none of the match's marks is put in it; each stays in the module's."""
+    guarded = "match KIND:\n    case 1 if (lambda: FAST)():\n        RATE = 1\n    case _:\n        RATE = 2\n"
+    looped = "match KIND:\n    case 1:\n        RATE = next(x for x in [1, 2] if x)\n    case _:\n        RATE = 2\n"
+    found = [{name: len(table.marks) for name, table in _tables(source).items()} for source in (guarded, looped)]
+    assert found == [{"<module>": 3, "<lambda>": 0}, {"<module>": 3, "<genexpr>": 0}]
 
 
 READY = (

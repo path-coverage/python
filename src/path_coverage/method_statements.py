@@ -18,6 +18,7 @@ from .manifest import (
     operator_keywords,
     decision_at,
     decisions,
+    roles,
 )
 from .manifest import found as manifest_found
 
@@ -128,7 +129,7 @@ def counted(source, path):
     reached = set(reaches(source, path))
     return [
         name
-        for function, _ in collected(source, path).values()
+        for function in _defs(ast.parse(source))
         for each in _own_statements(function)
         if (name := columns.name(path, each.lineno, each.col_offset)) not in reached
     ]
@@ -253,12 +254,14 @@ def collected(source, path):
     tree, found, nodes, _ = manifest_found(source, path)
     finder = _Rows(path, source, found, nodes)
     columns = Columns(source)
-    found = {
-        columns.name(path, node.lineno, node.col_offset): (node, finder.rows(node))
-        for node in ast.walk(tree)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    return dict(sorted(found.items(), key=lambda item: (item[1][0].lineno, item[1][0].col_offset)))
+    return {columns.name(path, node.lineno, node.col_offset): (node, finder.rows(node)) for node in _defs(tree)}
+
+
+def _defs(tree):
+    """The def and async def nodes in tree, in source order, a nested one
+    after the def holding it and before the next."""
+    found = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    return sorted(found, key=lambda node: (node.lineno, node.col_offset))
 
 
 def body_of(node):
@@ -323,7 +326,7 @@ class _Rows:
         self.path = path
         self.columns = Columns(source)
         self.found = found
-        self.sited = {_site(found[name], node): name for name, node in nodes.items()}
+        self.filters, self.named = roles(found, nodes)
         self.keywords = if_keywords(source)
         self.operators = operator_keywords(source)
         self.lines = source.splitlines()
@@ -392,7 +395,8 @@ class _Rows:
     def _bodies_in(self, node):
         """(statements, None) for each body of statements in node, run 0 or
         more times or on a raise: a loop's, a with's, a class's, and a
-        try's parts. (None, node) for each lambda and comprehension. There
+        try's parts. node's own body comes last, as _statements_of gives
+        it, and is empty when node has none. (None, node) for each lambda and comprehension. There
         are none in a function, whose rows are its own flow's, nor in an arm,
         whose rows follow its decision's."""
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -400,8 +404,7 @@ class _Rows:
         if isinstance(node, UNSEEN):
             return [(None, node)]
         inner = [body for head in self._heads(node) for body in self._bodies_in(head)]
-        own = _statements_of(node)
-        return inner + ([(own, None)] if own else [])
+        return [*inner, (_statements_of(node), None)]
 
     def _part_rows(self, node):
         """The nodes of the rows of node's parts, a lambda's or a
@@ -447,8 +450,8 @@ class _Rows:
         statement there; it is known by its node, as the manifest found it.
         It is None when node is no decision."""
         if isinstance(node, _Filter):
-            return self.sited.get(("filter", node.test))
-        return self.sited.get(("node", node))
+            return self.filters.get(node.test)
+        return self.named.get(node)
 
     def _name(self, node):
         """The name of where node is, as _at places it, eg "k.py:2:4"."""
@@ -478,14 +481,6 @@ class _Rows:
         top = _top_of_decision(self.lines, line, column, condition)
         paths = len(decision_paths.possible(condition))
         return Statement(line, column, char_column, top, paths, decision, decision)
-
-
-def _site(condition, node):
-    """The key a decision is known by, condition its Condition and node its
-    node as manifest.found gives it. A filter's test is also the node of the
-    decision it may be, eg its and, so a filter is known by its test under a
-    role of its own."""
-    return ("filter", node) if condition.operator == "filter" else ("node", node)
 
 
 def _arms_of(node):

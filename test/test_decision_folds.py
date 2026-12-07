@@ -23,9 +23,10 @@ def test_7d61a401():
 
 def test_7d61a403():
     """Example: pick, an if whose else returns.
-    The if's fold says where its else keyword is, line 4, columns 4 to 8,
-    so hovering that else can open the fold, as hovering its if does. Its
-    else arm returns, so it has a return row, placed at that return."""
+    The if's fold is headed by its top, if/else, not its operator, if. It
+    says where its else keyword is, line 4, columns 4 to 8, so hovering
+    that else can open the fold, as hovering its if does. Its else arm
+    returns, so it has a return row, placed at that return."""
     source = (
         "def pick(a):\n"
         "    if a:\n"
@@ -35,6 +36,7 @@ def test_7d61a403():
     )
     rows = _fold(source, "k.py:2:4", "if/else")
     [leaves] = [row for row in rows if row["kind"] == "leaves"]
+    assert rows[0]["label"] == {"text": "if/else", "tokens": [[0, 2, "k"], [3, 7, "k"]]}
     assert [rows[0]["else"], leaves["at"]] == [[4, 4, 4, 8], [5, 8, 5, 16]]
 
 

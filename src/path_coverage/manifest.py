@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from . import leaving
 from .columns import Columns
+from .spans import span
 
 OPERATORS = {ast.And: "and", ast.Or: "or"}
 
@@ -33,14 +34,11 @@ class Arm:
 
     kind: str
     body: object = None
-    # Where a conditional expression's arm is written, (line, col,
-    # end_line, end_col) as ast counts them, for its text; None for an if
-    # statement's arms, named by their kind instead.
-    at: tuple | None = field(default=None, compare=False)
-    # Where the arm's code is, as at counts it, so a flow's row can be
-    # placed in the arm holding it: a conditional expression's arm's, as
-    # at; an if statement's arm's statements, first to last; None for an
-    # arm of no code, eg a filter's.
+    # Where the arm's code is, (line, col, end_line, end_col) as ast counts
+    # them, for its text and so a flow's row can be placed in the arm
+    # holding it: where a conditional expression's arm is written; an if
+    # statement's arm's statements, first to last; None for an arm of no
+    # code, eg a filter's.
     extent: tuple | None = field(default=None, compare=False)
     # How an if statement's arm leaves the function, as leaving.of gives
     # it, "return" or "raise"; None for an arm that does not leave it.
@@ -114,15 +112,16 @@ class _DecisionFinder(ast.NodeVisitor):
         self.builtins = builtins
         self.operators = operators
         self.parents = parents
+        # {decision: its Condition}, noted once its operands are found.
         self.decisions = {}
         # {decision: the node it is}, eg the BoolOp of an `and`; a
-        # filter's is its test.
+        # filter's is its test. Each is claimed before any decision found
+        # inside it, so its order is source order.
         self.nodes = {}
 
     def _claim(self, decision, node):
         """Claims decision's place in source order, before any decision found
         inside it, noting node as the one it is."""
-        self.decisions[decision] = None
         self.nodes[decision] = node
 
     def visit_Call(self, node):
@@ -139,7 +138,7 @@ class _DecisionFinder(ast.NodeVisitor):
         self._claim(decision, node)
         self.visit(generator)
         operands = (_leaf(generator.generators[0].iter), _leaf(generator.elt))
-        self.decisions[decision] = Condition(node.func.id, operands, _extent(node))
+        self.decisions[decision] = Condition(node.func.id, operands, span(node))
 
     def visit_Match(self, node):
         """Notes a match statement as a decision, named at its keyword: its
@@ -159,7 +158,7 @@ class _DecisionFinder(ast.NodeVisitor):
                 extent = (pattern.line, pattern.col, guard.end_lineno, guard.end_col_offset)
                 clauses.append(Condition("case", (pattern, self._leaf(guard)), extent))
         bodies = tuple(_statements_extent(case.body) for case in node.cases)
-        self.decisions[decision] = Condition("match", tuple(clauses), _extent(node), bodies)
+        self.decisions[decision] = Condition("match", tuple(clauses), span(node), bodies)
         for case in node.cases:
             for statement in case.body:
                 self.visit(statement)
@@ -225,7 +224,7 @@ class _DecisionFinder(ast.NodeVisitor):
         predicate = self._leaf(node.test)
         then = _statement_arm("then", node.body)
         arms = (then, _statement_arm("else", node.orelse)) if node.orelse else (then,)
-        self.decisions[decision] = Condition("if", (predicate, *arms), _extent(node))
+        self.decisions[decision] = Condition("if", (predicate, *arms), span(node))
         for statement in node.body + node.orelse:
             self.visit(statement)
 
@@ -245,7 +244,7 @@ class _DecisionFinder(ast.NodeVisitor):
                     self._arm("then", node.body, decides),
                     self._arm("else", node.orelse, decides),
                 ),
-                extent=_extent(node),
+                extent=span(node),
             )
         *tested, last = node.values
         operands = [self._operand(value, True) for value in tested]
@@ -253,18 +252,17 @@ class _DecisionFinder(ast.NodeVisitor):
             operands.append(self._operand(last, decides))
         else:
             self.visit(last)
-        return Condition(operator=OPERATORS[type(node.op)], operands=tuple(operands), extent=_extent(node))
+        return Condition(operator=OPERATORS[type(node.op)], operands=tuple(operands), extent=span(node))
 
     def _arm(self, kind, node, decides):
         """An Arm holding node's condition when node is one that a choice
         folds into its decision, else a plain Arm, once any decision inside
         node is noted. decides says whether a branch forks on the choice's
         truth."""
-        at = _extent(node)
         if isinstance(node, FOLDABLE):
-            return Arm(kind, self._condition(node, decides), at, at)
+            return Arm(kind, self._condition(node, decides), extent=span(node))
         self.visit(node)
-        return Arm(kind, None, at, at)
+        return Arm(kind, None, extent=span(node))
 
     def _operand(self, node, decides):
         """node as a nested Condition when it is an `and`/`or`, decides
@@ -289,15 +287,9 @@ class _DecisionFinder(ast.NodeVisitor):
 BLOCK_CALLS = ("any", "all")
 
 
-def _extent(node):
-    """Where node is written, (line, col, end_line, end_col) as ast counts
-    them."""
-    return (node.lineno, node.col_offset, node.end_lineno, node.end_col_offset)
-
-
 def _statements_extent(statements):
     """Where statements are written, from the first's start to the last's
-    end, as _extent counts them."""
+    end, as span counts them."""
     first, last = statements[0], statements[-1]
     return (first.lineno, first.col_offset, last.end_lineno, last.end_col_offset)
 
@@ -481,8 +473,18 @@ def found(source, path):
     for node in ast.walk(tree):
         if isinstance(node, ast.stmt) and node.lineno in disabled and node.end_lineno not in disabled:
             raise ValueError(f"{path}:{node.lineno} the statement starting here ends after its {ENABLE}")
-    kept = [name for name in finder.decisions if int(name.split(":")[-2]) not in disabled]
+    kept = [name for name in finder.nodes if int(name.split(":")[-2]) not in disabled]
     return tree, {name: finder.decisions[name] for name in kept}, {name: finder.nodes[name] for name in kept}, disabled
+
+
+def roles(decisions, nodes):
+    """({test: filter}, {node: decision}) of the decisions and nodes that
+    found gives: each decision known by its node. A filter's node is its
+    test, which may be the node of a decision too, eg its and, so filters
+    are kept apart from the other decisions."""
+    filters = {node: name for name, node in nodes.items() if decisions[name].operator == "filter"}
+    others = {node: name for name, node in nodes.items() if decisions[name].operator != "filter"}
+    return filters, others
 
 
 # The comments around lines that are not analysed: no decision there counts.
@@ -500,7 +502,7 @@ def disabled_lines(source, path):
     lines = source.splitlines()
     markers = _markers(lines, _comment_lines(source))
     disabled, opened = set(), None
-    for number in range(1, len(lines) + 1):
+    for number, _ in enumerate(lines, start=1):
         marker = markers.get(number)
         if marker in (DISABLE, ENABLE):
             opened = _opened_by(marker, lines, number, path)
@@ -554,7 +556,7 @@ def operator_keywords(source):
 def _keywords(source, words):
     """[(line, col), ...] of every keyword of words in source, in order,
     columns counted in UTF-8 bytes, as ast counts them."""
-    lines = source.splitlines(keepends=True)
+    lines = source.splitlines()
     return [
         (line, len(lines[line - 1][:col].encode()))
         for kind, text, (line, col), _, _ in tokenize.generate_tokens(io.StringIO(source).readline)

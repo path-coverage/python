@@ -51,7 +51,8 @@ well it is tested.
 
 ## Installation
 
-path_coverage needs CPython 3.14 or later. Install the wheel of a
+path_coverage needs CPython 3.14, and only 3.14: it reads the bytecode
+CPython compiles, which each release may change. Install the wheel of a
 [release](https://github.com/path-coverage/python/releases), eg:
 
 ```sh

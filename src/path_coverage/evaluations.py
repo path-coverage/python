@@ -26,21 +26,20 @@ class Shape:
         self.name = name
         self.possible = frozenset(map(tuple, possible))
         self.size = len(possible[0])
-        self.following = _following(self.possible)
+        self.partial = _partial(self.possible)
 
 
-def _following(possible):
-    """{outcomes so far: index of the leaf reached next} for every
-    evaluation under way along one of possible's paths. Leaves are
-    reached in index order. Example: `a and b` gives {(None, None): 0,
-    (True, None): 1}."""
-    following = {}
+def _partial(possible):
+    """The outcomes so far of every evaluation under way along one of
+    possible's paths, a leaf still to be reached. Leaves are reached in
+    index order. Example: `a and b` gives {(None, None), (True, None)}."""
+    partial = set()
     for path in possible:
         so_far = [None] * len(path)
         for index in (index for index, outcome in enumerate(path) if outcome is not None):
-            following[tuple(so_far)] = index
+            partial.add(tuple(so_far))
             so_far[index] = path[index]
-    return following
+    return partial
 
 
 class Evaluations:
@@ -227,7 +226,7 @@ class Evaluations:
         path = tuple(outcomes)
         if path in shape.possible:
             self._taken(key[0], shape, path)
-        elif path in shape.following:
+        elif path in shape.partial:
             self._open[key] = outcomes
 
     def _unreached(self, shape, outcomes, patterns):

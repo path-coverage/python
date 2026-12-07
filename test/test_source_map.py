@@ -51,6 +51,16 @@ def test_c4e81d04():
     ]
 
 
+def test_c4e81d07():
+    """Example: drain, a while whose test is an and whose first operand is
+    a conditional expression.
+    Each decision anywhere in a while's test repeats with each pass, the
+    conditional expression inside the and as the and does."""
+    source = "def drain(queue, fast, slow):\n    while (queue if fast else slow) and queue:\n        queue.pop()\n"
+    found = source_map.Source(source, "k.py", scopes.whole(source))
+    assert found.repeats == {"k.py:2:36": "k.py:2:4", "k.py:2:17": "k.py:2:4"}
+
+
 def test_c4e81d05():
     """Example: paid, then drain_paid, its while on lines not kept, as
     measuring only paid.

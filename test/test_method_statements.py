@@ -505,6 +505,85 @@ def test_b47e3a36():
     assert method_statements.counted(source, "k.py") == expected
 
 
+def test_b47e3a37():
+    """Example: ship, holding a def label, then pack, its writes and calls
+    no rows, then bill, starting on line 10.
+    Functions come in source order, a nested def straight after the def
+    holding it, line 10 after line 5; so do the statements counted."""
+    source = (
+        "def ship(order):\n"
+        "    def label(item):\n"
+        "        return item.name\n"
+        "    return label(order)\n"
+        "def pack(order):\n"
+        "    box = order.box()\n"
+        "    box.fill(order.items)\n"
+        "    box.seal()\n"
+        "    return box\n"
+        "def bill(order):\n"
+        "    return order.total\n"
+    )
+    assert list(method_statements.names(source, "k.py").items()) == [
+        ("k.py:1:0", "ship"),
+        ("k.py:2:4", "label"),
+        ("k.py:5:0", "pack"),
+        ("k.py:10:0", "bill"),
+    ]
+    assert method_statements.counted(source, "k.py") == ["k.py:6:4", "k.py:7:4", "k.py:8:4"]
+
+
+def test_b47e3a38():
+    """Example: restock, a for over shelves, then a return of a list
+    comprehension over orders.
+    Its loops are the for and the comprehension's generator, in order."""
+    source = (
+        "def restock(shelves, orders):\n"
+        "    for shelf in shelves:\n"
+        "        shelf.tidy()\n"
+        "    return [order.sku for order in orders]\n"
+    )
+    assert method_statements.loops(source, "k.py") == {"k.py:1:0": ["k.py:2:4", "k.py:4:22"]}
+
+
+def test_b47e3a39():
+    """Example: SHOP's top rows, its path holding a colon, src/a:b.py.
+    A top row's line and column are read from the end of its name, so a
+    colon in the path is no part of them."""
+    rows = method_statements.top_rows(SHOP, "src/a:b.py")
+    assert [(row.line, row.column, row.decision) for row in rows] == [
+        (1, 9, "src/a:b.py:1:9"),
+        (5, 13, "src/a:b.py:5:13"),
+    ]
+
+
+def test_b47e3a3a():
+    """Example: class Shop, its body an if on FAST then an elif on SLOW.
+    A top row's keyword is read where its decision starts, so an indented
+    elif is an elif; the if's else arm is that elif, so it is no if/else."""
+    source = "class Shop:\n    if FAST:\n        RATE = 2\n    elif SLOW:\n        RATE = 1\n"
+    rows = method_statements.top_rows(source, "k.py")
+    assert [(row.line, row.column, row.top) for row in rows] == [(2, 4, "if"), (4, 4, "elif")]
+
+
+def test_b47e3a3b():
+    """Example: keep, returning a list comprehension whose filter is an
+    and; pick, a for over a filtered list comprehension, its body an if.
+    A filter and the and that is its test are two rows, the filter at its
+    if keyword first. A for's rows are its head's, then its body's."""
+    sources = [
+        "def keep(xs, strict):\n    return [x for x in xs if x and strict]\n",
+        "def pick(rows, fast):\n    for row in [r for r in rows if r]:\n        if fast:\n            return row\n",
+    ]
+    found = [
+        [(row.line, row.column, row.top, row.paths, row.decision) for row in method_statements.of(source, "k.py")["k.py:1:0"]]
+        for source in sources
+    ]
+    assert found == [
+        [(2, 4, "return", 1, None), (2, 26, "filter", 2, "k.py:2:26"), (2, 31, "and", 3, "k.py:2:31")],
+        [(2, 32, "filter", 2, "k.py:2:32"), (3, 8, "if", 2, "k.py:3:8"), (4, 12, "return", 1, None)],
+    ]
+
+
 def test_b47e3a34():
     """Example: settle, an assert of a list comprehension over orders, then
     a for over orders.

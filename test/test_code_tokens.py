@@ -41,6 +41,44 @@ def test_c0d7e302():
     assert code_tokens.marked_code("?", arm) == {"text": "? n > 1", "tokens": [[0, 1, "o"], [6, 7, "n"]]}
 
 
+def test_c0d7e307():
+    """Example: rate = 2, then total = rate * count. Each line of the file
+    is its text and its coloured tokens; a line with none has an empty
+    list of them."""
+    assert code_tokens.colours("rate = 2\ntotal = rate * count\n").each_line() == [
+        {"text": "rate = 2", "tokens": [[7, 8, "n"]]},
+        {"text": "total = rate * count", "tokens": []},
+    ]
+
+
+def test_c0d7e308():
+    """Example: total = (rate, then + 2) on the next line. The fragment
+    rate + 2, over both lines, is read as one line: its first line has no
+    coloured token, and the 2 on its second is moved to where that one line
+    puts it."""
+    colours = code_tokens.colours("total = (rate\n         + 2)\n")
+    assert colours.span([1, 9, 2, 12], "rate\n         + 2") == {"text": "rate + 2", "tokens": [[7, 8, "n"]]}
+
+
+def test_c0d7e309():
+    """Example: ok = ready#checked. The fragment ready ends where the
+    comment starts, so it has none of the comment's colour, not even an
+    empty range of it."""
+    colours = code_tokens.colours("ok = ready#checked\n")
+    assert colours.span([1, 5, 1, 10], "ready") == {"text": "ready", "tokens": []}
+
+
+def test_c0d7e30a():
+    """Example: note = \"\"\"to do, then done\"\"\" on the next line. The
+    string's second line starts at its line's first column, so its range
+    starts right after the one space the line break is read as."""
+    colours = code_tokens.colours('note = """to do\ndone"""\n')
+    assert colours.span([1, 7, 2, 7], '"""to do\ndone"""') == {
+        "text": '"""to do done"""',
+        "tokens": [[0, 8, "s"], [9, 16, "s"]],
+    }
+
+
 def test_c0d7e306():
     """Example: RATE = Fee(2).
     A name starting with a capital, as a constant's or a class's does, is

@@ -9,7 +9,7 @@ TOP = (None, None, None, None, None)
 def _places(source):
     """(parent, in, on, leaf, gives) of each row of source's one flow, its
     def on line 1, as if source were k.py."""
-    rows = paths_tree.of(source, "k.py")["k.py:1:0"]
+    rows = paths_tree.of(source, "k.py", manifest.decisions(source, "k.py"))["k.py:1:0"]
     keys = ("parent", "in", "on", "leaf", "gives")
     return {key: tuple(place[name] for name in keys) for key, place in rows.items()}
 
@@ -161,7 +161,7 @@ def _misplaced(source):
     its parent does not have, and a row that is its own ancestor."""
     decisions = manifest.decisions(source, "k.py")
     found = []
-    for rows in paths_tree.of(source, "k.py").values():
+    for rows in paths_tree.of(source, "k.py", decisions).values():
         inner = [place for place in rows.values() if place["parent"]]
         for place in inner:
             parent = place["parent"]

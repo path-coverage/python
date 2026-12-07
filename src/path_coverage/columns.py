@@ -9,14 +9,19 @@ class Columns:
 
     def __init__(self, source):
         """Columns of source."""
-        self._lines = source.encode().splitlines(keepends=True)
+        self._lines = source.encode().splitlines()
 
     def char(self, line, byte_col):
         """Example: line 2 '  "é" if a else b', byte 8 gives 7.
         The character column of byte_col on line, 1-based."""
         return len(self._lines[line - 1][:byte_col].decode())
 
+    def place(self, line, byte_col):
+        """The "line:column" of byte_col on line, its column in
+        characters."""
+        return f"{line}:{self.char(line, byte_col)}"
+
     def name(self, path, line, byte_col):
         """The "path:line:column" naming what starts at byte_col on line,
         its column in characters."""
-        return f"{path}:{line}:{self.char(line, byte_col)}"
+        return f"{path}:{self.place(line, byte_col)}"

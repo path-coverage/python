@@ -51,10 +51,23 @@ SIZE_FIRST_CASE_REWRITTEN = (
 
 def _rewritten(source, mode="monitoring"):
     """(the rewritten tree, the Recorder it records into, the Source) of
-    source, the file k.py, with the records mode inserts."""
+    source, the file k.py, with the records mode inserts. The recorder
+    takes its calls as made from the test calling this, as one calling
+    record itself makes them; _ran takes them from the code it runs."""
     found = source_map.Source(source, "k.py", scopes.whole(source))
     recorder = inserted_records.Recorder(Evaluations())
+    recorder.calls_from(sys._getframe(1).f_code)
     return inserted_records.rewrite(ast.parse(source), found, recorder, mode), recorder, found
+
+
+def _ran(tree, recorder):
+    """The namespace of tree, a module, compiled as k.py and run, its
+    inserted calls calling recorder, which takes them as made from it."""
+    code = compile(tree, "k.py", "exec")
+    recorder.calls_from(code)
+    namespace = {inserted_records.NAME: recorder.record}
+    exec(code, namespace)  # noqa: S102 - running the rewrite is the point
+    return namespace
 
 
 def _here():
@@ -226,11 +239,23 @@ def test_4a8c2e04():
     Python tests it: its call tests it, and gives back the truth for the
     if to test."""
     tree, recorder, _ = _rewritten(SOURCE)
-    namespace = {inserted_records.NAME: recorder.record}
-    exec(compile(tree, "k.py", "exec"), namespace)  # noqa: S102 - running the rewrite is the point
+    namespace = _ran(tree, recorder)
     c = _Flag()
     namespace["f"](True, False, c, 1, 2)
     assert c.tests == 1
+
+
+def test_4a8c2e16():
+    """Example: while queue: return 1, its queue a value counting truth
+    tests, in rewrite mode.
+    The while's test is tested once, as plain Python tests it: the call
+    recording its passes tests it, and gives back the truth for the while
+    to test."""
+    tree, recorder, _ = _rewritten("def drain(queue):\n    while queue:\n        return 1\n    return 0\n", "rewrite")
+    namespace = _ran(tree, recorder)
+    queue = _Flag()
+    assert namespace["drain"](queue) == 1
+    assert queue.tests == 1
 
 
 def test_4a8c2e05():
@@ -468,8 +493,7 @@ def _raised_at(tree, recorder):
     """The line of fee's frame in the traceback of fee(None, [order]),
     compiled from tree, its records calling recorder: it raises, as a
     None user has no member."""
-    namespace = {inserted_records.NAME: recorder.record}
-    exec(compile(tree, "k.py", "exec"), namespace)  # noqa: S102 - running the rewrite is the point
+    namespace = _ran(tree, recorder)
     try:
         namespace["fee"](None, [SimpleNamespace(paid=True)])
     except AttributeError as error:
@@ -507,8 +531,7 @@ def test_4a8c2e0f():
         "    __path_coverage__(7)\n"
         "    return taken"
     )
-    namespace = {inserted_records.NAME: recorder.record}
-    exec(compile(tree, "k.py", "exec"), namespace)  # noqa: S102 - running the rewrite is the point
+    namespace = _ran(tree, recorder)
     evaluations = recorder.evaluations
     evaluations.loops.update(source_map.Source(DRAIN, "k.py", scopes.whole(DRAIN)).loops)
     evaluations.repeats.update(source_map.Source(DRAIN, "k.py", scopes.whole(DRAIN)).repeats)

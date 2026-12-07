@@ -2,8 +2,47 @@ import signal
 
 from path_coverage import within_methods, manifest, result
 from listings import SHOP_PATHS, then_taken
-from sources import BACKOFFS_LOOP, RESTOCK, SHOP
+from path_coverage.tally import Tally
+from sources import BACKOFFS_LOOP, RESTOCK, SHOP, TOTAL
 from tallies import untested
+
+
+def test_d3c9a129():
+    """Example: total, a for over orders holding an if on paid, loops off;
+    test_a called it on a paid and an unpaid order, test_b on one paid
+    order.
+    A static way witnessed by several calls' ways counts each call's
+    tests: the paid way both tests', the unpaid way test_a's alone."""
+    decisions = manifest.decisions(TOTAL, "k.py")
+    paths = {decision: then_taken(0) for decision in decisions}
+    paid, unpaid = (("k.py:4:8", (True,)),), (("k.py:4:8", (False,)),)
+    both = (("k.py:3:4", ("2+ items",), frozenset({paid, unpaid})), ("k.py:6:4",))
+    one = (("k.py:3:4", ("1 item",), frozenset({paid})), ("k.py:6:4",))
+    test_a, test_b = "test/test_total.py::test_a", "test/test_total.py::test_b"
+    ways = {"k.py:1:0": {both: Tally({test_a: 1}), one: Tally({test_b: 1})}}
+    files = {"k.py": (TOTAL, decisions)}
+    flow = within_methods.of(files, result.operands(decisions, {}), paths, (None, ways))["k.py:1:0"]
+    assert flow["covered"] == [
+        {"way": [{"at": "4:08", "path": [True]}, {"at": "6:04"}], "tests": Tally({test_a: 1, test_b: 1})},
+        {"way": [{"at": "4:08", "path": [False]}, {"at": "6:04"}], "tests": Tally({test_a: 1})},
+    ]
+
+
+def test_d3c9a12a():
+    """Example: class Shop, lines 1 to 5, holds class Box, lines 3 and 4;
+    TAX is on line 6.
+    A line's scope is the innermost class holding it, from its class line
+    on; a line in none is in file."""
+    source = (
+        "class Shop:\n"
+        "    RATE = 2\n"
+        "    class Box:\n"
+        "        SIZE = 1 if FAST else 2\n"
+        "    LIMIT = 3\n"
+        "TAX = 1\n"
+    )
+    scope = within_methods.scopes(source)
+    assert [scope(line) for line in range(1, 7)] == ["Shop", "Shop", "Box", "Box", "Shop", "file"]
 
 
 def _listed(source, paths, reached):
@@ -275,6 +314,25 @@ def test_d3c9a125():
     so PAID's ways are 3."""
     flow = _never_run_flow("PAID = [o for o in ORDERS if o.paid and o.sent]\n")
     assert flow["ways"] == 3
+
+
+def test_d3c9a127():
+    """Example: RATE, outside every function, a conditional expression
+    whose predicate is a list comprehension over YS filtered on y; never
+    run.
+    A top flow counts no loop as a fork: the filter's 2 ways times the
+    conditional expression's 2, so RATE's ways are 4."""
+    flow = _never_run_flow("RATE = 1 if [y for y in YS if y] else 2\n")
+    assert flow["ways"] == 4
+
+
+def test_d3c9a128():
+    """Example: PAID, outside every function, a list comprehension over
+    ORDERS filtered on o.paid; never run.
+    A filter decides on its test, keeping the item or dropping it, so
+    PAID's ways are 2."""
+    flow = _never_run_flow("PAID = [o for o in ORDERS if o.paid]\n")
+    assert flow["ways"] == 2
 
 
 def test_d3c9a126():

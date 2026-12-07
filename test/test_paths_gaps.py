@@ -15,6 +15,31 @@ TEXTS = {
 PARENTS = {"source/fee.py:8:19": "source/fee.py:8:4"}
 
 
+def test_a3c95e12():
+    """Example: a file's top flow, then fee with one untested path, then
+    ship, its 40 paths more than --max-paths allows, then bill, its rows
+    and its one untested path as fee's.
+    A top flow, run by no call, adds no lines and the flows after it still
+    do; each function's lines follow those of the one before."""
+    gap = [{"at": "8:19", "path": [False, None]}, {"at": "8:04", "path": [False]}, {"at": "10:04", "path": [True]}, {"at": "12:04"}]
+    flows = {
+        "source/fee.py:0:0": {"name": "fee.py", "rows": []},
+        FLOW: {"name": "fee", "rows": ROWS, "taken": [], "gaps": [gap], "impossible_taken": []},
+        "source/fee.py:20:0": {"name": "ship", "rows": [], "taken": [], "ways": 40},
+        "source/fee.py:30:0": {"name": "bill", "rows": ROWS, "taken": [], "gaps": [gap], "impossible_taken": []},
+    }
+    assert lines(flows, TEXTS, PARENTS) == [
+        "source/fee.py:5 fee() has 1 untested path.",
+        "Add tests that take each of these paths:",
+        "  1. line 8 `user.member` false, then line 10 `order.big` true",
+        "source/fee.py:20 ship() has 40 paths, more than --max-paths allows.",
+        "Split it into smaller functions.",
+        "source/fee.py:30 bill() has 1 untested path.",
+        "Add tests that take each of these paths:",
+        "  1. line 8 `user.member` false, then line 10 `order.big` true",
+    ]
+
+
 def test_a3c95e01():
     """Example: fee, which has an if on an and, then an if on order.big; its flow
     has 4 of its 6 paths untested.

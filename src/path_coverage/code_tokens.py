@@ -82,7 +82,7 @@ class Colours:
         breaks = [(found.start(), found.end()) for found in BREAK.finditer(segment)]
         found = []
         offset = -col
-        for number, piece in zip(range(line, end_line + 1), pieces):
+        for number, piece in enumerate(pieces, start=line):
             starts = offset + (col if number == line else 0)
             for first, last, css in self.tokens.get(number, []):
                 inside = (max(first + offset, starts), min(last + offset, starts + len(piece)))

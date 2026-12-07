@@ -1,4 +1,4 @@
-.PHONY: venv test test_core check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings check_lint badges publish_badges
+.PHONY: venv test test_core check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings check_lint check_mutants badges publish_badges
 
 space := $(subst ,, )
 
@@ -16,7 +16,7 @@ venv: ${INSTALLED}
 
 ${INSTALLED}: pyproject.toml
 	test -x ${VENV}/bin/python || python3 -m venv ${VENV}
-	${VENV}/bin/python -m pip install --editable '.[test,docstrings,duplication,lint]'
+	${VENV}/bin/python -m pip install --editable '.[test,docstrings,duplication,lint,mutation]'
 	touch $@
 
 # Runs the tests with path_coverage measuring its own src/ and test/,
@@ -56,6 +56,16 @@ check_duplicate_code: ${INSTALLED}
 # that is hard to read.
 check_docstrings: ${INSTALLED}
 	${PYTHON} ${PWD}/bin/check_docstrings.py
+
+# Fails when a mutant of src/ survives the tests that reached the lines it
+# changes, or no test reached them: mutmut generates the mutants into
+# mutants/, bin/plan_mutants.py picks each one's tests from the report the
+# last check_tests wrote, so run it first, and bin/run_mutants.py runs
+# them. Planning imports path_coverage, so it runs in a process of its own.
+check_mutants: ${INSTALLED}
+	${PYTHON} ${PWD}/bin/run_mutants.py generate
+	PYTHONPATH=${PWD}/src ${PYTHON} ${PWD}/bin/plan_mutants.py ${PWD}/reports/paths/path_coverage.json ${PWD}/mutants/plan.json
+	${PYTHON} ${PWD}/bin/run_mutants.py run ${PWD}/mutants/plan.json
 
 # Fails when ruff finds a likely bug in src/, test/ or bin/, by the rules
 # pyproject.toml's [tool.ruff.lint] selects. It writes every finding to

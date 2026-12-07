@@ -1,7 +1,7 @@
 """The lines of one file, each with the status of the conditions on it,
 and the span of lines it shares with them."""
 
-from .gaps import operand_gap
+from .gaps import has_gap
 
 
 def lines_of(source, decisions, operands):
@@ -52,5 +52,5 @@ def _merged(spans):
 
 def _status_of(counts):
     """"covered" when no operand has a gap, else "gaps"."""
-    gaps = [gap for operand in counts for gap in operand_gap(operand)]
-    return "gaps" if gaps else "covered"
+    gapped = [operand for operand in counts if has_gap(operand)]
+    return "gaps" if gapped else "covered"

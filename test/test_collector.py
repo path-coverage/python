@@ -58,14 +58,31 @@ def _exchange(port, request):
 
 
 def test_6c2b8e01(tmp_path):
-    """Example: two reports POSTed one after the other.
+    """Example: three reports POSTed one after the other.
     The collector saves each as a file of its own, numbered in the order
     they arrive, ready to be merged once every run is done."""
     server, port, stop, thread = _serving(tmp_path)
     assert deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/runs") == 200
     assert deliver(json.dumps({"decisions": {}}), f"http://127.0.0.1:{port}/runs") == 200
+    assert deliver(json.dumps({"decisions": {}, "paths": {}}), f"http://127.0.0.1:{port}/runs") == 200
     _stopped(server, stop, thread)
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["run-0001.json", "run-0002.json"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["run-0001.json", "run-0002.json", "run-0003.json"]
+    assert json.loads((tmp_path / "run-0001.json").read_text()) == REPORT
+    assert json.loads((tmp_path / "run-0003.json").read_text()) == {"decisions": {}, "paths": {}}
+
+
+def test_6c2b8e0e(tmp_path, monkeypatch):
+    """Example: a report arriving ten polls after the collector starts, as
+    when the test runs it serves start a while after it. The collector
+    keeps serving through every poll that finds no connection, so the
+    report is saved and answered 200."""
+    monkeypatch.setattr(collector, "POLL", 0.01)
+    server, port, stop, thread = _serving(tmp_path)
+    time.sleep(0.1)
+    serving = thread.is_alive()
+    saved = deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/runs")
+    _stopped(server, stop, thread)
+    assert (serving, saved) == (True, 200)
     assert json.loads((tmp_path / "run-0001.json").read_text()) == REPORT
 
 
@@ -74,20 +91,51 @@ def test_6c2b8e02(tmp_path):
     A report it cannot save is not acknowledged: the reply is 500.
     A 200 means the report is already saved."""
     server, port, stop, thread = _serving(tmp_path / "missing")
-    assert deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/") == 500
+    body = json.dumps(REPORT).encode()
+    reply = _exchange(port, b"POST /runs HTTP/1.1\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body))
     _stopped(server, stop, thread)
+    assert reply == "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n"
+
+
+def test_6c2b8e0f(tmp_path):
+    """Example: a report the collector cannot save, as its dir is missing,
+    then the dir made and a second report sent. A report not saved takes
+    no number, so the second is run-0001.json."""
+    runs = tmp_path / "runs"
+    server, port, stop, thread = _serving(runs)
+    failed = deliver(json.dumps({"decisions": {}}), f"http://127.0.0.1:{port}/runs")
+    runs.mkdir()
+    saved = deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/runs")
+    _stopped(server, stop, thread)
+    assert (failed, saved) == (500, 200)
+    assert [p.name for p in runs.iterdir()] == ["run-0001.json"]
+    assert json.loads((runs / "run-0001.json").read_text()) == REPORT
+
+
+def test_6c2b8e10(tmp_path):
+    """Example: a report POSTed to /alive. Only a GET of /alive or /ready
+    is a probe; a POST to either is a report, saved like any other."""
+    server, port, stop, thread = _serving(tmp_path)
+    assert deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/alive") == 200
+    _stopped(server, stop, thread)
+    assert json.loads((tmp_path / "run-0001.json").read_text()) == REPORT
 
 
 def test_6c2b8e03(tmp_path):
     """Example: a POST with Content-Length 120 whose sender stops after
     10 bytes, as when it dies mid-send.
     The body is not a whole report, so nothing is saved.
-    The reply is 400."""
+    The reply is 400. A whole report sent next takes the first number."""
     server, port, stop, thread = _serving(tmp_path)
     reply = _exchange(port, b'POST /runs HTTP/1.1\r\nContent-Length: 120\r\n\r\n{"decisions":{')
+    unsaved = sorted(p.name for p in tmp_path.iterdir())
+    body = json.dumps(REPORT).encode()
+    whole = _exchange(port, b"POST /runs HTTP/1.1\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body))
     _stopped(server, stop, thread)
     assert reply == "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n"
-    assert list(tmp_path.iterdir()) == []
+    assert whole == "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"
+    assert unsaved == []
+    assert [p.name for p in tmp_path.iterdir()] == ["run-0001.json"]
 
 
 def test_6c2b8e04(tmp_path):
@@ -133,6 +181,82 @@ def test_6c2b8e0c(tmp_path):
     assert json.loads((tmp_path / "run-0001.json").read_text()) == REPORT
 
 
+def test_6c2b8e12():
+    """Example: a report delivered to http://127.0.0.1:PORT, a url with no
+    path, a plain socket listening there and replying 200.
+    The request line deliver sends POSTs to /."""
+    status, request, _ = _plain_answer(json.dumps(REPORT), "")
+    assert (status, request[0]) == (200, b"POST / HTTP/1.1\r\n")
+
+
+def test_6c2b8e13():
+    """Example: a report delivered to http://127.0.0.1:PORT/runs, a plain
+    socket listening there and replying 200.
+    deliver POSTs to /runs, saying its body is JSON, and how long."""
+    body = json.dumps(REPORT)
+    status, request, port = _plain_answer(body, "/runs")
+    assert (status, request) == (
+        200,
+        [
+            b"POST /runs HTTP/1.1\r\n",
+            f"Host: 127.0.0.1:{port}\r\n".encode(),
+            b"Accept-Encoding: identity\r\n",
+            f"Content-Length: {len(body)}\r\n".encode(),
+            b"Content-Type: application/json\r\n",
+        ],
+    )
+
+
+def test_6c2b8e14():
+    """Example: a report delivered to a socket that accepts it and never
+    answers.
+    deliver waits a second for the reply, then passes over it in silence,
+    returning None."""
+    server = socket.create_server(("127.0.0.1", 0))
+    done = threading.Event()
+
+    def hold():
+        """Accepts the one connection and holds it, silent, until done, or
+        for 3 seconds at most."""
+        client, _ = server.accept()
+        with client:
+            done.wait(3)
+
+    thread = threading.Thread(target=hold)
+    thread.start()
+    start = time.monotonic()
+    status = deliver(json.dumps(REPORT), f"http://127.0.0.1:{server.getsockname()[1]}/runs")
+    elapsed = time.monotonic() - start
+    done.set()
+    thread.join()
+    server.close()
+    assert (status, 1 <= elapsed < 1.5) == (None, True)
+
+
+def _plain_answer(body, path):
+    """(status, request, port) of delivering body to path at a plain socket
+    on port that replies 200: deliver's status, and the request's lines up
+    to the blank line ending its headers."""
+    server = socket.create_server(("127.0.0.1", 0))
+    port = server.getsockname()[1]
+    received = []
+
+    def answer():
+        """Reads the one request's lines up to its headers' end, then
+        replies 200."""
+        client, _ = server.accept()
+        with client, client.makefile("rb") as reader:
+            received.extend(iter(reader.readline, b"\r\n"))
+            client.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+
+    thread = threading.Thread(target=answer)
+    thread.start()
+    status = deliver(body, f"http://127.0.0.1:{port}{path}")
+    thread.join()
+    server.close()
+    return status, received, port
+
+
 def test_6c2b8e09(tmp_path):
     """Example: GET /ready to a collector whose dir exists but is read-only.
     A report sent now could not be saved, so it is answered 503."""
@@ -146,24 +270,45 @@ def test_6c2b8e09(tmp_path):
     assert unready == "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n"
 
 
-def test_6c2b8e0a(monkeypatch, capsys):
+@pytest.mark.parametrize("args", [["-h"], ["-h", "9000", "runs"]])
+def test_6c2b8e0a(monkeypatch, capsys, args):
     """Example: path_coverage_collector -h, its entry point run in this
-    process.
-    It prints its usage and exits 0."""
-    monkeypatch.setattr(sys, "argv", ["path_coverage_collector", "-h"])
+    process, alone and followed by a PORT and DIR.
+    A first argument of -h prints its usage, exactly, and exits 0, whatever
+    follows it."""
+    monkeypatch.setattr(sys, "argv", ["path_coverage_collector", *args])
     with pytest.raises(SystemExit) as exited:
         collector.command()
     assert exited.value.code == 0
-    assert capsys.readouterr().out.startswith("Usage: path_coverage_collector PORT DIR\n")
+    out = capsys.readouterr().out
+    assert (out.startswith("Usage: path_coverage_collector PORT DIR\n"), out) == (True, collector.HELP)
 
 
 def test_6c2b8e0b(tmp_path):
-    """Example: the collector's main, run in this process, sent a report,
-    then TERM.
-    It creates DIR, saves the report, and on TERM stops serving and
-    returns 0."""
-    port = _free_port()
+    """Example: the collector's main, run in this process with a DIR whose
+    parent is missing too, sent a report, then TERM.
+    It creates DIR and its parent, saves the report, and on TERM stops
+    serving and returns 0."""
+    runs = tmp_path / "reports" / "runs"
+    assert _main_sent_report(runs) == (0, [200])
+    assert json.loads((runs / "run-0001.json").read_text()) == REPORT
+
+
+def test_6c2b8e11(tmp_path):
+    """Example: the collector's main, run in this process with a DIR that
+    already exists, as when a collector is started again, sent a report,
+    then TERM. It serves into the dir it finds."""
     runs = tmp_path / "runs"
+    runs.mkdir()
+    assert _main_sent_report(runs) == (0, [200])
+    assert json.loads((runs / "run-0001.json").read_text()) == REPORT
+
+
+def _main_sent_report(runs):
+    """Runs the collector's main in this process, serving into runs, while
+    a thread POSTs it one report and then sends TERM. Returns main's exit
+    status and the replies the report got."""
+    port = _free_port()
     replies = []
 
     def send_then_term():
@@ -175,13 +320,12 @@ def test_6c2b8e0b(tmp_path):
         os.kill(os.getpid(), signal.SIGTERM)
 
     previous = signal.getsignal(signal.SIGTERM)
-    threading.Thread(target=send_then_term).start()
+    threading.Thread(target=send_then_term, daemon=True).start()
     try:
-        assert collector.main([str(port), str(runs)]) == 0
+        status = collector.main([str(port), str(runs)])
     finally:
         signal.signal(signal.SIGTERM, previous)
-    assert replies == [200]
-    assert json.loads((runs / "run-0001.json").read_text()) == REPORT
+    return status, replies
 
 
 def test_6c2b8e05():

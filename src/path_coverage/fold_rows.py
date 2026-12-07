@@ -102,7 +102,7 @@ def _node_rows(operand, branch, under, colours):
         return [{"kind": "leaves", "branch": branch, "label": label, "at": operand["at"], "cells": cells}]
     if "operator" not in operand:
         return [_operand_row(operand, branch, colours)]
-    label = code_tokens.label_code(operand.get("label", operand["operator"]))
+    label = code_tokens.label_code(operand["operator"])
     own = {"kind": "subtree", "branch": branch, "label": label, "at": operand.get("at"), "cells": values(operand["cells"])}
     return [own, *_operand_rows(operand, under, colours)]
 

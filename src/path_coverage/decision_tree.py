@@ -14,12 +14,7 @@ def tree_of(source, condition, paths):
     None where unreached; a condition {"operator", "cells", "operands"} its
     value. An arm {"arm", "text", "cells", "body"} has whether the column took
     it, body being its condition's tree, None for a plain arm."""
-    columns = [
-        taken
-        for _, taken in sorted(
-            enumerate(paths), key=lambda item: (0 if item[1]["tests"].total == 0 else 1, item[0])
-        )
-    ]
+    columns = sorted(paths, key=lambda taken: taken["tests"].total != 0)
     outcomes = [taken["path"] for taken in columns]
     tree = _node(source, condition, outcomes, iter(range(len(condition.leaves()))))
     return {**tree, "counts": [taken["tests"].total for taken in columns]}
@@ -71,10 +66,9 @@ def _arm(source, arm, decided, then_on, outcomes, leaves):
     its choice takes its then arm."""
     picked = then_on if arm.kind == "then" else not then_on
     body = _node(source, arm.body, outcomes, leaves) if arm.body else None
-    written = arm.at or arm.extent
     return {
         "arm": arm.kind,
-        "text": segment(source, *written) if written else None,
+        "text": segment(source, *arm.extent) if arm.extent else None,
         "leaving": arm.leaving,
         "cells": [outcome == picked for outcome in decided],
         "body": body,

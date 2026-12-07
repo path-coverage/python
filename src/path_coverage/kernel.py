@@ -98,7 +98,7 @@ class _Loader(importlib.machinery.SourceFileLoader):
     def exec_module(self, module):
         """Runs module's measured code, with the call that its wrapped operands
         make bound in it."""
-        path = self.get_filename(module.__name__)
+        path = self.path
         text = importlib.util.decode_source(self.get_data(path))
         name = self.config.relative(path)
         instrument = INSTRUMENTS[self.config.events]
@@ -138,7 +138,7 @@ def _check(setting, names, known):
             raise ValueError(f"unknown {setting} {name!r}; the {setting}s are: {', '.join(known)}")
 
 
-def _config(root, cover, coverage_dir, report, collector, skip, groups=None, events="monitoring", limits=(False, within_methods.MAX_PATHS)):
+def _config(root, cover, coverage_dir, report, collector, skip, groups, events, limits):
     """The settings, each checked: unknown reporters and events modes are
     refused by name, as is the post reporter with no collector. limits is
     (loops, max_paths): whether a loop is a fork in a function flow's
@@ -218,7 +218,7 @@ def start_from_env(env, part=None, on_exit=atexit.register):
     collector = env.get("PATH_COVERAGE_COLLECTOR")
     start(
         root=env["PATH_COVERAGE_ROOT"],
-        cover=_env_list(env, "PATH_COVERAGE_COVER", []),
+        cover=_env_entries(env, "PATH_COVERAGE_COVER"),
         skip=_env_list(env, "PATH_COVERAGE_SKIP", []),
         coverage_dir=env["PATH_COVERAGE_DIR"],
         report=_env_list(env, "PATH_COVERAGE_REPORT", ["post" if collector else "gaps"]),
@@ -232,12 +232,16 @@ def start_from_env(env, part=None, on_exit=atexit.register):
 
 
 def _env_list(env, variable, absent):
-    """The comma-separated entries of env's variable, absent when it is
-    not set. ValueError naming the variable and its value when an entry
-    is empty, eg from a stray or trailing comma, or the variable set to
-    '', as dropping it would quietly change what is measured."""
-    if variable not in env:
-        return absent
+    """The comma-separated entries of env's variable, as _env_entries
+    gives them, absent when it is not set."""
+    return _env_entries(env, variable) if variable in env else absent
+
+
+def _env_entries(env, variable):
+    """The comma-separated entries of env's variable, which is set.
+    ValueError naming the variable and its value when an entry is empty,
+    eg from a stray or trailing comma, or the variable set to '', as
+    dropping it would quietly change what is measured."""
     value = env[variable]
     entries = value.split(",")
     _refuse_empty(variable, entries, value)
@@ -351,7 +355,7 @@ def _tallied(report):
     }
     paths = {
         decision: [{"path": taken["path"], "tests": tally.read(taken["tests"], tests)} for taken in each["taken"]]
-        for decision, each in report.get("paths", {}).items()
+        for decision, each in report["paths"].items()
     }
     reached = report.get("reached")
     if reached is not None:
@@ -402,12 +406,12 @@ def _report(config, evaluations, part):
     paths = result.paths(decisions, evaluations.decision_paths)
     reached = evaluations.reached
     ways = evaluations.ways
-    config.coverage_dir.mkdir(parents=True, exist_ok=True)
     if part is not None:
+        config.coverage_dir.mkdir(parents=True, exist_ok=True)
         part_report = _report_json(operands, paths, files, reached, config.events)
         part_report["ways"] = ways_report.listed(ways)
         part_file = config.coverage_dir / f"path_coverage.{part}.json"
-        part_file.write_text(json.dumps(tally.jsonable(part_report), indent=2))
+        part_file.write_text(_report_text(part_report))
         return
     parts = [json.loads(path.read_text()) for path in _parts(config)]
     operands, paths, reached = _added((operands, paths, reached), [_tallied(each) for each in parts])
@@ -433,7 +437,7 @@ def _finish(config, files, operands, paths, counted):
     report["totals"] = _totals(kept_paths, kept_flows, config.groups)
     report["flows"] = _kept(listed, config.lines)
     report["tree"] = _in_flows(within_methods.tree(files, operands), report["flows"])
-    text = json.dumps(tally.jsonable(report), indent=2)
+    text = _report_text(report)
     config.coverage_dir.mkdir(parents=True, exist_ok=True)
     (config.coverage_dir / "path_coverage.json").write_text(text)
     kept_files = {path: (source, _kept(decisions, config.lines)) for path, (source, decisions) in files.items()}
@@ -443,6 +447,12 @@ def _finish(config, files, operands, paths, counted):
     ways = paths_gaps.lines(report["flows"], texts, _parents(report["tree"]))
     (config.coverage_dir / "path_coverage.ways.txt").write_text("".join(f"{line}\n" for line in ways))
     _run_reporters(config, (kept_operands, kept_paths, kept_flows), (texts, ways), text)
+
+
+def _report_text(report):
+    """The text of report, a JSON report or a part's, its tallies made
+    JSON, indented for a person reading it."""
+    return json.dumps(tally.jsonable(report), indent=2)
 
 
 def _kept_known(reached, lines):

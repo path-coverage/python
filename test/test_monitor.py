@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from path_coverage import code_map, inserted_records, monitor, rewrite, scopes, source_map
+from path_coverage import code_map, frames, inserted_records, monitor, rewrite, scopes, source_map
 from path_coverage.evaluations import Enter, Evaluations
 from measured_runs import measured_run
 from sources import COPIED, FEE_OPENING, FIRST_SMALL, KIND_OPENING
@@ -401,10 +401,10 @@ def test_d86a1f16():
 MEMBER = (
     "def member(member, vip):\n"
     "    ok = member and vip\n"
-    "    return ok\n"
+    "    return probe(ok)\n"
     "\n"
     "def fee(total):\n"
-    "    return total\n"
+    "    return probe(total)\n"
 )
 
 
@@ -418,45 +418,76 @@ def _codes(source):
     return module, functions, evaluations
 
 
+def _inside(module, name, callbacks, *args):
+    """(what callbacks() gives, the id of the frame it is called from),
+    called from inside a call of module's function name with args, as
+    sys.monitoring calls a callback while the frame its event happened in
+    runs. module's own events are off, so only callbacks log."""
+    for code in frames.tree(module):
+        monitor.MONITORING.set_local_events(monitor._tool, code, 0)
+    found = []
+
+    def probe(value):
+        """value, having kept what callbacks gives and its caller's frame
+        id: the frame of name's call, which calls probe directly."""
+        found.append((callbacks(), id(sys._getframe(1))))
+        return value
+
+    namespace = {"probe": probe}
+    exec(module, namespace)  # noqa: S102 - running the measured code is the point
+    namespace[name](*args)
+    [result] = found
+    return result
+
+
 def test_d86a1f11():
     """Example: member and fee measured, then each branch and mark
-    callback called as sys.monitoring calls it, from this frame.
-    An event that means something is logged by this frame's id and its
-    code's; one that means nothing is disabled where it happens; a right
-    branch that goes where its jump does not is ignored."""
-    _, functions, evaluations = _codes(MEMBER)
+    callback called as sys.monitoring calls it, from inside a call of the
+    function whose code the event is in.
+    An event that means something is logged by the id of the frame running
+    its code and its code's; one that means nothing is disabled where it
+    happens; a right branch that goes where its jump does not is ignored."""
+    module, functions, evaluations = _codes(MEMBER)
     member, fee = functions["member"], functions["fee"]
     tables = code_map.tables(compile(MEMBER, "k.py", "exec"), source_map.Source(MEMBER, "k.py", scopes.whole(MEMBER)))
     member_table, fee_table = (table for code, table in tables.items() if code.co_name in functions)
     jump = min(member_table.left)
     goes_to, _ = member_table.right[jump]
-    assert [
-        monitor._branched_left(member, jump, 0),
-        monitor._branched_right(member, jump, goes_to),
-        monitor._branched_right(member, jump, goes_to + 2),
-        monitor._instruction(fee, min(fee_table.marks)),
-        monitor._branched_left(member, 0, 0),
-        monitor._branched_right(member, 0, 0),
-        monitor._instruction(member, 0),
-    ] == [None] * 4 + [DISABLE] * 3
-    here = id(sys._getframe())
-    assert [frame for frame, _ in evaluations.log] == [(here, id(member)), (here, id(member)), (here, id(fee))]
+    in_member, member_frame = _inside(
+        module,
+        "member",
+        lambda: [
+            monitor._branched_left(member, jump, 0),
+            monitor._branched_right(member, jump, goes_to),
+            monitor._branched_right(member, jump, goes_to + 2),
+            monitor._branched_left(member, 0, 0),
+            monitor._branched_right(member, 0, 0),
+            monitor._instruction(member, 0),
+        ],
+        True,
+        True,
+    )
+    in_fee, fee_frame = _inside(module, "fee", lambda: [monitor._instruction(fee, min(fee_table.marks))], 100)
+    assert [in_member, in_fee] == [[None] * 3 + [DISABLE] * 3, [None]]
+    assert [frame for frame, _ in evaluations.log] == [(member_frame, id(member)), (member_frame, id(member)), (fee_frame, id(fee))]
     assert _rebuilt(evaluations).decision_paths == {"k.py:2:16": {(False,): untested(1), (True,): untested(1)}}
     assert evaluations.reached == {"k.py:6:4": untested(1)}
 
 
 def test_d86a1f14():
-    """Example: the line callback, called for a line of member's code at an
-    instruction a mark is on, and at one none is on.
+    """Example: the line callback, called for a line of fee's code at an
+    instruction a mark is on, and at one none is on, then from inside a
+    call of fee, where its frame is at the call of probe.
     The line event is kept where a mark is, as Python 3.14 drops an
     instruction event at the start of a line once another tool, eg
-    coverage.py, disables its own line event there; it is disabled
-    anywhere else."""
-    _, functions, _ = _codes(MEMBER)
+    coverage.py, disables its own line event there. It is disabled
+    anywhere else, as at the frame running fee's call of probe."""
+    module, functions, _ = _codes(MEMBER)
     fee = functions["fee"]
     tables = code_map.tables(compile(MEMBER, "k.py", "exec"), source_map.Source(MEMBER, "k.py", scopes.whole(MEMBER)))
     mark = min(next(table for code, table in tables.items() if code.co_name == "fee").marks)
-    assert [monitor._kept(fee, mark), monitor._kept(fee, 0), monitor._line_started(fee, 6)] == [None, DISABLE, DISABLE]
+    line_started, _ = _inside(module, "fee", lambda: monitor._line_started(fee, 6), 100)
+    assert [monitor._kept(fee, mark), monitor._kept(fee, 0), line_started] == [None, DISABLE, DISABLE]
 
 
 def test_d86a1f13():
@@ -467,7 +498,8 @@ def test_d86a1f13():
     start of code never measured: never seen again."""
     module, functions, evaluations = _codes(MEMBER)
     unmeasured = compile("RATE = 3\n", "k.py", "exec")
-    started = [monitor._started(code, 0) for code in (functions["member"], module, unmeasured)]
+    member_started, _ = _inside(module, "member", lambda: monitor._started(functions["member"], 0), True, True)
+    started = [member_started, *(monitor._started(code, 0) for code in (module, unmeasured))]
     assert [started, [actions for _, actions in evaluations.log]] == [
         [None, DISABLE, DISABLE],
         [(Enter("k.py:1:0"),)],
