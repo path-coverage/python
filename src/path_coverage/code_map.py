@@ -281,14 +281,10 @@ def _final(instructions, producers, at):
     but its last run on to its next. Each copy that Python compiles of a
     block, eg a finally's for each way out of its try, ends before another
     starts, so each copy's test of a node is that copy's last."""
-    position = at + 1
-    while True:
-        ins = instructions[position]
-        if ins.opname in JUMPS:
-            return producers.get(position) is not producers[at]
-        if ins.opname in PASSED:
-            return True
-        position += 1
+    stop = next(position for position in range(at + 1, len(instructions)) if instructions[position].opname in (*JUMPS, *PASSED))
+    if instructions[stop].opname in JUMPS:
+        return producers.get(stop) is not producers[at]
+    return True
 
 
 def _loop(table, instructions, index, loop, given, done):

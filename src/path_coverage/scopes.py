@@ -125,9 +125,7 @@ def lacking(source, qualname, path):
     Order" when not even the first name is there."""
     tree = ast.parse(source)
     parts = qualname.split(".")
-    depth = 0
-    while _found(tree, parts[: depth + 1]):
-        depth += 1
+    depth = next(depth for depth in range(len(parts)) if not _found(tree, parts[: depth + 1]))
     if depth == 0:
         return f"{path} has no {parts[0]}"
     holder = _found(tree, parts[:depth])[0]
