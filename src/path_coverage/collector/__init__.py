@@ -33,6 +33,9 @@ Example:
 # stop.
 POLL = 0.2
 
+# How long, in seconds, serve waits on a client that has stopped sending.
+CLIENT_TIMEOUT = 5
+
 # The check each GET path makes of the collector's dir: /alive passes
 # whenever the collector answers; /ready only when dir is a writable
 # directory, so a report sent now could be saved.
@@ -47,7 +50,8 @@ def serve(server, directory, stop):
     threading.Event) is set, then returns, any request in hand finished
     first. Each report is saved in directory as run-0001.json,
     run-0002.json, and so on, in the order they arrive. A connection
-    sending no request, eg a check that the collector is up, is skipped."""
+    sending no request, eg a check that the collector is up, is skipped,
+    as is one that stops sending for CLIENT_TIMEOUT seconds."""
     directory = Path(directory)
     server.settimeout(POLL)
     n = 0
@@ -56,9 +60,13 @@ def serve(server, directory, stop):
             client, _ = server.accept()
         except TimeoutError:
             continue
-        client.settimeout(5)
+        client.settimeout(CLIENT_TIMEOUT)
         with client:
-            if _receive(client, directory, f"run-{n + 1:04d}.json"):
+            try:
+                saved = _receive(client, directory, f"run-{n + 1:04d}.json")
+            except TimeoutError:
+                continue
+            if saved:
                 n += 1
 
 

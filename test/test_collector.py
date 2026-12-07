@@ -86,6 +86,25 @@ def test_6c2b8e0e(tmp_path, monkeypatch):
     assert json.loads((tmp_path / "run-0001.json").read_text()) == REPORT
 
 
+def test_6c2b8e15(tmp_path, monkeypatch):
+    """Example: a client that connects and sends nothing, as a run killed
+    mid-connect leaves, then a report from another run. The stalled client
+    is closed unanswered once it has kept the collector waiting longer
+    than CLIENT_TIMEOUT, and the collector goes on serving, so the report
+    is saved and answered 200."""
+    monkeypatch.setattr(collector, "POLL", 0.01)
+    monkeypatch.setattr(collector, "CLIENT_TIMEOUT", 0.05)
+    server, port, stop, thread = _serving(tmp_path)
+    with socket.create_connection(("127.0.0.1", port)):
+        time.sleep(0.1)
+        saved = deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/runs")
+    serving = thread.is_alive()
+    _stopped(server, stop, thread)
+    assert (serving, saved) == (True, 200)
+    assert [p.name for p in tmp_path.iterdir()] == ["run-0001.json"]
+    assert json.loads((tmp_path / "run-0001.json").read_text()) == REPORT
+
+
 def test_6c2b8e02(tmp_path):
     """Example: a collector saving into a dir that does not exist.
     A report it cannot save is not acknowledged: the reply is 500.
