@@ -12,6 +12,7 @@ It was started by the engineers at
 [Kosli](https://www.kosli.com/blog/when_ai_writes_the_code_the_quality_bar_has_to_rise/).
 
 - [What is path coverage](#what-is-path-coverage)
+- [Impossible paths](#impossible-paths)
 - [Installation](#installation)
 - [Getting started](#getting-started)
 - [Use when you cannot edit the code!](#use-when-you-cannot-edit-the-code)
@@ -48,6 +49,32 @@ With path coverage, complexity multiplies: each `if` doubles a function's paths.
 An AI will happily write a function with thousands/millions of paths. So path_coverage also caps the
 paths of each function (`--max-paths`), failing one over the cap however
 well it is tested.
+
+## Impossible paths
+
+Path coverage can easily get complicated. There can be paths that no input can take.
+path_coverage does not try to find them all: it aims to be useful,
+not complete. It rules out only the obvious: in `tags or []`, the `[]`
+is always falsy, so it never needs a true test. Every other path is left
+open, as reporting a gap that cannot be closed is a lesser error than
+hiding one that can.
+
+An impossible path usually means two decisions test the same fact:
+
+```python
+def fee(order):
+    if order.paid:
+        order.receipt()
+    if order.paid and order.big:
+        return 5
+    return 0
+```
+
+No input takes the path where the first `if` is false and `order.paid`
+is then true. Do not write a contrived test for it: change the code so
+the fact is tested once. When that change would read worse than the
+code it replaces, [disable](#not-analysing-a-block) the block instead.
+
 
 ## Installation
 
@@ -88,15 +115,9 @@ path_coverage.start(
 def or class, running under pytest, and the tallies by test.
 
 As the run exits it writes `path_coverage.json`, for AIs and other
-tools, into `coverage_dir`. What drawing each file's code needs,
-`path_coverage.source.json`, is left out of the run, to keep it fast;
-write it afterwards, from the saved run, only when you want it:
+tools, into `coverage_dir`. 
 
-```bash
-path_coverage_source /app report/path_coverage.json report/path_coverage.source.json
-```
-
-Each has a JSON Schema, with examples, in
+The JSON file conforms to 
 [path-coverage/schemas](https://github.com/path-coverage/schemas#path_coveragejson).
 
 ## Use when you cannot edit the code!
