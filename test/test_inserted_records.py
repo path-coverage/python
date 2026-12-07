@@ -2,6 +2,8 @@ import ast
 import sys
 from types import SimpleNamespace
 
+import pytest
+
 from path_coverage import inserted_records, method_machine, scopes, source_map
 from path_coverage.evaluations import (
     Answer,
@@ -257,6 +259,43 @@ def test_4a8c2e16():
     queue = _Flag()
     assert namespace["drain"](queue) == 1
     assert queue.tests == 1
+
+
+@pytest.mark.parametrize(
+    ("source", "extra"),
+    [
+        ("def f(flag):\n    if flag:\n        return 1\n    return 0\n", 0),
+        ("def f(flag):\n    while flag:\n        return 1\n    return 0\n", 0),
+        ("def f(flag):\n    return 1 if flag else 0\n", 0),
+        ("def f(flag):\n    return [1 for each in [flag] if each]\n", 0),
+        ("def f(flag):\n    match 1:\n        case 1 if flag:\n            return 1\n    return 0\n", 0),
+        ("def f(flag):\n    if not flag:\n        return 0\n    return 1\n", 0),
+        ("def f(flag):\n    return any(each for each in [flag])\n", 0),
+        ("def f(flag):\n    return all(each for each in [flag])\n", 0),
+        ("def f(flag):\n    if flag or 0:\n        return 1\n    return 0\n", 0),
+        ("def f(flag):\n    if (seen := flag):\n        return seen\n    return 0\n", 0),
+        ("def f(flag):\n    return any(each or 0 for each in [flag])\n", 1),
+        ("def f(flag):\n    return any(each and 1 for each in [flag])\n", 1),
+        ("def f(flag):\n    return flag or 0\n", 1),
+    ],
+    ids=["if", "while", "ternary", "filter", "guard", "not", "any", "all", "if-or", "walrus", "any-or", "any-and", "value"],
+)
+def test_4a8c2e17(source, extra):
+    """Example: f, testing the truth of flag, a value counting truth
+    tests, as a leaf in each place a leaf can be, run plain and run in
+    rewrite mode, where every leaf is wrapped.
+    Where only its truth is used, the leaf is tested as often as plain
+    Python tests it, as its call gives back the truth. Where its value is
+    used, by an and/or, it is tested once more, as its call gives back the
+    value for the and/or to test again: a limit docs/internals.md names."""
+    tree, recorder, _ = _rewritten(source, "rewrite")
+    wrapped, plain = _Flag(), _Flag()
+    _ran(tree, recorder)["f"](wrapped)
+    namespace = {}
+    exec(compile(source, "k.py", "exec"), namespace)  # noqa: S102 - the plain run is the reference
+    namespace["f"](plain)
+    assert recorder.records
+    assert wrapped.tests == plain.tests + extra
 
 
 def test_4a8c2e05():

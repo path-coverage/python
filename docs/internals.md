@@ -73,9 +73,15 @@ which the property tests check; the report names its mode.
   `BRANCH_RIGHT` events, and how 3.14 compiles `any` and `all`).
 - A module imported before `start` is not measured, and nor is the
   script run as `__main__`; all their decisions show as `never reached`.
-- A wrapped leaf, eg the last operand of an `and`/`or`, has its truth
+- A wrapped leaf whose value is used, not only its truth, has its truth
   taken once more by the call around it, so a leaf whose `__bool__` has
-  side effects sees it called more often.
+  side effects, is costly, or can change between calls sees it called
+  more often. In monitoring mode that is the last operand of an
+  `and`/`or`; in rewrite mode, where every leaf is wrapped, it is any
+  operand of an `and`/`or` whose value is used, eg `flag` in
+  `return flag or 0`, or in `any(flag or 0 for flag in flags)`. A leaf
+  whose truth alone is used, eg the test of an `if`, has its truth taken
+  as often as plain Python takes it.
 - Python 3.14 drops an instruction event at the start of a line once
   another tool, eg coverage.py, disables its own line event there, so
   path_coverage keeps a line event wherever it marks an instruction.
