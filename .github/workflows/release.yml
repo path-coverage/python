@@ -31,10 +31,13 @@ jobs:
             exit 1
           fi
 
+      # The venv holds what pyproject.toml's extras list, as the Checks
+      # workflow's does, so the tests run here with every tool they import.
+      - name: Make the venv
+        run: make venv
+
       - name: Run the tests
-        run: |
-          python -m pip install pytest pytest-cov 'coverage>=7.15,<8'
-          PYTHON=python bash bin/test.sh
+        run: make test
 
       - name: Build the wheel
         run: |
