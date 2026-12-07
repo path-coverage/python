@@ -113,9 +113,8 @@ def _arm_rows(arm, branch, under, colours):
     below; a plain arm its text, as an operand's reads, marking the paths
     taking it."""
     body = arm["body"]
-    mark, _, rest = kinds.of("ternary").arm_label(arm, "ternary").partition(" ")
-    code = code_tokens.label_code(rest) if body else colours.span(arm.get("at"), rest)
-    label = code_tokens.marked_code(mark, code)
+    code = code_tokens.label_code(body["operator"]) if body else colours.span(arm.get("at"), arm["text"])
+    label = code_tokens.marked_code(kinds.of("ternary").arm_mark(arm), code)
     cells = values(body["cells"]) if body else values(arm["cells"], TAKEN)
     own = {"kind": "arm", "branch": branch, "label": label, "at": arm.get("at"), "cells": cells}
     return [own, *_operand_rows(body, under, colours)] if body else [own]

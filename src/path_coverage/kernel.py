@@ -18,6 +18,7 @@ from . import (
     measured_by,
     method_statements,
     monitor,
+    naming,
     paths_report,
     post,
     result,
@@ -537,7 +538,7 @@ def _parents(tree):
     """{decision: its parent decision} of each decision in tree, as
     report["tree"] has it, that has a parent, each named path:line:column."""
     return {
-        f"{path}:{at}": f"{path}:{node['parent']}"
+        naming.at(path, at): naming.at(path, node["parent"])
         for path, flows in tree.items()
         for decisions in flows.values()
         for at, node in decisions.items()
@@ -621,7 +622,7 @@ def _in_flows(tree, flows):
     """tree, as within_methods.tree gives it, {path: {"line:col": rows}},
     with only the flows in flows, {"path:line:col": flow}, so the tree
     and the flows always list the same flows."""
-    return {path: {at: rows for at, rows in nested.items() if f"{path}:{at}" in flows} for path, nested in tree.items()}
+    return {path: {at: rows for at, rows in nested.items() if naming.at(path, at) in flows} for path, nested in tree.items()}
 
 
 def _kept(named, lines):

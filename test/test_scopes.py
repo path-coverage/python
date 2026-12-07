@@ -11,7 +11,7 @@ def test_2f8b6c01():
 
 def test_2f8b6c02():
     """Example: the decision src/a:b.py:3:4, its path holding a colon.
-    Its line is read from the end of its name, so a colon in the path is
-    no part of it, and it is kept by the lines kept for src/a:b.py."""
+    It is kept by the lines kept for src/a:b.py, line 3, the colon in its
+    path being no part of its line."""
     name = "src/a:b.py:3:4"
-    assert (scopes.line(name), scopes.keeps(name, {"src/a:b.py": frozenset({3})})) == (3, True)
+    assert scopes.keeps(name, {"src/a:b.py": frozenset({3})}) is True

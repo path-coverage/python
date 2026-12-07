@@ -5,7 +5,7 @@ top flow."""
 import ast
 from dataclasses import dataclass
 
-from . import decision_paths, leaving
+from . import decision_paths, leaving, naming
 from . import totals as path_totals
 from .manifest import (
     INLINED,
@@ -166,7 +166,7 @@ def top_rows(file):
 def _top_row(lines, name, condition):
     """The Statement row of the decision named name, its Condition condition,
     outside every function of the source of lines."""
-    line, char_column = (int(part) for part in name.rsplit(":", 2)[1:])
+    _, line, char_column = naming.parts(name)
     column = len(lines[line - 1][:char_column].encode())
     top = _top_of_decision(lines, line, column, condition)
     paths = len(decision_paths.possible(condition))

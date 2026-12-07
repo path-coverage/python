@@ -4,7 +4,7 @@ so a reader can tell which paths reach a row."""
 
 from dataclasses import dataclass
 
-from . import method_statements, decision_paths, decision_tree
+from . import method_statements, decision_paths, decision_tree, naming
 from .manifest import Arm
 from .spans import holds
 
@@ -172,4 +172,4 @@ def _taking(node):
 
 def key_of(row):
     """The "line:col" key of row, from its name."""
-    return ":".join(row.name.split(":")[-2:])
+    return naming.place_of(row.name)

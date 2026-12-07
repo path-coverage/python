@@ -19,12 +19,11 @@ def test_4b7a2e01():
 
 
 def test_4b7a2e03():
-    """Example: the arms of the filter in [u for u in users if u.active].
-    Its arms hold no text of their own.
-    So they are named for what they do to the item: keep and drop."""
-    choice = kinds.of("filter")
-    arms = [{"arm": arm, "text": None, "cells": [True], "body": None} for arm in ("then", "else")]
-    assert [choice.arm_label(arm, "filter") for arm in arms] == ["keep", "drop"]
+    """Example: the arms of the ternary "big" if total > 100 else "small".
+    Each is marked as Python writes it: ? for its then arm, : for its
+    else arm."""
+    arms = [{"arm": arm, "text": text, "cells": [True], "body": None} for arm, text in (("then", '"big"'), ("else", '"small"'))]
+    assert [kinds.of("ternary").arm_mark(arm) for arm in arms] == ["?", ":"]
 
 
 def test_4b7a2e02():

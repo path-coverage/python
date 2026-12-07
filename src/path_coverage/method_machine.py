@@ -7,7 +7,7 @@ import ast
 import builtins
 from dataclasses import dataclass, replace
 
-from . import decision_paths, manifest, method_statements, stable_names
+from . import decision_paths, manifest, method_statements, naming, stable_names
 from .spans import holds, span
 
 
@@ -205,7 +205,7 @@ def _never_empty_lines(source):
 
 def _empties(way, lines):
     """Whether way gives no items to a loop on one of lines."""
-    return any(step[1:] == (("0 items",),) and int(step[0].split(":")[-2]) in lines for step in way)
+    return any(step[1:] == (("0 items",),) and naming.line_of(step[0]) in lines for step in way)
 
 
 def _contradicts(way, leaves, stable):

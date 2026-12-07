@@ -4,7 +4,7 @@ without the page."""
 
 import ast
 
-from . import paths_tree, method_machine, method_statements, ways_report
+from . import naming, paths_tree, method_machine, method_statements, ways_report
 from .source_lines import lines_of
 from .tally import Tally
 
@@ -44,8 +44,8 @@ def tree(files):
         flows = paths_tree.of(file)
         lines = lines_of(file)
         for (first, _), rows in spans(file, lines).items():
-            flows[f"{path}:{first}:0"] = paths_tree.nested(file, rows)
-        nested[path] = {":".join(decision.split(":")[-2:]): rows for decision, rows in flows.items()}
+            flows[naming.name(path, first, 0)] = paths_tree.nested(file, rows)
+        nested[path] = {naming.place_of(decision): rows for decision, rows in flows.items()}
     return nested
 
 
@@ -146,7 +146,7 @@ def top_flows(file, lines, paths):
     ways = method_machine.top_counter(file)
     found = {}
     for (first, last), rows in spans(file, lines).items():
-        decision = f"{file.path}:{first}:0"
+        decision = naming.name(file.path, first, 0)
         title = (scope(first), last, ways(rows), None)
         found[decision] = flow(decision, title, rows, method_statements.taken(rows, paths))
     return found
@@ -186,7 +186,7 @@ def flow(decision, title, rows, taken):
     as method_machine counts them; calls is the Tally of its calls, None for
     a top flow or when not known."""
     name, last, ways, calls = title
-    first = int(decision.split(":")[-2])
+    first = naming.line_of(decision)
     listed = [_row(statement, count) for statement, count in zip(rows, taken)]
     return {"name": name, "first": first, "last": last, "ways": ways, "calls": calls, "rows": listed}
 

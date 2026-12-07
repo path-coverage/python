@@ -7,7 +7,7 @@ import io
 import tokenize
 from dataclasses import dataclass, field
 
-from . import leaving
+from . import leaving, naming
 from .columns import Columns
 from .spans import span
 
@@ -474,7 +474,7 @@ def found(source, path, columns):
     for node in ast.walk(tree):
         if isinstance(node, ast.stmt) and node.lineno in disabled and node.end_lineno not in disabled:
             raise ValueError(f"{path}:{node.lineno} the statement starting here ends after its {ENABLE}")
-    kept = [name for name in finder.nodes if int(name.split(":")[-2]) not in disabled]
+    kept = [name for name in finder.nodes if naming.line_of(name) not in disabled]
     return tree, {name: finder.decisions[name] for name in kept}, {name: finder.nodes[name] for name in kept}, disabled
 
 

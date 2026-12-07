@@ -8,7 +8,7 @@ objects onto these facts, and a rewrite wraps the nodes they name."""
 
 import ast
 
-from . import decision_paths, leaving, manifest, method_statements, scopes
+from . import decision_paths, leaving, manifest, method_statements, naming
 from .evaluations import Count, Reach, Shape
 from .spans import span
 
@@ -37,7 +37,7 @@ class Source:
         and no leaf, so none is wrapped."""
         self.kept = kept
         tree, nodes = file.tree, file.nodes
-        conditions = {name: condition for name, condition in file.decisions.items() if scopes.line(name) in kept}
+        conditions = {name: condition for name, condition in file.decisions.items() if naming.line_of(name) in kept}
         self.tree = tree
         self.parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
         self.spans = {span(node): node for node in ast.walk(tree) if isinstance(node, (ast.expr, ast.stmt, ast.pattern))}

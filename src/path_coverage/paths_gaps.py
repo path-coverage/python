@@ -4,6 +4,7 @@ make to take it."""
 
 import functools
 
+from . import naming
 from .gaps import steps
 
 
@@ -71,7 +72,7 @@ def _choices(gap, decisions, texts, parents):
 def _choice(step, decisions, texts):
     """One step's choice, after its line: a decision's leaves' outcomes, or
     a loop's items."""
-    line = step["at"].split(":")[0]
+    line, _ = naming.place_parts(step["at"])
     if step["at"] in decisions:
         return f"line {line} {steps(step['path'], texts[decisions[step['at']]])}"
     else:
@@ -80,4 +81,5 @@ def _choice(step, decisions, texts):
 
 def _where(key):
     """path:line of a function's key, path:line:column."""
-    return key.rsplit(":", 1)[0]
+    path, line, _ = naming.parts(key)
+    return f"{path}:{line}"

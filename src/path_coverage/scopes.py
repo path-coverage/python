@@ -4,6 +4,8 @@ function or class alone. Example: cover "src/orders.py::Order.ship"."""
 
 import ast
 
+from . import naming
+
 # Between a cover glob and the qualname it narrows to.
 SEPARATOR = "::"
 
@@ -110,12 +112,8 @@ def _defs(node):
             yield from _defs(child)
 
 
-def line(name):
-    """The line of name, a decision's or flow's "path:line:col"."""
-    return int(name.rsplit(":", 2)[1])
-
-
 def keeps(name, lines):
     """True when name, a decision's or flow's "path:line:col", is on one
     of the lines kept for its path in lines, {path: line numbers}."""
-    return line(name) in lines[name.rsplit(":", 2)[0]]
+    path, line, _ = naming.parts(name)
+    return line in lines[path]

@@ -26,7 +26,7 @@ rewrite mode inserts every record its events come from."""
 import ast
 from dataclasses import dataclass
 
-from . import frames, manifest, scopes
+from . import frames, manifest, naming
 from .evaluations import Answer, Begin, End, Enter, Exhausted, Item, Matched, Opened, Outcome, Pass, Shape, Unmatched
 from .source_file import File
 from .source_map import Source, first_line
@@ -203,7 +203,7 @@ def _kept_marks(source):
     """[(node, action), ...] of source's marks, a source_map.Source's, on
     the lines it keeps."""
     kept = source.kept
-    return [(node, action) for node, action in source.marks if scopes.line(action.name) in kept]
+    return [(node, action) for node, action in source.marks if naming.line_of(action.name) in kept]
 
 
 def _reaches(marks):

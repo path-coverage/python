@@ -3,6 +3,8 @@ which the code inside path_coverage keeps to; every column a report
 gives counts characters, so a line holding eg an é names its decisions
 where an editor shows them."""
 
+from . import naming
+
 
 class Columns:
     """The columns of one source, its lines encoded once."""
@@ -19,9 +21,9 @@ class Columns:
     def place(self, line, byte_col):
         """The "line:column" of byte_col on line, its column in
         characters."""
-        return f"{line}:{self.char(line, byte_col)}"
+        return naming.place(line, self.char(line, byte_col))
 
     def name(self, path, line, byte_col):
         """The "path:line:column" naming what starts at byte_col on line,
         its column in characters."""
-        return f"{path}:{self.place(line, byte_col)}"
+        return naming.name(path, line, self.char(line, byte_col))

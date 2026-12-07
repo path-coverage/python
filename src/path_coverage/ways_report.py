@@ -6,7 +6,7 @@ row's {"at"}, with the Tally of the tests that took it."""
 
 import json
 
-from . import tally
+from . import naming, tally
 
 
 def taken(walked):
@@ -34,7 +34,7 @@ def ways(report):
         if "taken" in flow:
             found[entry] = _read(entry, flow["taken"], report["tests"])
             for loop, passes in flow["passes"].items():
-                name = _name(_file(entry), loop)
+                name = _name(naming.path_of(entry), loop)
                 found[name] = _read(name, passes, report["tests"])
     return found
 
@@ -55,14 +55,14 @@ def unlisted(listed_ways, tests):
 def at(name):
     """The line:column of the row or loop named name, the column two
     digits, as the flow's rows have it. Example: "k.py:4:8" gives "4:08"."""
-    _, line, column = name.rsplit(":", 2)
-    return f"{line}:{int(column):02d}"
+    _, line, column = naming.parts(name)
+    return f"{line}:{column:02d}"
 
 
 def _read(unit, listed_ways, tests):
     """{way: Tally} of listed_ways, the unit named unit's, as the JSON
     report lists them, tests being its {key: test id}."""
-    file = _file(unit)
+    file = naming.path_of(unit)
     return {tuple(_named(file, step) for step in each["way"]): tally.read(each["tests"], tests) for each in listed_ways}
 
 
@@ -92,10 +92,4 @@ def _named(file, step):
 def _name(file, at_label):
     """The name in file of the row or loop at at_label, as at gives it.
     Example: "k.py" and "4:08" give "k.py:4:8"."""
-    line, column = at_label.split(":")
-    return f"{file}:{line}:{int(column)}"
-
-
-def _file(name):
-    """The file of the unit, row or loop named name."""
-    return name.rsplit(":", 2)[0]
+    return naming.name(file, *naming.place_parts(at_label))

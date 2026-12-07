@@ -6,13 +6,6 @@ from .. import decision_paths
 # The predicate outcome on which each choice takes its then arm.
 THEN_ON = {"ternary": True, "if": True, "filter": True}
 
-# The names of the arms of each choice whose arms have no text to show: an
-# if's are statements, a filter's are what it does to an item.
-NAMED_ARMS = {
-    "if": {"then": "then", "else": "else"},
-    "filter": {"then": "keep", "else": "drop"},
-}
-
 
 class Choice:
     """A condition whose predicate picks an arm: a conditional expression
@@ -38,16 +31,10 @@ class Choice:
             ways.extend(({**outcomes, **more}, None) for more, _ in decision_paths.walk(body))
         return ways
 
-    def arm_label(self, arm, choice):
-        """The name of one of its arms, of a condition named choice: then
-        or else for an if's, as its text is statements; keep or drop for a
-        filter's; ? or : for a ternary's, then its condition's operator, or
-        its text for a plain arm."""
-        if choice in NAMED_ARMS:
-            return NAMED_ARMS[choice][arm["arm"]]
-        mark = "?" if arm["arm"] == "then" else ":"
-        body = arm["body"]
-        return f"{mark} {body['operator'] if body else arm['text']}"
+    def arm_mark(self, arm):
+        """The mark of one of a ternary's arms, as Python writes it: ? for
+        its then arm, : for its else arm."""
+        return "?" if arm["arm"] == "then" else ":"
 
     def value(self, _operator, operands):
         """Its value in each column: its taken arm's body's, None for a
