@@ -5,7 +5,8 @@ without the page."""
 import ast
 
 from . import naming, paths_tree, method_machine, method_statements, ways_report
-from .source_lines import lines_of
+from .parents import parents
+from .scopes import MODULE_NAME
 from .tally import Tally
 
 # The most paths a function may have and still be checked, by default.
@@ -20,7 +21,7 @@ PATHS_CAP = 65536
 def of(files, paths, counted, loops=False, max_paths=MAX_PATHS):
     """{flow decision: flow} of every flow in files, {path relative to root:
     source_file.File}. It gives each function's, by its def's decision,
-    then each top flow's, by its first line, as flow gives them. paths
+    then each top flow's, by its first decision, as flow gives them. paths
     is as result gives them, loops and max_paths as
     function_flows has them. counted is (reached, ways), as
     Evaluations.ways has them: reached gives each statement's Tally of
@@ -31,7 +32,7 @@ def of(files, paths, counted, loops=False, max_paths=MAX_PATHS):
     listed = {}
     for file in files.values():
         listed.update(function_flows(file, paths, counted, (loops, max_paths)))
-        listed.update(top_flows(file, lines_of(file), paths))
+        listed.update(top_flows(file, paths))
     return listed
 
 
@@ -42,9 +43,8 @@ def tree(files):
     nested = {}
     for path, file in files.items():
         flows = paths_tree.of(file)
-        lines = lines_of(file)
-        for (first, _), rows in spans(file, lines).items():
-            flows[naming.name(path, first, 0)] = paths_tree.nested(file, rows)
+        for rows in statements(file).values():
+            flows[_top_name(rows)] = paths_tree.nested(file, rows)
         nested[path] = {
             naming.place_of(decision): rows for decision, rows in flows.items()
         }
@@ -106,7 +106,13 @@ class _Titled:
             if self.reached is None
             else self.reached.get(decision, Tally())
         )
-        title = (self.names[decision], self.lasts[decision], count, calls)
+        title = (
+            self.names[decision],
+            naming.line_of(decision),
+            self.lasts[decision],
+            count,
+            calls,
+        )
         found = flow(
             decision,
             title,
@@ -163,66 +169,65 @@ def _seen(ways, seen):
     return [ways_report.way(way) for way in ways if way in seen]
 
 
-def top_flows(file, lines, paths):
-    """The top flows of file, its lines as source_lines.lines_of gives
-    them. There is one for each span of lines holding decisions outside
-    every function, named for its first line's start, titled by its
-    scope, its calls None, as no call runs it."""
-    scope = scopes(file)
+def top_flows(file, paths):
+    """The top flows of file: one for each statement outside every
+    function holding decisions, as statements gives them. Each is named
+    as _top_name names it and titled as _titled says, over its decisions'
+    lines. Its calls are None, as no call runs it."""
     ways = method_machine.top_counter(file)
     found = {}
-    for (first, last), rows in spans(file, lines).items():
-        decision = naming.name(file.path, first, 0)
-        title = (scope(first), last, ways(rows), None)
+    for statement, rows in statements(file).items():
+        decision = _top_name(rows)
+        lines = [file.decisions[row.decision].lines for row in rows]
+        first = min(first for first, _ in lines)
+        last = max(last for _, last in lines)
+        title = (_titled(file, statement), first, last, ways(rows), None)
         found[decision] = flow(
             decision, title, rows, method_statements.taken(rows, paths)
         )
     return found
 
 
-def spans(file, lines):
-    """{span: its top rows} of file. It puts each top row, as
-    method_statements.top_rows gives it, under the span that its line is in,
-    as lines, from source_lines.lines_of, give it, since a span's lines
-    share one button on the page. Example: {(1, 1): [the ternary's row]}."""
+def _top_name(rows):
+    """A top flow's name: that of the first decision of rows, a statement's
+    top rows in the order written. A def's flow is named by its def, and
+    no decision starts there, so the two never share a name, even for a
+    default on a def's line, eg k.py:13:19."""
+    return rows[0].decision
+
+
+def statements(file):
+    """{statement node: its top rows} of file. It puts each top row, as
+    method_statements.top_rows gives it, under the innermost statement of
+    file's tree holding its decision: where a decision is, the tree says,
+    whatever lines it crosses. Example: {the Assign of RATE = 2 if FAST
+    else 1: [the ternary's row]}."""
+    holding = parents(file.tree)
     grouped = {}
     for row in method_statements.top_rows(file):
-        grouped.setdefault(lines[row.line - 1]["span"], []).append(row)
+        node = file.nodes[row.decision]
+        while not isinstance(node, ast.stmt):
+            node = holding[node]
+        grouped.setdefault(node, []).append(row)
     return grouped
 
 
-def scopes(file):
-    """A function giving the scope of a line of file: the name of the
-    innermost class whose lines hold it; file for a line in none. A scope
-    titles a top flow as a def titles a function flow. Example: line 2, in
-    class Shop on lines 1 to 9, gives Shop."""
-    classes = [
-        node for node in ast.walk(file.tree) if isinstance(node, ast.ClassDef)
-    ]
-
-    def scope(line):
-        """The scope of line, as scopes says."""
-        holding = [
-            node for node in classes if node.lineno <= line <= node.end_lineno
-        ]
-        return (
-            max(holding, key=lambda node: node.lineno).name
-            if holding
-            else "file"
-        )
-
-    return scope
+def _titled(file, statement):
+    """The title of the top flow of statement, from the code that runs it,
+    as file.evaluating says. A class body gives its class's name; the
+    module gives file, as for a class's bases or a def's defaults."""
+    name, _ = file.evaluating[statement]
+    return "file" if name == MODULE_NAME else name
 
 
 def flow(decision, title, rows, taken):
-    """The flow at decision, its title (name, last, ways, calls), and a row
-    for each of rows, Statements, with its taken, as method_statements.taken
-    gives them. The flow is titled name, its first line from decision,
-    ending on line last. ways is the ways that one call can go through it,
+    """The flow at decision, its title (name, first, last, ways, calls), and
+    a row for each of rows, Statements, with its taken, as
+    method_statements.taken gives them. The flow is titled name, from line
+    first to line last. ways is the ways that one call can go through it,
     as method_machine counts them; calls is the Tally of its calls, None for
     a top flow or when not known."""
-    name, last, ways, calls = title
-    first = naming.line_of(decision)
+    name, first, last, ways, calls = title
     listed = [_row(statement, count) for statement, count in zip(rows, taken)]
     return {
         "name": name,

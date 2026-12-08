@@ -66,6 +66,11 @@ class Condition:
     # last, as extent counts them, case by case, so a flow can place a
     # row in the case holding it; none for any other decision.
     cases: tuple = field(default=(), compare=False)
+    # The first and last lines of the condition's own code, the lines a
+    # page marks for it: an if's to its test's end, a match's to its last
+    # case's pattern or guard, so neither's body; any other's the whole of
+    # it, its last operand's too, leaf or not.
+    lines: tuple = field(kw_only=True)
 
     def leaves(self):
         """Every Leaf, nested ones and arms' included, left to right; a
@@ -144,7 +149,9 @@ class _DecisionFinder(ast.NodeVisitor):
         self._claim(decision, node)
         self.visit(generator)
         operands = (_leaf(generator.generators[0].iter), _leaf(generator.elt))
-        self.decisions[decision] = Condition(node.func.id, operands, span(node))
+        self.decisions[decision] = Condition(
+            node.func.id, operands, span(node), lines=_lines(node)
+        )
 
     def visit_Match(self, node):
         """Notes a match statement as a decision, named at its keyword: its
@@ -168,11 +175,21 @@ class _DecisionFinder(ast.NodeVisitor):
                     guard.end_col_offset,
                 )
                 clauses.append(
-                    Condition("case", (pattern, self._leaf(guard)), extent)
+                    Condition(
+                        "case",
+                        (pattern, self._leaf(guard)),
+                        extent,
+                        lines=(pattern.line, guard.end_lineno),
+                    )
                 )
         bodies = tuple(_statements_extent(case.body) for case in node.cases)
+        last = node.cases[-1]
         self.decisions[decision] = Condition(
-            "match", tuple(clauses), span(node), bodies
+            "match",
+            tuple(clauses),
+            span(node),
+            bodies,
+            lines=(node.lineno, (last.guard or last.pattern).end_lineno),
         )
         for case in node.cases:
             for statement in case.body:
@@ -193,7 +210,9 @@ class _DecisionFinder(ast.NodeVisitor):
             predicate = self._leaf(test)
             extent = (line, col, test.end_lineno, test.end_col_offset)
             operands = (predicate, Arm("then"), Arm("else"))
-            self.decisions[decision] = Condition("filter", operands, extent)
+            self.decisions[decision] = Condition(
+                "filter", operands, extent, lines=(line, test.end_lineno)
+            )
 
     def visit_BoolOp(self, node):
         """Notes node as a decision, named where decision_at says. It claims its
@@ -279,7 +298,10 @@ class _DecisionFinder(ast.NodeVisitor):
             else (then,)
         )
         self.decisions[decision] = Condition(
-            "if", (predicate, *arms), span(node)
+            "if",
+            (predicate, *arms),
+            span(node),
+            lines=(node.lineno, node.test.end_lineno),
         )
         for statement in node.body + node.orelse:
             self.visit(statement)
@@ -301,6 +323,7 @@ class _DecisionFinder(ast.NodeVisitor):
                     self._arm("else", node.orelse, decides),
                 ),
                 extent=span(node),
+                lines=_lines(node),
             )
         *tested, last = node.values
         operands = [self._operand(value, True) for value in tested]
@@ -312,6 +335,7 @@ class _DecisionFinder(ast.NodeVisitor):
             operator=OPERATORS[type(node.op)],
             operands=tuple(operands),
             extent=span(node),
+            lines=_lines(node),
         )
 
     def _arm(self, kind, node, decides):
@@ -349,6 +373,12 @@ class _DecisionFinder(ast.NodeVisitor):
 # The builtins whose call of a generator is a decision: each stops early, at
 # the first item whose answer decides it.
 BLOCK_CALLS = ("any", "all")
+
+
+def _lines(node):
+    """A Condition's lines for node: its first and last. node is an
+    expression whose own code is the whole of it."""
+    return (node.lineno, node.end_lineno)
 
 
 def _statements_extent(statements):

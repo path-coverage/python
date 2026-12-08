@@ -1,6 +1,11 @@
 import signal
+from pathlib import Path
 
-from path_coverage import within_methods, manifest
+import pytest
+
+import compiled_owners
+from path_coverage import within_methods, manifest, method_statements
+from path_coverage.scopes import code_key
 from listings import SHOP_PATHS, then_taken
 from path_coverage.source_file import File
 from path_coverage.tally import Tally
@@ -40,27 +45,25 @@ def test_d3c9a129():
 
 
 def test_d3c9a12a():
-    """Example: class Shop, lines 1 to 5, holds class Box, lines 3 and 4;
-    TAX is on line 6.
-    A line's scope is the innermost class holding it, from its class line
-    on; a line in none is in file."""
+    """Example: class Shop, whose body sets RATE by a conditional and
+    holds class Box, whose body sets SIZE by one; TAX, set by one at the
+    top of the file.
+    A top flow is titled by the code that runs it: RATE's by Shop's body,
+    SIZE's by Box's, TAX's by the module's, so file."""
     source = source_of(
         "class Shop:",
-        "    RATE = 2",
+        "    RATE = 2 if A else 1",
         "    class Box:",
         "        SIZE = 1 if FAST else 2",
         "    LIMIT = 3",
-        "TAX = 1",
+        "TAX = 1 if B else 0",
     )
-    scope = within_methods.scopes(File.whole("k.py", source))
-    assert [scope(line) for line in range(1, 7)] == [
-        "Shop",
-        "Shop",
-        "Box",
-        "Box",
-        "Shop",
-        "file",
-    ]
+    flows = _never_run(source)
+    assert {name: flow["name"] for name, flow in flows.items()} == {
+        "k.py:2:13": "Shop",
+        "k.py:4:17": "Box",
+        "k.py:6:8": "file",
+    }
 
 
 def _listed(source, paths, reached):
@@ -71,13 +74,20 @@ def _listed(source, paths, reached):
 
 
 def _never_run_flow(source):
-    """The flow k.py:1:0 of source, as if it were k.py, none of its
-    decisions' paths taken: for a top level whose ways are counted."""
+    """The one flow of source, as _never_run lists it: for a top level
+    whose ways are counted."""
+    [flow] = _never_run(source).values()
+    return flow
+
+
+def _never_run(source):
+    """The listed flows of source, as if it were k.py, none of its
+    decisions' paths taken."""
     paths = {
         decision: then_taken(0)
         for decision in manifest.decisions(source, "k.py")
     }
-    return _listed(source, paths, None)["k.py:1:0"]
+    return _listed(source, paths, None)
 
 
 # save, an if on dry_run whose arm returns, a for loop, an if on not
@@ -134,7 +144,7 @@ def test_d3c9a101():
     per statement.
     A row has its line:col, its top, its paths, how many were taken,
     and its decision.
-    A top flow is named for its first line, its name the class holding
+    A top flow is named for its first decision, its name the class holding
     it, or file when none does."""
     assert _listed(SHOP, SHOP_PATHS, {}) == {
         "k.py:2:0": {
@@ -163,7 +173,7 @@ def test_d3c9a101():
             "impossible": [],
             "impossible_taken": [],
         },
-        "k.py:1:0": {
+        "k.py:1:9": {
             "name": "file",
             "first": 1,
             "last": 1,
@@ -179,7 +189,7 @@ def test_d3c9a101():
                 }
             ],
         },
-        "k.py:5:0": {
+        "k.py:5:13": {
             "name": "Shop",
             "first": 5,
             "last": 5,
@@ -201,16 +211,16 @@ def test_d3c9a101():
 def test_d3c9a103():
     """Example: SHOP's tree.
     How each flow's rows nest is listed for ship's flow and for each top
-    flow, RATE's and Shop's, each by its line:col; each row here at the
-    top, inside no other decision."""
+    flow, RATE's and Shop's, each by its line:col, a top flow's its first
+    decision's; each row here at the top, inside no other decision."""
     top = {"parent": None, "in": None, "on": None, "leaf": None, "gives": None}
     file = File.whole("k.py", SHOP)
     tree = within_methods.tree({"k.py": file})
     assert tree == {
         "k.py": {
             "2:0": {"3:21": top},
-            "1:0": {"1:9": top},
-            "5:0": {"5:13": top},
+            "1:9": {"1:9": top},
+            "5:13": {"5:13": top},
         }
     }
 
@@ -475,6 +485,176 @@ def test_d3c9a12b():
         )
     )
     assert flow["ways"] == 3
+
+
+def test_d3c9a12c():
+    """Example: FEE, outside every function, a conditional expression on
+    VIP that starts on line 1, its if on line 2; never run.
+    A top flow spans its decisions' lines, from the first, though its
+    first decision is named where its if is, on line 2: so it is titled
+    from line 1 to line 2."""
+    flow = _never_run_flow(
+        source_of(
+            "FEE = (5",
+            "       if VIP else 10)",
+        )
+    )
+    assert (flow["first"], flow["last"]) == (1, 2)
+
+
+def test_d3c9a12d():
+    """Example: FEE, outside every function, an and on VIP and PAID split
+    over two lines; never run.
+    A top flow holds the statement its decisions are in, whatever lines
+    the decisions cross: one flow, from line 1 to line 2."""
+    flow = _never_run_flow(
+        source_of(
+            "FEE = (VIP",
+            "       and PAID)",
+        )
+    )
+    assert (flow["first"], flow["last"], len(flow["rows"])) == (1, 2, 1)
+
+
+def test_d3c9a12e():
+    """Example: Shop, a class whose base is a conditional expression on
+    FAST, on its class line; never run.
+    A top flow is titled by the code that runs its decisions: the module
+    evaluates a class's bases, so the flow is the file's, not Shop's,
+    though the base is on Shop's line."""
+    flow = _never_run_flow(
+        source_of(
+            "class Shop(Base if FAST else Other):",
+            "    pass",
+        )
+    )
+    assert flow["name"] == "file"
+
+
+TOP_FORMS = {
+    "a def's default": (
+        ["def ship(fast=1 if A else 2):", "    return fast"],
+        {"k.py:1:16": ("file", 1, 1, 1)},
+    ),
+    "a method's default": (
+        [
+            "class Shop:",
+            "    def price(self, rate=1 if A else 2):",
+            "        return rate",
+        ],
+        {"k.py:2:27": ("Shop", 2, 2, 1)},
+    ),
+    "a decorator": (
+        [
+            "class Shop:",
+            "    @cache(1 if A else 2)",
+            "    def price(self):",
+            "        return 1",
+        ],
+        {"k.py:2:13": ("Shop", 2, 2, 1)},
+    ),
+    "a nested class's base": (
+        ["class Shop:", "    class Box(Big if A else Small):", "        pass"],
+        {"k.py:2:18": ("Shop", 2, 2, 1)},
+    ),
+    "two statements on one line": (
+        ["A = 1 if X else 2; B = 3 if Y else 4"],
+        {"k.py:1:6": ("file", 1, 1, 1), "k.py:1:25": ("file", 1, 1, 1)},
+    ),
+    "a split or": (
+        ["FEE = (VIP", "       or PAID)"],
+        {"k.py:2:7": ("file", 1, 2, 1)},
+    ),
+    "two decisions in one statement": (
+        ["FEE = 1 if A and B else 2"],
+        {"k.py:1:8": ("file", 1, 1, 2)},
+    ),
+    "a nested def's default": (
+        [
+            "def outer():",
+            "    def inner(rate=1 if A else 2):",
+            "        return rate",
+            "    return inner",
+        ],
+        {},
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"), TOP_FORMS.values(), ids=TOP_FORMS.keys()
+)
+def test_d3c9a130(lines, expected):
+    """Example: each form a decision outside every function takes.
+    Each statement outside every function holding decisions is one top
+    flow, named by its first decision. It is titled by the code that runs
+    it, over its decisions' lines. A decision a function runs, eg its
+    nested def's default, is in no top flow."""
+    source = source_of(*lines)
+    paths = {
+        decision: then_taken(0)
+        for decision in manifest.decisions(source, "k.py")
+    }
+    flows = within_methods.top_flows(File.whole("k.py", source), paths)
+    assert {
+        name: (flow["name"], flow["first"], flow["last"], len(flow["rows"]))
+        for name, flow in flows.items()
+    } == expected
+
+
+OWNED_SOURCES = {
+    **{name: source_of(*lines) for name, (lines, _) in TOP_FORMS.items()},
+    "a lambda in a default": source_of(
+        "def ship(rule=lambda x: 1 if x else 2):",
+        "    return rule",
+    ),
+    "a class in a def": source_of(
+        "def make():",
+        "    class Box:",
+        "        SIZE = 1 if A else 2",
+        "    return Box",
+    ),
+    "a comprehension in a decorator": source_of(
+        "@cache([n for n in ALL if n])",
+        "def ship():",
+        "    return 1",
+    ),
+    **{
+        path.name: path.read_text()
+        for path in sorted(
+            (Path(__file__).parent.parent / "src" / "path_coverage").glob(
+                "*.py"
+            )
+        )
+    },
+}
+
+
+@pytest.mark.parametrize(
+    "source", OWNED_SOURCES.values(), ids=OWNED_SOURCES.keys()
+)
+def test_d3c9a131(source):
+    """Example: each top-level form, and each module of path_coverage.
+    Each decision is a row of exactly one flow: that of the code Python
+    compiles it into, as compiled_owners finds it. A def's own code gives
+    its function's flow; the module's gives a top flow."""
+    file = File.whole("k.py", source)
+    paths = {decision: then_taken(0) for decision in file.decisions}
+    flows = within_methods.of({"k.py": file}, paths, (None, {}))
+    defs = {
+        name: code_key(node)
+        for name, (node, _) in method_statements.collected(file).items()
+    }
+    module = compiled_owners.module_key(source)
+    rows = [
+        (row["decision"], defs[name] if name in defs else module)
+        for name, flow in flows.items()
+        for row in flow["rows"]
+        if row["decision"]
+    ]
+    nodes = {decision: file.nodes[decision] for decision in file.decisions}
+    owners = compiled_owners.owners(source, nodes)
+    assert sorted(rows) == sorted(owners.items())
 
 
 def test_d3c9a126():

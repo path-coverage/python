@@ -58,11 +58,11 @@ def lines(source):
 def decision(source, decisions, name, paths, top):
     """Example: ok(id) and new(id) on line 2 gives span [2, 2].
     The decision named name, of decisions, {name: Condition}, in source: the
-    [first, last] lines it spans, from the line its code starts on, and its
+    [first, last] lines its own code spans, as its lines has them, and its
     fold's rows. The rows are headed by top, its row's top, with a column for
     each of paths, [{"path", "tests"}], in their order, with no counts."""
     condition = decisions[name]
-    span = [condition.extent[0], condition.leaves()[-1].end_line]
+    span = list(condition.lines)
     return {"span": span, "fold": _fold(source, condition, paths, top)}
 
 

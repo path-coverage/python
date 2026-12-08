@@ -22,6 +22,47 @@ def _shipping_refusal(source):
     return str(refused.value)
 
 
+# Sources whose decisions' own code crosses lines, as {decision: its
+# lines}: an if's test, an and whose value is only assigned, so its last
+# operand is no leaf, a ternary, a filter, an any, and a match whose
+# guard is an or.
+CROSSING = [
+    (
+        source_of("if (a", "        and b):", "    x = 1"),
+        {"k.py:1:0": (1, 2), "k.py:2:8": (1, 2)},
+    ),
+    (source_of("FEE = (VIP", "       and PAID)"), {"k.py:2:7": (1, 2)}),
+    (source_of("FEE = (5", "       if VIP else 10)"), {"k.py:2:7": (1, 2)}),
+    (source_of("PAID = [x for x in XS", "        if x]"), {"k.py:2:8": (2, 2)}),
+    (
+        source_of("LATE = any(o.late", "           for o in ORDERS)"),
+        {"k.py:1:7": (1, 2)},
+    ),
+    (
+        source_of(
+            "match n:",
+            "    case 1 if (big",
+            "               or huge):",
+            "        x = 1",
+            "    case 2:",
+            "        x = 2",
+        ),
+        {"k.py:1:0": (1, 5), "k.py:3:15": (2, 3)},
+    ),
+]
+
+
+@pytest.mark.parametrize(("source", "lines"), CROSSING)
+def test_5c1e9a1e(source, lines):
+    """Example: decisions whose own code crosses lines, of each kind.
+    A decision's lines run from where its own code starts to where it
+    ends. An if's run to its test's end, not its body's. A match's run to
+    its last case's pattern or guard, not into the cases' bodies. Any
+    other's cover the whole of it, its last operand's too, leaf or not."""
+    found = decisions(source, "k.py")
+    assert {name: found[name].lines for name in lines} == lines
+
+
 def test_5c1e9a09():
     """Example: [u for u in users if u.active].
     A comprehension's filter is a decision, named at its if keyword.
@@ -35,6 +76,7 @@ def test_5c1e9a09():
         "k.py:2:29": Condition(
             operator="filter",
             operands=(Leaf(2, 32, 2, 40), Arm("then"), Arm("else")),
+            lines=(2, 2),
         ),
     }
 
@@ -56,16 +98,22 @@ def test_5c1e9a0a():
         "    ]",
     )
     both = Condition(
-        operator="and", operands=(Leaf(5, 9, 5, 17), Leaf(5, 22, 5, 29))
+        operator="and",
+        operands=(Leaf(5, 9, 5, 17), Leaf(5, 22, 5, 29)),
+        lines=(5, 5),
     )
     arms = (Arm("then"), Arm("else"))
     assert decisions(source, "k.py") == {
         "k.py:4:8": Condition(
-            operator="filter", operands=(Leaf(5, 9, 5, 29), *arms)
+            operator="filter",
+            operands=(Leaf(5, 9, 5, 29), *arms),
+            lines=(4, 5),
         ),
         "k.py:5:18": both,
         "k.py:6:8": Condition(
-            operator="filter", operands=(Leaf(6, 11, 6, 16), *arms)
+            operator="filter",
+            operands=(Leaf(6, 11, 6, 16), *arms),
+            lines=(6, 6),
         ),
     }
 
@@ -80,11 +128,15 @@ def test_5c1e9a0b():
     The cases chain as an `or` does, stopping at the first that holds."""
     source = KIND_OPENING
     gold = Condition(
-        operator="case", operands=(Leaf(3, 13, 3, 19), Leaf(3, 23, 3, 32))
+        operator="case",
+        operands=(Leaf(3, 13, 3, 19), Leaf(3, 23, 3, 32)),
+        lines=(3, 3),
     )
     assert decisions(source, "k.py") == {
         "k.py:2:4": Condition(
-            operator="match", operands=(gold, Leaf(5, 13, 5, 21))
+            operator="match",
+            operands=(gold, Leaf(5, 13, 5, 21)),
+            lines=(2, 5),
         ),
     }
 
@@ -104,7 +156,9 @@ def test_5c1e9a0c():
     always = Leaf(5, 13, 5, 14, "truthy")
     assert decisions(source, "k.py") == {
         "k.py:2:4": Condition(
-            operator="match", operands=(Leaf(3, 13, 3, 16), always)
+            operator="match",
+            operands=(Leaf(3, 13, 3, 16), always),
+            lines=(2, 5),
         ),
     }
 
@@ -120,7 +174,9 @@ def test_5c1e9a0d():
     )
     assert decisions(source, "k.py") == {
         "k.py:2:11": Condition(
-            operator="any", operands=(Leaf(2, 31, 2, 37), Leaf(2, 15, 2, 21))
+            operator="any",
+            operands=(Leaf(2, 31, 2, 37), Leaf(2, 15, 2, 21)),
+            lines=(2, 2),
         ),
     }
 
@@ -140,10 +196,14 @@ def test_5c1e9a0e():
     )
     assert decisions(source, "k.py") == {
         "k.py:4:38": Condition(
-            operator="or", operands=(Leaf(4, 10, 4, 37), Leaf(4, 41, 4, 68))
+            operator="or",
+            operands=(Leaf(4, 10, 4, 37), Leaf(4, 41, 4, 68)),
+            lines=(4, 4),
         ),
         "k.py:4:41": Condition(
-            operator="all", operands=(Leaf(4, 61, 4, 67), Leaf(4, 45, 4, 51))
+            operator="all",
+            operands=(Leaf(4, 61, 4, 67), Leaf(4, 45, 4, 51)),
+            lines=(4, 4),
         ),
     }
 
@@ -236,12 +296,16 @@ def test_5c1e9a07():
     Its then and else arms are plain, as they are statements, and each
     leaves the function by return."""
     both = Condition(
-        operator="and", operands=(Leaf(2, 7, 2, 16), Leaf(2, 21, 2, 30))
+        operator="and",
+        operands=(Leaf(2, 7, 2, 16), Leaf(2, 21, 2, 30)),
+        lines=(2, 2),
     )
     predicate = Leaf(2, 7, 2, 30)
     arms = (Arm("then", leaving="return"), Arm("else", leaving="return"))
     assert decisions(FEE_ELSE, "k.py") == {
-        "k.py:2:4": Condition(operator="if", operands=(predicate, *arms)),
+        "k.py:2:4": Condition(
+            operator="if", operands=(predicate, *arms), lines=(2, 2)
+        ),
         "k.py:2:17": both,
     }
 
@@ -264,10 +328,14 @@ def test_5c1e9a08():
     returns = Arm("then", leaving="return")
     assert decisions(source, "k.py") == {
         "k.py:2:4": Condition(
-            operator="if", operands=(Leaf(2, 7, 2, 16), returns, Arm("else"))
+            operator="if",
+            operands=(Leaf(2, 7, 2, 16), returns, Arm("else")),
+            lines=(2, 2),
         ),
         "k.py:4:4": Condition(
-            operator="if", operands=(Leaf(4, 9, 4, 18), returns)
+            operator="if",
+            operands=(Leaf(4, 9, 4, 18), returns),
+            lines=(4, 4),
         ),
     }
 
@@ -287,6 +355,7 @@ def test_5c1e9a05():
         "src/model/user.py:2:19": Condition(
             operator="ternary",
             operands=(Leaf(2, 22, 2, 32), Arm("then", None), Arm("else", None)),
+            lines=(2, 2),
         ),
     }
 
@@ -302,11 +371,14 @@ def test_5c1e9a06():
         "    while user.admin or flow.public if user.active else False: break",
     )
     either = Condition(
-        operator="or", operands=(Leaf(2, 10, 2, 20), Leaf(2, 24, 2, 35))
+        operator="or",
+        operands=(Leaf(2, 10, 2, 20), Leaf(2, 24, 2, 35)),
+        lines=(2, 2),
     )
     condition = Condition(
         operator="ternary",
         operands=(Leaf(2, 39, 2, 50), Arm("then", either), Arm("else", None)),
+        lines=(2, 2),
     )
     assert decisions(source, "src/model/flow.py") == {
         "src/model/flow.py:2:36": condition
@@ -330,6 +402,7 @@ def test_5c1e9a01():
         "src/model/trail.py:2:29": Condition(
             operator="and",
             operands=(Leaf(2, 10, 2, 28), Leaf(2, 33, 2, 56)),
+            lines=(2, 2),
         ),
     }
 
@@ -354,8 +427,10 @@ def test_5c1e9a02():
                         Leaf(2, 41, 2, 52),
                         Leaf(2, 56, 2, 74),
                     ),
+                    lines=(2, 2),
                 ),
             ),
+            lines=(2, 2),
         ),
     }
 
@@ -523,14 +598,17 @@ def test_5c1e9a03():
         "src/model/trail.py:2:47": Condition(
             operator="or",
             operands=(Leaf(2, 10, 2, 46), Leaf(2, 50, 2, 60)),
+            lines=(2, 2),
         ),
         "src/model/trail.py:2:10": Condition(
             operator="any",
             operands=(Leaf(2, 39, 2, 45), Leaf(2, 14, 2, 29)),
+            lines=(2, 2),
         ),
         "src/model/trail.py:2:21": Condition(
             operator="and",
             operands=(Leaf(2, 14, 2, 20), Leaf(2, 25, 2, 29)),
+            lines=(2, 2),
         ),
     }
 

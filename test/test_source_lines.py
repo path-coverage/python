@@ -35,7 +35,8 @@ def test_0d9b5501():
 
 def test_0d9b5502():
     """Decisions whose spans overlap share one merged span, from the first
-    line of the earliest to the last line of the latest."""
+    line of the earliest to the last line of the latest. The or's code
+    runs to the parenthesis closing its last operand, on line 4."""
     source = source_of(
         "def visible(flows, user):",
         "    return [f for f in flows if f.public or f.owner == user] or (",
@@ -43,4 +44,4 @@ def test_0d9b5502():
         "    )",
     )
     lines = lines_of(File.whole("src/model/flow.py", source))
-    assert [line["span"] for line in lines] == [None, (2, 3), (2, 3), None]
+    assert [line["span"] for line in lines] == [None, (2, 4), (2, 4), (2, 4)]

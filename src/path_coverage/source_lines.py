@@ -24,14 +24,11 @@ def _spans(decisions):
 
 
 def _spans_of(decisions):
-    """[span] for each decision. A span runs from the line its code starts
-    on to the line its last operand ends on. That first line may be before
-    the line it is named on, eg an or named at its keyword on a line after
-    its first operand's."""
-    return [
-        (condition.extent[0], condition.leaves()[-1].end_line)
-        for condition in decisions.values()
-    ]
+    """[span] for each decision: its lines, from the line its own code starts
+    on to the line it ends on. That first line may be before the line it
+    is named on, eg an or named at its keyword on a line after its first
+    operand's."""
+    return [condition.lines for condition in decisions.values()]
 
 
 def _merged(spans):

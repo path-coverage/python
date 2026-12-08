@@ -1,6 +1,7 @@
 """File, a covered source file parsed once, carried to everything that
 reads it rather than re-parsed by each."""
 
+import ast
 import hashlib
 from typing import NamedTuple
 
@@ -22,6 +23,7 @@ class File(NamedTuple):
     disabled: set
     sha256: str
     evaluating: dict
+    flowing: dict
     measured: frozenset
 
     @classmethod
@@ -33,7 +35,9 @@ class File(NamedTuple):
         holds the Columns of its text and the line numbers it disables, as
         manifest.found gives them, and the hex sha256 of its text's UTF-8
         bytes. Its evaluating gives each node of its tree the key of the
-        code that evaluates it, as scopes.code_scopes has it."""
+        code that evaluates it, as scopes.code_scopes has it; its flowing
+        the key of the code whose flow runs it, as scopes.flow_scopes has
+        it."""
         columns = Columns(text)
         tree, decisions, nodes, disabled = manifest.found(text, path, columns)
         sha256 = hashlib.sha256(text.encode()).hexdigest()
@@ -47,6 +51,7 @@ class File(NamedTuple):
             disabled,
             sha256,
             scopes.code_scopes(tree),
+            scopes.flow_scopes(tree),
             frozenset(measured),
         )
         return found.kept(
@@ -78,6 +83,17 @@ class File(NamedTuple):
         """True when this File's cover measures the code object of key,
         (co_name, co_firstlineno) as scopes.code_key gives it."""
         return key in self.measured
+
+    def functions(self):
+        """Each def of this File's tree whose own code its cover measures,
+        outer before inner: the one place that says which functions a
+        File has paths for."""
+        return [
+            node
+            for node in ast.walk(self.tree)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            if self.measures(scopes.code_key(node))
+        ]
 
     def evaluated(self, node):
         """True when node, of this File's tree, is evaluated by code its

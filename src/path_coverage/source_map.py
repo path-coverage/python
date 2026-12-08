@@ -242,9 +242,7 @@ def _entries(file):
         code_key(node): file.columns.name(
             file.path, node.lineno, node.col_offset
         )
-        for node in ast.walk(file.tree)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        if file.measures(code_key(node))
+        for node in file.functions()
     }
 
 

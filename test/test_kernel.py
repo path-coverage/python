@@ -159,6 +159,185 @@ def _measured_trails(coverage_dir, **settings):
         yield _imported(SINGLE_AND, "single_and_trails")
 
 
+# Modules of several functions, main calling each, as {case: (source,
+# {qualname a cover keeps alone: (its decisions, its defs)})}, each named
+# by its line:col in src/several.py. A def's default is evaluated by the
+# code around the def, so it is no decision of the def's own.
+SEVERAL = {
+    "two functions": (
+        source_of(
+            "def is_late(due, today=5):",
+            "    return due < today and today > 0",
+            "",
+            "def label(express):",
+            "    if express:",
+            "        return 'rush'",
+            "    return 'standard'",
+            "",
+            "def main():",
+            "    return [is_late(3), is_late(9), label(True)]",
+        ),
+        {
+            "is_late": (["2:23"], ["1:0"]),
+            "label": (["5:4"], ["4:0"]),
+            "main": ([], ["9:0"]),
+        },
+    ),
+    "methods": (
+        source_of(
+            "class Shop:",
+            "    def ship(self, fast):",
+            "        return 2 if fast else 1",
+            "",
+            "    def pay(self, card, cash):",
+            "        if card or cash:",
+            "            return True",
+            "        return False",
+            "",
+            "def main():",
+            "    shop = Shop()",
+            "    return [shop.ship(True), shop.pay(None, 5)]",
+        ),
+        {
+            "Shop.ship": (["3:17"], ["2:4"]),
+            "Shop.pay": (["6:8", "6:16"], ["5:4"]),
+            "main": ([], ["10:0"]),
+        },
+    ),
+    "nested": (
+        source_of(
+            "def outer(items):",
+            "    def keep(item):",
+            "        return item and item > 1",
+            "    if items:",
+            "        return [x for x in items if keep(x)]",
+            "    return []",
+            "",
+            "def other(flag):",
+            "    while flag:",
+            "        flag = False",
+            "    return flag",
+            "",
+            "def main():",
+            "    return [outer([0, 2]), outer([]), other(True)]",
+        ),
+        {
+            "outer": (["3:20", "4:4", "5:33"], ["1:0", "2:4"]),
+            "other": ([], ["8:0"]),
+            "main": ([], ["13:0"]),
+        },
+    ),
+    "decorated and async": (
+        source_of(
+            "import asyncio",
+            "import functools",
+            "",
+            "@functools.cache",
+            "def rate(member):",
+            "    return 5 if member else 10",
+            "",
+            "async def fetch(cached):",
+            "    if cached:",
+            "        return 1",
+            "    return 2",
+            "",
+            "def main(fast=True if rate(True) else False):",
+            "    return [rate(False), fast, asyncio.run(fetch(True))]",
+        ),
+        {
+            "rate": (["6:13"], ["5:0"]),
+            "fetch": (["9:4"], ["8:0"]),
+            "main": ([], ["13:0"]),
+        },
+    ),
+}
+
+
+def _several_report(root, into, events, cover):
+    """A run's JSON report, written into root's dir into. The run is of
+    the several module _written_src wrote under root, in events mode,
+    covering cover, while its main is called once."""
+    coverage_dir = root / into
+    settings = {"coverage_dir": coverage_dir, "events": events}
+    with _measured_written(root, cover=[cover], **settings):
+        _imported(root, "several").main()
+    return _report_json(coverage_dir)
+
+
+@pytest.mark.parametrize("events", ["monitoring", "rewrite"])
+@pytest.mark.parametrize(
+    ("source", "qualname", "decisions", "defs"),
+    [
+        pytest.param(source, qualname, *kept[qualname], id=f"{case}-{qualname}")
+        for case, (source, kept) in SEVERAL.items()
+        for qualname in kept
+    ],
+)
+def test_e5a70c49(tmp_path, events, source, qualname, decisions, defs):
+    """Example: each function of a module of several, covered alone by its
+    ::qualname, in each events mode, the module's main calling them all.
+    A cover keeping one function reports its decisions and flows alone,
+    each as a run covering the whole file reports it: no other function's
+    code is analysed, so none can break the run."""
+    _written_src(tmp_path, "several.py", source)
+    whole = _several_report(tmp_path, "whole", events, "src/several.py")
+    alone = _several_report(
+        tmp_path, "alone", events, f"src/several.py::{qualname}"
+    )
+    named = [f"src/several.py:{each}" for each in decisions]
+    flows = [f"src/several.py:{each}" for each in defs]
+    assert (alone["paths"], alone["flows"]) == (
+        {name: whole["paths"][name] for name in named},
+        {name: whole["flows"][name] for name in flows},
+    )
+
+
+INNER_SCOPES = {
+    "a class body": (
+        source_of(
+            "def make(fast):",
+            "    class Box:",
+            "        SIZE = 1 if fast else 2",
+            "    return Box.SIZE",
+        ),
+        [1, 2],
+    ),
+    "a lambda": (
+        source_of(
+            "def make(fast):",
+            "    rate = lambda n: n if fast else -n",
+            "    return rate(3)",
+        ),
+        [3, -3],
+    ),
+    "a generator expression": (
+        source_of(
+            "def make(fast):",
+            "    return sum(1 if fast else 2 for _ in range(3))",
+        ),
+        [3, 6],
+    ),
+}
+
+
+@pytest.mark.parametrize("events", ["monitoring", "rewrite"])
+@pytest.mark.parametrize(
+    ("source", "made"), INNER_SCOPES.values(), ids=INNER_SCOPES.keys()
+)
+def test_e5a70c4a(tmp_path, events, source, made):
+    """Example: make, a def whose conditional on fast is in a scope of its
+    own inside it, called with fast true and with fast false.
+    The conditional is a row of make's flow, but its own frame runs it,
+    so it forks none of make's ways: make has 1 way, and both calls
+    cover it, leaving no gap, whichever kind of scope holds it."""
+    _written_src(tmp_path, "inner.py", source)
+    with _measured_written(tmp_path, events=events):
+        inner = _imported(tmp_path, "inner")
+        assert [inner.make(True), inner.make(False)] == made
+    flow = _report_json(tmp_path)["flows"]["src/inner.py:1:0"]
+    assert (flow["ways"], flow["gaps"]) == (1, [])
+
+
 NEW = '`trails[trail_id]["new"]`'
 LEAVES = [["6:19", "6:37"], ["6:42", "6:65"]]
 
@@ -1651,7 +1830,7 @@ def test_e5a70c2e(tmp_path, capsys):
     flows = _written_rereport(tmp_path, "merged")["flows"]
     assert [
         flows["src/saving.py:4:0"]["taken"],
-        "taken" in flows["src/saving.py:1:0"],
+        "taken" in flows["src/saving.py:1:13"],
     ] == [
         [
             {

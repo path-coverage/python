@@ -8,6 +8,7 @@ from path_coverage import tally
 from sources import source_of
 
 PROJECT = Path(__file__).parent / "projects" / "single_and"
+ONE_OF_TWO = Path(__file__).parent / "projects" / "one_of_two"
 SRC = Path(__file__).parent.parent / "src"
 
 # test_trails.py's test_new, calling single_and's is_new with a new trail.
@@ -19,11 +20,11 @@ TEST_NEW = source_of(
 )
 
 
-def _pytest(tmp_path, settings):
+def _pytest(tmp_path, settings, project=PROJECT):
     """Runs pytest -p path_coverage.pytest_plugin on test_trails.py in
-    tmp_path, with settings, {PATH_COVERAGE_* variable: value}, as the only
-    path coverage settings in its environment; fails, showing its output,
-    unless every test passes."""
+    tmp_path, project's src/ importable, with settings, {PATH_COVERAGE_*
+    variable: value}, as the only path coverage settings in its
+    environment; fails, showing its output, unless every test passes."""
     inherited = {
         name: value
         for name, value in os.environ.items()
@@ -45,7 +46,7 @@ def _pytest(tmp_path, settings):
         env={
             **inherited,
             **settings,
-            "PYTHONPATH": f"{SRC}{os.pathsep}{PROJECT / 'src'}",
+            "PYTHONPATH": f"{SRC}{os.pathsep}{project / 'src'}",
         },
         capture_output=True,
         text=True,
@@ -111,3 +112,35 @@ def test_b8e2f601(tmp_path):
         (True, False): {},
         (False, None): {tally.key(missing): 1},
     }
+
+
+def test_b8e2f603(tmp_path):
+    """Example: pytest -p path_coverage.pytest_plugin, with PATH_COVERAGE_*
+    covering only is_late of one_of_two's orders module, beside label, a
+    function with an if of its own, running test_late, calling both.
+    A cover naming one function of a file measures that function alone:
+    the report is written, and holds is_late's and, not label's if."""
+    (tmp_path / "test_trails.py").write_text(
+        source_of(
+            "import one_of_two_orders",
+            "",
+            "def test_late():",
+            "    order = {'due': 3, 'today': 5, 'paid': False}",
+            "    assert one_of_two_orders.is_late(order)",
+            "    assert one_of_two_orders.label({'express': True}) == 'rush'",
+        )
+    )
+    _pytest(
+        tmp_path,
+        {
+            "PATH_COVERAGE_ROOT": str(ONE_OF_TWO),
+            "PATH_COVERAGE_COVER": "src/one_of_two_orders.py::is_late",
+            "PATH_COVERAGE_DIR": str(tmp_path / "coverage"),
+            "PATH_COVERAGE_REPORT": "summary",
+        },
+        ONE_OF_TWO,
+    )
+    report = json.loads(
+        (tmp_path / "coverage" / "path_coverage.json").read_text()
+    )
+    assert list(report["paths"]) == ["src/one_of_two_orders.py:6:41"]

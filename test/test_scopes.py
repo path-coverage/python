@@ -1,5 +1,7 @@
 import ast
 
+import pytest
+
 from path_coverage import scopes
 from sources import source_of
 
@@ -45,6 +47,31 @@ def test_2f8b6c05():
     assert scopes.named(source, "ship") == frozenset(
         {("ship", 1), ("<lambda>", 2)}
     )
+
+
+OUTSIDE_FORMS = {
+    "a class's keyword": [
+        "class Shop(metaclass=Meta if FAST else Base):",
+        "    pass",
+    ],
+    "a lambda's keyword-only default": [
+        "pick = lambda *, rate=2 if FAST else 1: rate",
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    "lines", OUTSIDE_FORMS.values(), ids=OUTSIDE_FORMS.keys()
+)
+def test_2f8b6c06(lines):
+    """Example: a conditional in a part of a scope that Python compiles
+    into the code around it, not the scope's own.
+    That part is evaluated by the module's code, as the compiler has it:
+    its conditional is the module's, (<module>, 1)."""
+    tree = ast.parse(source_of(*lines))
+    evaluating = scopes.code_scopes(tree)
+    [conditional] = [n for n in ast.walk(tree) if isinstance(n, ast.IfExp)]
+    assert evaluating[conditional] == ("<module>", 1)
 
 
 def test_2f8b6c04():

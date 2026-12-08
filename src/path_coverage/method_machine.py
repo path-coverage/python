@@ -138,7 +138,7 @@ def witnessed(way, loops=False):
 
 def _machines(file, loop_forks):
     """{def decision: (def node, its machine's entry state)} of each
-    function in file, its loops forks only when loop_forks is True."""
+    function file measures, its loops forks only when loop_forks is True."""
     built = _build(file, loop_forks)
     return {
         file.columns.name(file.path, node.lineno, node.col_offset): (
@@ -147,8 +147,7 @@ def _machines(file, loop_forks):
                 node.body, END, _Exits(_uncaught, END, None, None, None)
             ),
         )
-        for node in ast.walk(file.tree)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        for node in file.functions()
     }
 
 

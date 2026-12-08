@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from . import decision_paths, leaving, naming
 from . import totals as path_totals
-from .scopes import SCOPES, code_key
+from .scopes import FLOWS, SCOPES, code_key, evaluated_outside
 from .manifest import (
     INLINED,
     UNMEASURED,
@@ -40,13 +40,10 @@ class Statement:
     name: str
 
 
-# The nodes a statement's decisions are never looked for in: a function's body
-# runs only when it is called, its decisions rows of its own flow, and a
-# lambda's and a comprehension's parts give rows of their own, after the
-# statement holding them.
+# The nodes a statement's decisions are never looked for in: a lambda's and
+# a comprehension's parts give rows of their own, after the statement
+# holding them.
 UNSEEN = (
-    ast.FunctionDef,
-    ast.AsyncFunctionDef,
     ast.Lambda,
     ast.ListComp,
     ast.SetComp,
@@ -169,17 +166,17 @@ def _own_statements(function):
 
 
 def top_rows(file):
-    """A Statement row for each decision in file on no function's flow,
-    outside every function, for the flow of its own lines, in the order
-    written: its operator, an elif's elif, and its paths. Example: RATE = 2
-    if FAST else 1 gives a ternary row at 1:7."""
+    """A Statement row for each decision in file that the module's own flow
+    runs, as file.flowing says, in the order written: its operator, an
+    elif's elif, and its paths. Example: RATE = 2 if FAST else 1 gives a
+    ternary row at 1:7."""
     found = file.decisions
-    in_flows = {row.decision for rows in of(file).values() for row in rows}
+    module = code_key(file.tree)
     lines = file.text.splitlines()
     rows = [
         _top_row(lines, name, found[name])
         for name in found
-        if name not in in_flows
+        if file.flowing[file.nodes[name]] == module
     ]
     return sorted(rows, key=lambda row: (row.line, row.column))
 
@@ -461,10 +458,8 @@ class _Rows:
         more times or on a raise: a loop's, a with's, a class's, and a
         try's parts. node's own body comes last, as _statements_of gives
         it, and is empty when node has none. (None, node) for each lambda
-        and comprehension. There are none in a function, whose rows are its
-        own flow's, nor in an arm, whose rows follow its decision's."""
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            return []
+        and comprehension. A def's body is none of them, its rows its own
+        flow's, nor is an arm, whose rows follow its decision's."""
         if isinstance(node, UNSEEN):
             return [(None, node)]
         inner = [
@@ -489,9 +484,10 @@ class _Rows:
     def _heads(self, node):
         """node's children outside its arms and its bodies of statements.
         They are an if's and a while's test, a match's subject and guards, a
-        for's target and items, a with's items, none of a try, a class's
-        decorators and bases, a comprehension's target, items and filters.
-        Any other node gives all of them."""
+        for's target and items, a with's items, none of a try, and a
+        comprehension's target, items and filters. A class or a def gives
+        the parts the code around it evaluates, as scopes.evaluated_outside
+        gives them. Any other node gives all of them."""
         if isinstance(node, (ast.If, ast.While)):
             return [node.test]
         elif isinstance(node, ast.Match):
@@ -505,8 +501,8 @@ class _Rows:
             return list(node.items)
         elif isinstance(node, (ast.Try, ast.TryStar)):
             return []
-        elif isinstance(node, ast.ClassDef):
-            return [*node.decorator_list, *node.bases, *node.keywords]
+        elif isinstance(node, (ast.ClassDef, *FLOWS)):
+            return evaluated_outside(node)
         elif isinstance(node, ast.comprehension):
             return [
                 node.target,
