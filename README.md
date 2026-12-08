@@ -84,7 +84,7 @@ which each release may change. Install the wheel of a
 [release](https://github.com/path-coverage/python/releases), eg:
 
 ```sh
-pip install https://github.com/path-coverage/python/releases/download/v0.0.17/path_coverage-0.0.17-py3-none-any.whl
+pip install https://github.com/path-coverage/python/releases/download/v0.0.18/path_coverage-0.0.18-py3-none-any.whl
 ```
 
 [Installation](docs/installation.md) covers pinning the wheel by its
