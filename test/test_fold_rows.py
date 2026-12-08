@@ -2,7 +2,7 @@ from path_coverage import fold_rows
 from path_coverage.decision_paths import possible
 from path_coverage.decision_tree import tree_of
 from path_coverage.manifest import decisions
-from sources import TOTAL_OF_OPENING
+from sources import TOTAL_OF_OPENING, source_of
 from tallies import untested
 
 
@@ -194,8 +194,9 @@ def test_a91f2b0a():
     An arm holding a condition shows the condition's operator and its
     value on each path, not which paths took the arm; its operands follow,
     indented under it."""
-    source = (
-        "def fee(big, rush, paid):\n    return 5 if big else rush or paid\n"
+    source = source_of(
+        "def fee(big, rush, paid):",
+        "    return 5 if big else rush or paid",
     )
     rows = _each_path_once(source)
     assert [[row["kind"], row["branch"], *_shown(row)] for row in rows[1:]] == [
@@ -212,7 +213,7 @@ def test_a91f2b08():
     Its arm returns after a first statement, so its fold still has a row
     for it, return, marking the path that left there, the true one, blank
     on the other."""
-    source = TOTAL_OF_OPENING + "    return total\n"
+    source = TOTAL_OF_OPENING + source_of("    return total")
     rows = _each_path_once(source)
     assert [_shown(row) for row in _of_kind(rows, "leaves")] == [
         ["return", "leaves", ""]

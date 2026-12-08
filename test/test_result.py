@@ -1,14 +1,15 @@
 from path_coverage.manifest import decisions
 from path_coverage.result import operands, paths
 from listings import CAN_ATTEST_PATHS
+from sources import source_of
 from tallies import untested
 
-SOURCE = (
-    "def can_attest(user, flow):\n"
-    "    while user.active and (user.admin or flow.public): break\n"
-    "\n"
-    "def is_new(trail_id, trails):\n"
-    "    while trail_id in trails and trails[trail_id].is_new: break\n"
+SOURCE = source_of(
+    "def can_attest(user, flow):",
+    "    while user.active and (user.admin or flow.public): break",
+    "",
+    "def is_new(trail_id, trails):",
+    "    while trail_id in trails and trails[trail_id].is_new: break",
 )
 
 
@@ -36,7 +37,7 @@ def test_c3b8f401():
 
 def test_c3b8f402():
     """A leaf that can have one outcome only carries it as only."""
-    source = "while record.get('tags') or []: break\n"
+    source = source_of("while record.get('tags') or []: break")
     decision = "src/model/tags.py:1:25"
     counts = {
         (decision, 0): {"truthy": untested(2), "falsy": untested(1)},

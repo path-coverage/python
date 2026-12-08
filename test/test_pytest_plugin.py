@@ -5,16 +5,17 @@ import sys
 from pathlib import Path
 
 from path_coverage import tally
+from sources import source_of
 
 PROJECT = Path(__file__).parent / "projects" / "single_and"
 SRC = Path(__file__).parent.parent / "src"
 
 # test_trails.py's test_new, calling single_and's is_new with a new trail.
-TEST_NEW = (
-    "import single_and_trails\n"
-    "\n"
-    "def test_new():\n"
-    "    assert single_and_trails.is_new('T1', {'T1': {'new': True}})\n"
+TEST_NEW = source_of(
+    "import single_and_trails",
+    "",
+    "def test_new():",
+    "    assert single_and_trails.is_new('T1', {'T1': {'new': True}})",
 )
 
 
@@ -75,9 +76,12 @@ def test_b8e2f601(tmp_path):
     its and's true-true path is taken by test_new, its false path by
     test_missing, its true-false path by neither."""
     (tmp_path / "test_trails.py").write_text(
-        TEST_NEW + "\n"
-        "def test_missing():\n"
-        "    assert not single_and_trails.is_new('T2', {})\n"
+        TEST_NEW
+        + source_of(
+            "",
+            "def test_missing():",
+            "    assert not single_and_trails.is_new('T2', {})",
+        )
     )
     _pytest(
         tmp_path,

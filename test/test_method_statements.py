@@ -19,12 +19,12 @@ def _placed(source, decision="k.py:1:0"):
     ]
 
 
-SHIP = (
-    "def ship(order):\n"
-    '    """Packs order, sealing a fragile one."""\n'
-    "    box = order.pack()\n"
-    "    box.seal() if order.fragile else None\n"
-    "    return box\n"
+SHIP = source_of(
+    "def ship(order):",
+    '    """Packs order, sealing a fragile one."""',
+    "    box = order.pack()",
+    "    box.seal() if order.fragile else None",
+    "    return box",
 )
 # The paths of SHIP's ternary, its then taken twice, its else never.
 SHIP_SEALED = {
@@ -35,34 +35,39 @@ SHIP_SEALED = {
 }
 
 # ship, an if packing a paid order, then a return.
-SHIP_IF_PAID = (
-    "def ship(order):\n"
-    "    if order.paid:\n"
-    "        order.pack()\n"
-    "    return order\n"
+SHIP_IF_PAID = source_of(
+    "def ship(order):",
+    "    if order.paid:",
+    "        order.pack()",
+    "    return order",
 )
 
 # ship, an if returning a paid order packed, then a return.
-SHIP_RETURNING_PACKED = (
-    "def ship(order):\n"
-    "    if order.paid:\n"
-    "        return order.pack()\n"
-    "    return order\n"
+SHIP_RETURNING_PACKED = source_of(
+    "def ship(order):",
+    "    if order.paid:",
+    "        return order.pack()",
+    "    return order",
 )
 
 # ship, a write then an if returning early, and RATE outside every function.
-SHIP_RETURNING_EARLY = (
-    "RATE = 2\n"
-    "def ship(order):\n"
-    '    """Ships order."""\n'
-    "    box = order.pack()\n"
-    "    if box.empty:\n"
-    "        return None\n"
-    "    return box\n"
+SHIP_RETURNING_EARLY = source_of(
+    "RATE = 2",
+    "def ship(order):",
+    '    """Ships order."""',
+    "    box = order.pack()",
+    "    if box.empty:",
+    "        return None",
+    "    return box",
 )
 
 # class Shop's __init__, on two lines, then a blank line; a test appends ship.
-SHOP_INIT = "class Shop:\n    def __init__(self):\n        self.orders = []\n\n"
+SHOP_INIT = source_of(
+    "class Shop:",
+    "    def __init__(self):",
+    "        self.orders = []",
+    "",
+)
 
 
 def test_b47e3a02():
@@ -70,13 +75,13 @@ def test_b47e3a02():
     A raise is a row, raise, as it leaves the function; the log call is
     none, its one path telling the reader nothing.
     A return is a row, return."""
-    source = (
-        "def refuse(order):\n"
-        "    order.log('refused')\n"
-        "    raise ValueError('refused')\n"
-        "\n"
-        "def first(items):\n"
-        "    return items[0]\n"
+    source = source_of(
+        "def refuse(order):",
+        "    order.log('refused')",
+        "    raise ValueError('refused')",
+        "",
+        "def first(items):",
+        "    return items[0]",
     )
     tops = {
         decision: [row.top for row in rows]
@@ -88,8 +93,10 @@ def test_b47e3a02():
 def test_b47e3a03():
     """Example: a class whose __init__ is a docstring alone
     __init__ has no statement that runs, so no rows."""
-    source = (
-        'class Feed:\n    def __init__(self):\n        """Starts empty."""\n'
+    source = source_of(
+        "class Feed:",
+        "    def __init__(self):",
+        '        """Starts empty."""',
     )
     assert _statements(source) == {"k.py:2:4": []}
 
@@ -106,10 +113,10 @@ def test_b47e3a05():
     """Example: label, writing a conditional expression's value.
     A write is looked through, so its row is the ternary's.
     It is at the ternary's if, where decision mode names it."""
-    source = (
-        "def label(items):\n"
-        "    text = 'some' if items else 'none'\n"
-        "    return text\n"
+    source = source_of(
+        "def label(items):",
+        "    text = 'some' if items else 'none'",
+        "    return text",
     )
     assert _placed(source) == [(2, 18, "ternary"), (3, 4, "return")]
 
@@ -118,10 +125,10 @@ def test_b47e3a06():
     """Example: discount, adding two ternaries' values
     + imposes no flow, so it is looked through, as is the write.
     Each ternary is a row, in the order they run."""
-    source = (
-        "def discount(big, member):\n"
-        "    total = (10 if big else 0) + (5 if member else 0)\n"
-        "    return total\n"
+    source = source_of(
+        "def discount(big, member):",
+        "    total = (10 if big else 0) + (5 if member else 0)",
+        "    return total",
     )
     assert _placed(source) == [
         (2, 16, "ternary"),
@@ -133,7 +140,10 @@ def test_b47e3a06():
 def test_b47e3a07():
     """Example: price, returning 0 if free, else its cost.
     A return is looked through, so its row is the ternary's."""
-    source = "def price(item):\n    return 0 if item.free else item.cost\n"
+    source = source_of(
+        "def price(item):",
+        "    return 0 if item.free else item.cost",
+    )
     assert _placed(source) == [(2, 13, "ternary")]
 
 
@@ -143,12 +153,12 @@ def test_b47e3a08():
     An and of two operands whose value is written, not tested, has 2, as
     its last operand's truth decides nothing; an if 2.
     A return has 1."""
-    source = (
-        "def ship(order):\n"
-        "    ready = order.paid and order.packed\n"
-        "    if ready:\n"
-        "        order.send_off()\n"
-        "    return order\n"
+    source = source_of(
+        "def ship(order):",
+        "    ready = order.paid and order.packed",
+        "    if ready:",
+        "        order.send_off()",
+        "    return order",
     )
     rows = _statements(source)["k.py:1:0"]
     assert [(row.top, row.paths) for row in rows] == [
@@ -164,18 +174,18 @@ def test_b47e3a09():
     Its size is the sum of its rows' paths, 2+2+2+2+1 = 9.
     Its complexity is their product, 2*2*2*2*1 = 16.
     Each path of one row goes on to each of the next."""
-    source = (
-        "def fee(user, order):\n"
-        "    total = order.total\n"
-        "    if user.member:\n"
-        "        total -= 5\n"
-        "    if order.big:\n"
-        "        total -= 10\n"
-        "    if order.express:\n"
-        "        total += 3\n"
-        "    if order.gift:\n"
-        "        total += 1\n"
-        "    return total\n"
+    source = source_of(
+        "def fee(user, order):",
+        "    total = order.total",
+        "    if user.member:",
+        "        total -= 5",
+        "    if order.big:",
+        "        total -= 10",
+        "    if order.express:",
+        "        total += 3",
+        "    if order.gift:",
+        "        total += 1",
+        "    return total",
     )
     rows = _statements(source)["k.py:1:0"]
     assert [
@@ -207,15 +217,15 @@ def test_b47e3a11():
     The ternary in it is a row, though the write holding it is none.
     A for loop's body runs once for each item too.
     So tally's for is no row, but each decision in its body is one."""
-    source = (
-        "def labels(items):\n"
-        "    names = ['sale' if i.sale else 'full' for i in items]\n"
-        "    return names\n"
-        "\n"
-        "def tally(items):\n"
-        "    for item in items:\n"
-        "        if item.sale:\n"
-        "            item.count()\n"
+    source = source_of(
+        "def labels(items):",
+        "    names = ['sale' if i.sale else 'full' for i in items]",
+        "    return names",
+        "",
+        "def tally(items):",
+        "    for item in items:",
+        "        if item.sale:",
+        "            item.count()",
     )
     assert _placed(source) == [(2, 20, "ternary"), (3, 4, "return")]
     assert _placed(source, "k.py:5:0") == [(7, 8, "if")]
@@ -225,13 +235,13 @@ def test_b47e3a12():
     """Example: load, reading a file in a try, rescuing a missing one.
     The try is no row, nor is its write, but a decision in any of its parts
     is one: its handler's too, as a raise runs them."""
-    source = (
-        "def load(path, fallback):\n"
-        "    try:\n"
-        "        text = read(path)\n"
-        "    except OSError:\n"
-        "        text = fallback if fallback else ''\n"
-        "    return text\n"
+    source = source_of(
+        "def load(path, fallback):",
+        "    try:",
+        "        text = read(path)",
+        "    except OSError:",
+        "        text = fallback if fallback else ''",
+        "    return text",
     )
     assert _placed(source) == [(5, 24, "ternary"), (6, 4, "return")]
 
@@ -239,9 +249,9 @@ def test_b47e3a12():
 def test_b47e3a14():
     """Example: a class with __init__ and an async ship.
     Each def's name, by its decision, for its flow's title."""
-    source = (
-        SHOP_INIT
-        + "    async def ship(self, order):\n        await order.pack()\n"
+    source = SHOP_INIT + source_of(
+        "    async def ship(self, order):",
+        "        await order.pack()",
     )
     assert method_statements.names(File.whole("k.py", source)) == {
         "k.py:2:4": "__init__",
@@ -277,11 +287,11 @@ def test_b47e3a16():
     A nested def is no row of outer's, nor is it looked through, as its
     body runs when it is called.
     inner has its own flow, its rows its own."""
-    source = (
-        "def outer(rate):\n"
-        "    def inner(x):\n"
-        "        return x * rate if rate else x\n"
-        "    return inner\n"
+    source = source_of(
+        "def outer(rate):",
+        "    def inner(x):",
+        "        return x * rate if rate else x",
+        "    return inner",
     )
     assert _placed(source) == [(4, 4, "return")]
     assert _placed(source, "k.py:2:4") == [(3, 24, "ternary")]
@@ -318,11 +328,11 @@ def test_b47e3a18():
 def test_b47e3a20():
     """Example: a class with __init__, on two lines, and ship, on four.
     Each def's last line, by its decision, where its flow ends."""
-    source = SHOP_INIT + (
-        "    def ship(self, order):\n"
-        "        order.pack()\n"
-        "        self.orders.append(order)\n"
-        "        return order\n"
+    source = SHOP_INIT + source_of(
+        "    def ship(self, order):",
+        "        order.pack()",
+        "        self.orders.append(order)",
+        "        return order",
     )
     assert method_statements.lasts(File.whole("k.py", source)) == {
         "k.py:2:4": 3,
@@ -338,18 +348,18 @@ def test_b47e3a21():
     A match is a decision, its row at its keyword.
     Each body, and each case's, gives rows after its statement.
     A lambda's body gives a row for each decision in it, after its return."""
-    source = (
-        "def drain(queue, path):\n"
-        "    while queue.size and queue.open:\n"
-        "        queue.pop() if queue.size else None\n"
-        "    with open(path) as file:\n"
-        "        late = any(line.late for line in file)\n"
-        "    match late:\n"
-        "        case True:\n"
-        "            pass\n"
-        "    class Box:\n"
-        "        size = 1 if late else 2\n"
-        "    return lambda: 1 if late else 2\n"
+    source = source_of(
+        "def drain(queue, path):",
+        "    while queue.size and queue.open:",
+        "        queue.pop() if queue.size else None",
+        "    with open(path) as file:",
+        "        late = any(line.late for line in file)",
+        "    match late:",
+        "        case True:",
+        "            pass",
+        "    class Box:",
+        "        size = 1 if late else 2",
+        "    return lambda: 1 if late else 2",
     )
     assert _placed(source) == [
         (2, 21, "and"),
@@ -367,15 +377,15 @@ def test_b47e3a23():
     An elif is a row of the else before it, its top elif. The if's else is
     that elif, so the if is labelled if; the elif has an else of its own,
     so it is labelled elif/else. The writes in their arms are no rows."""
-    source = (
-        "def fee(user):\n"
-        "    if user.member:\n"
-        "        rate = 5\n"
-        "    elif user.trial:\n"
-        "        rate = 2\n"
-        "    else:\n"
-        "        rate = 9\n"
-        "    return rate\n"
+    source = source_of(
+        "def fee(user):",
+        "    if user.member:",
+        "        rate = 5",
+        "    elif user.trial:",
+        "        rate = 2",
+        "    else:",
+        "        rate = 9",
+        "    return rate",
     )
     assert _placed(source) == [
         (2, 4, "if"),
@@ -387,13 +397,13 @@ def test_b47e3a23():
 def test_b47e3a24():
     """Example: size, a match of two cases.
     Each case's statements are rows after the match, case by case."""
-    source = (
-        "def size(box):\n"
-        "    match box.kind:\n"
-        '        case "big":\n'
-        "            return 3\n"
-        "        case _:\n"
-        "            return 1 if box.full else 0\n"
+    source = source_of(
+        "def size(box):",
+        "    match box.kind:",
+        '        case "big":',
+        "            return 3",
+        "        case _:",
+        "            return 1 if box.full else 0",
     )
     assert _placed(source) == [
         (2, 4, "match"),
@@ -408,13 +418,13 @@ def test_b47e3a25():
     A decision inside a decision's leaf is a decision of its own.
     So it is a row too. Rows on one line are in the order they are named:
     the ternary, at its if, before the and, at its keyword."""
-    source = (
-        "def ready(order):\n"
-        "    return valid(order.code if order.code else None) and order.paid\n"
-        "\n"
-        "def ship(order):\n"
-        "    if send(order.fast if order.paid else None):\n"
-        "        order.done()\n"
+    source = source_of(
+        "def ready(order):",
+        "    return valid(order.code if order.code else None) and order.paid",
+        "",
+        "def ship(order):",
+        "    if send(order.fast if order.paid else None):",
+        "        order.done()",
     )
     assert _placed(source) == [(2, 28, "ternary"), (2, 53, "and")]
     assert _placed(source, "k.py:4:0") == [(5, 4, "if"), (5, 23, "ternary")]
@@ -495,7 +505,7 @@ def test_b47e3a33():
     log(1 if a else 2).
     A first statement that is an expression but no string is no
     docstring, so it runs, and its ternary is a row."""
-    source = "def note(a):\n    log(1 if a else 2)\n"
+    source = source_of("def note(a):", "    log(1 if a else 2)")
     assert _placed(source) == [(2, 10, "ternary")]
 
 
@@ -506,15 +516,15 @@ def test_b47e3a31():
     flow has no row for it: the write, the for and the call are dropped,
     though the for's body still gives rows. A return or a raise stays, as it
     cuts a path short. An if with an else is labelled if/else."""
-    source = (
-        "def ship(order):\n"
-        "    box = order.pack()\n"
-        "    for item in order.items:\n"
-        "        item.check()\n"
-        "        if item.big:\n"
-        "            return box\n"
-        "        else:\n"
-        "            raise ValueError(item)\n"
+    source = source_of(
+        "def ship(order):",
+        "    box = order.pack()",
+        "    for item in order.items:",
+        "        item.check()",
+        "        if item.big:",
+        "            return box",
+        "        else:",
+        "            raise ValueError(item)",
     )
     assert _placed(source) == [
         (5, 8, "if/else"),
@@ -557,15 +567,15 @@ def test_b47e3a36():
     frame runs them. The def is not, its place naming seal's entry, which
     is reached. The write in seal's body is counted for seal, its own
     frame, after ship's."""
-    source = (
-        "def ship(order, log):\n"
-        "    try:\n"
-        "        box = order.pack()\n"
-        "    except ValueError:\n"
-        "        log.warn(order)\n"
-        "    def seal(box):\n"
-        "        box.sealed = True\n"
-        "    seal(box)\n"
+    source = source_of(
+        "def ship(order, log):",
+        "    try:",
+        "        box = order.pack()",
+        "    except ValueError:",
+        "        log.warn(order)",
+        "    def seal(box):",
+        "        box.sealed = True",
+        "    seal(box)",
     )
     expected = ["k.py:2:4", "k.py:3:8", "k.py:5:8", "k.py:8:4", "k.py:7:8"]
     assert method_statements.counted(File.whole("k.py", source)) == expected
@@ -576,18 +586,18 @@ def test_b47e3a37():
     no rows, then bill, starting on line 10.
     Functions come in source order, a nested def straight after the def
     holding it, line 10 after line 5; so do the statements counted."""
-    source = (
-        "def ship(order):\n"
-        "    def label(item):\n"
-        "        return item.name\n"
-        "    return label(order)\n"
-        "def pack(order):\n"
-        "    box = order.box()\n"
-        "    box.fill(order.items)\n"
-        "    box.seal()\n"
-        "    return box\n"
-        "def bill(order):\n"
-        "    return order.total\n"
+    source = source_of(
+        "def ship(order):",
+        "    def label(item):",
+        "        return item.name",
+        "    return label(order)",
+        "def pack(order):",
+        "    box = order.box()",
+        "    box.fill(order.items)",
+        "    box.seal()",
+        "    return box",
+        "def bill(order):",
+        "    return order.total",
     )
     file = File.whole("k.py", source)
     assert list(method_statements.names(file).items()) == [
@@ -607,11 +617,11 @@ def test_b47e3a38():
     """Example: restock, a for over shelves, then a return of a list
     comprehension over orders.
     Its loops are the for and the comprehension's generator, in order."""
-    source = (
-        "def restock(shelves, orders):\n"
-        "    for shelf in shelves:\n"
-        "        shelf.tidy()\n"
-        "    return [order.sku for order in orders]\n"
+    source = source_of(
+        "def restock(shelves, orders):",
+        "    for shelf in shelves:",
+        "        shelf.tidy()",
+        "    return [order.sku for order in orders]",
     )
     assert method_statements.loops(File.whole("k.py", source)) == {
         "k.py:1:0": ["k.py:2:4", "k.py:4:22"]
@@ -647,12 +657,12 @@ def test_b47e3a3a():
     """Example: class Shop, its body an if on FAST then an elif on SLOW.
     A top row's keyword is read where its decision starts, so an indented
     elif is an elif; the if's else arm is that elif, so it is no if/else."""
-    source = (
-        "class Shop:\n"
-        "    if FAST:\n"
-        "        RATE = 2\n"
-        "    elif SLOW:\n"
-        "        RATE = 1\n"
+    source = source_of(
+        "class Shop:",
+        "    if FAST:",
+        "        RATE = 2",
+        "    elif SLOW:",
+        "        RATE = 1",
     )
     rows = method_statements.top_rows(File.whole("k.py", source))
     assert [(row.line, row.column, row.top) for row in rows] == [
@@ -667,12 +677,15 @@ def test_b47e3a3b():
     A filter and the and that is its test are two rows, the filter at its
     if keyword first. A for's rows are its head's, then its body's."""
     sources = [
-        "def keep(xs, strict):\n    return [x for x in xs if x and strict]\n",
-        (
-            "def pick(rows, fast):\n"
-            "    for row in [r for r in rows if r]:\n"
-            "        if fast:\n"
-            "            return row\n"
+        source_of(
+            "def keep(xs, strict):",
+            "    return [x for x in xs if x and strict]",
+        ),
+        source_of(
+            "def pick(rows, fast):",
+            "    for row in [r for r in rows if r]:",
+            "        if fast:",
+            "            return row",
         ),
     ]
     found = [
@@ -703,11 +716,11 @@ def test_b47e3a34():
     a for over orders.
     Nothing in an assert is measured, so its comprehension is no loop of
     settle's; the for is its one loop."""
-    source = (
-        "def settle(orders):\n"
-        "    assert [o for o in orders]\n"
-        "    for order in orders:\n"
-        "        order.close()\n"
+    source = source_of(
+        "def settle(orders):",
+        "    assert [o for o in orders]",
+        "    for order in orders:",
+        "        order.close()",
     )
     assert method_statements.loops(File.whole("k.py", source)) == {
         "k.py:1:0": ["k.py:3:4"]

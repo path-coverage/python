@@ -4,13 +4,13 @@ import pytest
 
 from path_coverage import method_statements, naming, scopes
 from path_coverage.source_file import File
-from sources import TOTAL
+from sources import TOTAL, source_of
 
 # tag, whose line 2 holds "é", two bytes in UTF-8, before its if.
-TAG = (
-    "def tag(order):\n"
-    '    label = "é" if order["paid"] else "-"\n'
-    "    return label\n"
+TAG = source_of(
+    "def tag(order):",
+    '    label = "é" if order["paid"] else "-"',
+    "    return label",
 )
 
 
@@ -46,19 +46,19 @@ def test_9d4e2a04():
     )
 
 
-ORDERS = (
-    "FAST = True\n"
-    "def plain(f):\n"
-    "    return f\n"
-    "class Order(dict if FAST else object):\n"
-    "    @(staticmethod if FAST else plain)\n"
-    "    def ship(fast, rate=2 if FAST else 1, *, tax=3 if FAST else 0):\n"
-    "        def pack(box):\n"
-    "            return box if fast else None\n"
-    "        return rate if fast else tax\n"
-    "    size = 4 if FAST else 2\n"
-    "def bill(total): return total if total else 0\n"
-    "retry = lambda n=1 if FAST else 2: n if n else 0\n"
+ORDERS = source_of(
+    "FAST = True",
+    "def plain(f):",
+    "    return f",
+    "class Order(dict if FAST else object):",
+    "    @(staticmethod if FAST else plain)",
+    "    def ship(fast, rate=2 if FAST else 1, *, tax=3 if FAST else 0):",
+    "        def pack(box):",
+    "            return box if fast else None",
+    "        return rate if fast else tax",
+    "    size = 4 if FAST else 2",
+    "def bill(total): return total if total else 0",
+    "retry = lambda n=1 if FAST else 2: n if n else 0",
 )
 
 
@@ -145,11 +145,11 @@ def test_9d4e2a03():
     the or and a decision of another file.
     A kept File keeps its decisions that are named, and only their nodes,
     so its decisions and its nodes name the same decisions."""
-    text = (
-        "def ship(order, express):\n"
-        "    if order.paid:\n"
-        "        order.pack()\n"
-        "    return express or order.ready\n"
+    text = source_of(
+        "def ship(order, express):",
+        "    if order.paid:",
+        "        order.pack()",
+        "    return express or order.ready",
     )
     kept = File.whole("src/ship.py", text).kept(
         {"src/ship.py:4:19", "src/fee.py:2:4"}

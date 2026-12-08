@@ -29,32 +29,38 @@ from path_coverage.inserted_records import (
     Mark,
 )
 from path_coverage.source_file import File
-from sources import DRAIN, FIRST_PAID_OPENING, SIZE_OF_N_OPENING
-
-SOURCE = (
-    "def f(a, b, c, p, q):\n"
-    "    if a and (b or c):\n"
-    "        if (x := p or q):\n"
-    "            return x\n"
+from sources import (
+    DRAIN,
+    FIRST_PAID_OPENING,
+    SIZE_OF_N_OPENING,
+    TERNARY_IF_OPENING,
+    source_of,
 )
 
-FEE = (
-    "def fee(user, orders):\n"
-    '    """The fee for user\'s orders."""\n'
-    "    for order in orders:\n"
-    "        if user.member and order.paid:\n"
-    "            return 5\n"
-    "    return 10\n"
+SOURCE = source_of(
+    "def f(a, b, c, p, q):",
+    "    if a and (b or c):",
+    "        if (x := p or q):",
+    "            return x",
+)
+
+FEE = source_of(
+    "def fee(user, orders):",
+    '    """The fee for user\'s orders."""',
+    "    for order in orders:",
+    "        if user.member and order.paid:",
+    "            return 5",
+    "    return 10",
 )
 
 # A size match rewritten: its subject wrapped and its first case, 0,
 # recording its pattern matched before returning 'none'.
-SIZE_FIRST_CASE_REWRITTEN = (
-    "    match __path_coverage__(4, n):\n"
-    "        case 0:\n"
-    "            __path_coverage__(1)\n"
-    "            __path_coverage__(0)\n"
-    "            return 'none'\n"
+SIZE_FIRST_CASE_REWRITTEN = source_of(
+    "    match __path_coverage__(4, n):",
+    "        case 0:",
+    "            __path_coverage__(1)",
+    "            __path_coverage__(0)",
+    "            return 'none'",
 )
 
 
@@ -95,7 +101,10 @@ def test_4a8c2e11():
     its truth. The and's value is only returned, so the truth of its last
     leaf, order.packed, decides nothing, and it is not wrapped."""
     tree, recorder, found = _rewritten(
-        "def ready(order):\n    return not (order.paid and order.packed)\n",
+        source_of(
+            "def ready(order):",
+            "    return not (order.paid and order.packed)",
+        ),
         "rewrite",
     )
     assert ast.unparse(tree) == (
@@ -116,8 +125,9 @@ def test_4a8c2e12():
     """Example: size, a match whose last case is case _, in rewrite mode.
     A match whose last pattern matches anything is never left with no case
     taken, so no record follows it to say none was."""
-    source = SIZE_OF_N_OPENING + (
-        "        case _:\n            return 'some'\n"
+    source = SIZE_OF_N_OPENING + source_of(
+        "        case _:",
+        "            return 'some'",
     )
     tree, recorder, found = _rewritten(source, "rewrite")
     assert ast.unparse(tree) == (
@@ -169,9 +179,11 @@ def test_4a8c2e13():
     }
     for first, (text, counts) in expected.items():
         tree, recorder, found = _rewritten(
-            "def todo(order):\n"
-            f"    {first}\n"
-            "    return order.paid or order.free\n",
+            source_of(
+                "def todo(order):",
+                f"    {first}",
+                "    return order.paid or order.free",
+            ),
             "rewrite",
         )
         assert ast.unparse(tree) == text
@@ -228,10 +240,7 @@ def test_4a8c2e03():
     compiles a literal, or a literal arm, to no test. A literal that is
     no leaf, eg the arm True or the 1 returned, is not wrapped."""
     tree, recorder, found = _rewritten(
-        "def f(a, b):\n"
-        "    if a if b else True:\n"
-        "        return 1\n"
-        "    while (0 and a) or b: break\n"
+        TERNARY_IF_OPENING + source_of("    while (0 and a) or b: break")
     )
     assert ast.unparse(tree) == (
         "def f(a, b):\n"
@@ -283,7 +292,12 @@ def test_4a8c2e16():
     recording its passes tests it, and gives back the truth for the while
     to test."""
     tree, recorder, _ = _rewritten(
-        "def drain(queue):\n    while queue:\n        return 1\n    return 0\n",
+        source_of(
+            "def drain(queue):",
+            "    while queue:",
+            "        return 1",
+            "    return 0",
+        ),
         "rewrite",
     )
     namespace = _ran(tree, recorder)
@@ -293,37 +307,64 @@ def test_4a8c2e16():
 
 
 @pytest.mark.parametrize(
-    ("source", "extra"),
+    ("body", "extra"),
     [
-        ("def f(flag):\n    if flag:\n        return 1\n    return 0\n", 0),
-        ("def f(flag):\n    while flag:\n        return 1\n    return 0\n", 0),
-        ("def f(flag):\n    return 1 if flag else 0\n", 0),
-        ("def f(flag):\n    return [1 for each in [flag] if each]\n", 0),
         (
-            "def f(flag):\n"
-            "    match 1:\n"
-            "        case 1 if flag:\n"
-            "            return 1\n"
-            "    return 0\n",
-            0,
-        ),
-        ("def f(flag):\n    if not flag:\n        return 0\n    return 1\n", 0),
-        ("def f(flag):\n    return any(each for each in [flag])\n", 0),
-        ("def f(flag):\n    return all(each for each in [flag])\n", 0),
-        (
-            "def f(flag):\n    if flag or 0:\n        return 1\n    return 0\n",
+            (
+                "    if flag:",
+                "        return 1",
+                "    return 0",
+            ),
             0,
         ),
         (
-            "def f(flag):\n"
-            "    if (seen := flag):\n"
-            "        return seen\n"
-            "    return 0\n",
+            (
+                "    while flag:",
+                "        return 1",
+                "    return 0",
+            ),
             0,
         ),
-        ("def f(flag):\n    return any(each or 0 for each in [flag])\n", 1),
-        ("def f(flag):\n    return any(each and 1 for each in [flag])\n", 1),
-        ("def f(flag):\n    return flag or 0\n", 1),
+        (("    return 1 if flag else 0",), 0),
+        (("    return [1 for each in [flag] if each]",), 0),
+        (
+            (
+                "    match 1:",
+                "        case 1 if flag:",
+                "            return 1",
+                "    return 0",
+            ),
+            0,
+        ),
+        (
+            (
+                "    if not flag:",
+                "        return 0",
+                "    return 1",
+            ),
+            0,
+        ),
+        (("    return any(each for each in [flag])",), 0),
+        (("    return all(each for each in [flag])",), 0),
+        (
+            (
+                "    if flag or 0:",
+                "        return 1",
+                "    return 0",
+            ),
+            0,
+        ),
+        (
+            (
+                "    if (seen := flag):",
+                "        return seen",
+                "    return 0",
+            ),
+            0,
+        ),
+        (("    return any(each or 0 for each in [flag])",), 1),
+        (("    return any(each and 1 for each in [flag])",), 1),
+        (("    return flag or 0",), 1),
     ],
     ids=[
         "if",
@@ -341,19 +382,22 @@ def test_4a8c2e16():
         "value",
     ],
 )
-def test_4a8c2e17(source, extra):
+def test_4a8c2e17(body, extra):
     """Example: f, testing the truth of flag, a value counting truth
     tests, as a leaf in each place a leaf can be, run plain and run in
-    rewrite mode, where every leaf is wrapped.
+    rewrite mode, where every leaf is wrapped. Its body is body.
     Where only its truth is used, the leaf is tested as often as plain
     Python tests it, as its call gives back the truth. Where its value is
     used, by an and/or, it is tested once more, as its call gives back the
     value for the and/or to test again: a limit docs/internals.md names."""
+    source = source_of("def f(flag):", *body)
     tree, recorder, _ = _rewritten(source, "rewrite")
     wrapped, plain = _Flag(), _Flag()
     _ran(tree, recorder)["f"](wrapped)
     namespace = {}
-    exec(compile(source, "k.py", "exec"), namespace)  # noqa: S102 - the plain run is the reference
+    exec(  # noqa: S102 - the plain run is the reference
+        compile(source, "k.py", "exec"), namespace
+    )
     namespace["f"](plain)
     assert recorder.records
     assert wrapped.tests == plain.tests + extra
@@ -417,14 +461,14 @@ def test_4a8c2e06():
     ]
 
 
-SIZE = (
-    "def size(n, big):\n"
-    "    match n:\n"
-    "        case 0:\n"
-    "            return 'none'\n"
-    "        case 1 if big:\n"
-    "            return 'one'\n"
-    "    return 'many'\n"
+SIZE = source_of(
+    "def size(n, big):",
+    "    match n:",
+    "        case 0:",
+    "            return 'none'",
+    "        case 1 if big:",
+    "            return 'one'",
+    "    return 'many'",
 )
 
 
@@ -474,7 +518,10 @@ def test_4a8c2e09():
     ]
 
 
-LATE = "def late(orders):\n    return any(o.late for o in orders)\n"
+LATE = source_of(
+    "def late(orders):",
+    "    return any(o.late for o in orders)",
+)
 
 
 def test_4a8c2e14():
@@ -484,9 +531,9 @@ def test_4a8c2e14():
     a call as its first iterable is wrapped beginning it and giving each
     item, as any other element and iterable are. A call as its filter is
     no part of the block call, so is wrapped only as a leaf."""
-    source = (
-        "def late(orders):\n"
-        "    return any(overdue(o) for o in pending(orders) if is_open(o))\n"
+    source = source_of(
+        "def late(orders):",
+        "    return any(overdue(o) for o in pending(orders) if is_open(o))",
     )
     tree, recorder, found = _rewritten(source, "rewrite")
     assert ast.unparse(tree) == (
@@ -512,10 +559,10 @@ def test_4a8c2e15():
     no block call, so takes no record of one. That holds whether the
     generator expression is held by no call or by a call of a builtin
     that is no block call, eg sum."""
-    source = (
-        "def total(orders):\n"
-        "    pending = (fetch(o) for o in orders)\n"
-        "    return sum(price(o) for o in pending)\n"
+    source = source_of(
+        "def total(orders):",
+        "    pending = (fetch(o) for o in orders)",
+        "    return sum(price(o) for o in pending)",
     )
     tree, recorder, _ = _rewritten(source, "rewrite")
     assert (
@@ -579,7 +626,7 @@ def test_4a8c2e0c():
     """Example: paid, then first_paid, in rewrite mode, measuring only paid.
     Code on no kept line gets no record: first_paid runs as plain Python,
     no entry, no reach and no pass of its loop recorded."""
-    source = FIRST_PAID_OPENING + "    return None\n"
+    source = FIRST_PAID_OPENING + source_of("    return None")
     found = source_map.Source(
         File.of("k.py", source, scopes.named(source, "paid"))
     )
@@ -599,13 +646,13 @@ def test_4a8c2e0d():
     An entry's record statement goes first in a body that starts with no
     docstring; a generator expression in no block call takes no block's
     records."""
-    source = (
-        "def ship(order):\n"
-        "    ...\n"
-        "\n"
-        "def pending(orders):\n"
-        "    later = (o for o in orders)\n"
-        "    return tuple(o.id for o in later)\n"
+    source = source_of(
+        "def ship(order):",
+        "    ...",
+        "",
+        "def pending(orders):",
+        "    later = (o for o in orders)",
+        "    return tuple(o.id for o in later)",
     )
     tree, recorder, _ = _rewritten(source, "rewrite")
     assert ast.unparse(tree) == (
@@ -717,7 +764,11 @@ def test_4a8c2e10():
     is: the while tests only its truth, so a's and b's calls give back
     their truth, as c's does, c being the expression's own test."""
     _, recorder, _ = _rewritten(
-        "def f(a, b, c, d):\n    while (a or b) if c else d: break\n", "rewrite"
+        source_of(
+            "def f(a, b, c, d):",
+            "    while (a or b) if c else d: break",
+        ),
+        "rewrite",
     )
     leaves = [
         record

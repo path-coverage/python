@@ -5,77 +5,148 @@ import pytest
 
 from path_coverage import monitor, rewrite
 from measured_runs import measured_run
+from sources import source_of
 
 # The start of the body of a while that it leaves by a break once i is n.
-BREAK_AT_N = "    if i >= n:\n        break\n"
+BREAK_AT_N = source_of(
+    "    if i >= n:",
+    "        break",
+)
 
 # Bodies of run(n, a), between i = 0 and return i, each holding a while loop
 # that makes n passes or fewer, as a decides, n being 0, 1 or 3.
 WHILES = {
-    "a comparison": "while i < n:\n    i += 1\n",
-    "True, left by a break": "while True:\n" + BREAK_AT_N + "    i += 1\n",
-    "1, left by a break": "while 1:\n" + BREAK_AT_N + "    i += 1\n",
-    "not 0, left by a break": "while not 0:\n" + BREAK_AT_N + "    i += 1\n",
+    "a comparison": source_of(
+        "while i < n:",
+        "    i += 1",
+    ),
+    "True, left by a break": (
+        source_of("while True:") + BREAK_AT_N + source_of("    i += 1")
+    ),
+    "1, left by a break": (
+        source_of("while 1:") + BREAK_AT_N + source_of("    i += 1")
+    ),
+    "not 0, left by a break": (
+        source_of("while not 0:") + BREAK_AT_N + source_of("    i += 1")
+    ),
     "a walrus of 1, left by a break": (
-        "while (k := 1):\n" + BREAK_AT_N + "    i += k\n"
+        source_of("while (k := 1):") + BREAK_AT_N + source_of("    i += k")
     ),
-    "False, with an else": "while False:\n    i += 1\nelse:\n    i = 7\n",
-    "an else": "while i < n:\n    i += 1\nelse:\n    i = -i\n",
-    "an else a break skips": (
-        "while i < n:\n"
-        "    if a:\n"
-        "        break\n"
-        "    i += 1\n"
-        "else:\n"
-        "    i = -1\n"
+    "False, with an else": source_of(
+        "while False:",
+        "    i += 1",
+        "else:",
+        "    i = 7",
     ),
-    "a continue": (
-        "while i < n:\n    i += 1\n    if a:\n        continue\n    i += 10\n"
+    "an else": source_of(
+        "while i < n:",
+        "    i += 1",
+        "else:",
+        "    i = -i",
     ),
-    "an or": "while i < n or (a and i < 2):\n    i += 1\n",
-    "an and": "while a and i < n:\n    i += 1\n",
-    "a not": "while not i >= n:\n    i += 1\n",
-    "a negation": "while -(i - n):\n    i += 1\n",
-    "a chained comparison": "while 0 <= i < n:\n    i += 1\n",
-    "a walrus compared": "while (j := i) < n:\n    i = j + 1\n",
-    "a walrus tested": "while (left := n - i):\n    i += left // left\n",
-    "a conditional expression": (
-        "while (i < n) if a else (i < 1):\n    i += 1\n"
+    "an else a break skips": source_of(
+        "while i < n:",
+        "    if a:",
+        "        break",
+        "    i += 1",
+        "else:",
+        "    i = -1",
     ),
-    "a literal arm": "while (i < n) if a else False:\n    i += 1\n",
-    "a decision in its body": "while i < n:\n    i += 2 if a else 1\n",
-    "a return in its body": (
-        "while i < n:\n    if a:\n        return -1\n    i += 1\n"
+    "a continue": source_of(
+        "while i < n:",
+        "    i += 1",
+        "    if a:",
+        "        continue",
+        "    i += 10",
     ),
-    "a while in it": (
-        "while i < n:\n"
-        "    j = 0\n"
-        "    while j < i:\n"
-        "        j += 1\n"
-        "    i += 1\n"
+    "an or": source_of(
+        "while i < n or (a and i < 2):",
+        "    i += 1",
+    ),
+    "an and": source_of(
+        "while a and i < n:",
+        "    i += 1",
+    ),
+    "a not": source_of(
+        "while not i >= n:",
+        "    i += 1",
+    ),
+    "a negation": source_of(
+        "while -(i - n):",
+        "    i += 1",
+    ),
+    "a chained comparison": source_of(
+        "while 0 <= i < n:",
+        "    i += 1",
+    ),
+    "a walrus compared": source_of(
+        "while (j := i) < n:",
+        "    i = j + 1",
+    ),
+    "a walrus tested": source_of(
+        "while (left := n - i):",
+        "    i += left // left",
+    ),
+    "a conditional expression": source_of(
+        "while (i < n) if a else (i < 1):",
+        "    i += 1",
+    ),
+    "a literal arm": source_of(
+        "while (i < n) if a else False:",
+        "    i += 1",
+    ),
+    "a decision in its body": source_of(
+        "while i < n:",
+        "    i += 2 if a else 1",
+    ),
+    "a return in its body": source_of(
+        "while i < n:",
+        "    if a:",
+        "        return -1",
+        "    i += 1",
+    ),
+    "a while in it": source_of(
+        "while i < n:",
+        "    j = 0",
+        "    while j < i:",
+        "        j += 1",
+        "    i += 1",
     ),
     "a while starting True's body": (
-        "while True:\n    while i < n:\n        i += 1\n" + BREAK_AT_N
+        source_of(
+            "while True:",
+            "    while i < n:",
+            "        i += 1",
+        )
+        + BREAK_AT_N
     ),
-    "a for in it": "while i < n:\n    for _ in (a, a):\n        i += 1\n",
-    "it in a for": (
-        "for _ in range(n):\n"
-        "    j = 0\n"
-        "    while j < 2:\n"
-        "        j += 1\n"
-        "    i += j\n"
+    "a for in it": source_of(
+        "while i < n:",
+        "    for _ in (a, a):",
+        "        i += 1",
     ),
-    "it in a try": (
-        "try:\n"
-        "    while i < n:\n"
-        "        if a and i == 1:\n"
-        "            raise ValueError(i)\n"
-        "        i += 1\n"
-        "except ValueError:\n"
-        "    i = -1\n"
+    "it in a for": source_of(
+        "for _ in range(n):",
+        "    j = 0",
+        "    while j < 2:",
+        "        j += 1",
+        "    i += j",
     ),
-    "it in a finally": (
-        "try:\n    i = 0\nfinally:\n    while i < n:\n        i += 1\n"
+    "it in a try": source_of(
+        "try:",
+        "    while i < n:",
+        "        if a and i == 1:",
+        "            raise ValueError(i)",
+        "        i += 1",
+        "except ValueError:",
+        "    i = -1",
+    ),
+    "it in a finally": source_of(
+        "try:",
+        "    i = 0",
+        "finally:",
+        "    while i < n:",
+        "        i += 1",
     ),
 }
 
@@ -106,9 +177,12 @@ def test_7c4e1910(loop):
     as rewrite mode does, its test's decisions stepping once per run of
     the loop."""
     source = (
-        "def run(n, a):\n    i = 0\n"
+        source_of(
+            "def run(n, a):",
+            "    i = 0",
+        )
         + textwrap.indent(loop, "    ")
-        + "    return i\n"
+        + source_of("    return i")
     )
     assert _counted(monitor.instrument, source) == _counted(
         rewrite.instrument, source

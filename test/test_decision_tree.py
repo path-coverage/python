@@ -1,7 +1,7 @@
 from path_coverage.manifest import decisions
 from path_coverage.decision_paths import possible
 from path_coverage.decision_tree import tree_of
-from sources import FEE_ELSE, TOTAL_OF_OPENING
+from sources import FEE_ELSE, TOTAL_OF_OPENING, source_of
 from tallies import untested
 
 
@@ -24,7 +24,10 @@ def test_1a6c3e04():
     The items leaf shows how many items each path's generator gave.
     The answer leaf shows the last answer, None with no items.
     The value follows from both: any of no items is False."""
-    source = "def late(orders):\n    return any(o.late for o in orders)\n"
+    source = source_of(
+        "def late(orders):",
+        "    return any(o.late for o in orders)",
+    )
     assert _tree(source, [1, 0, 1, 0, 1]) == {
         "operator": "any",
         "counts": [0, 0, 1, 1, 1],
@@ -52,7 +55,10 @@ def test_1a6c3e01():
     Paths never taken (count 0) come first, each with its count.
     Each leaf has its source text and its outcome on each path, None
     where unreached; the decision has its value on each path."""
-    source = "def kata(id):\n    while ok(id) and id.startswith('N'): break\n"
+    source = source_of(
+        "def kata(id):",
+        "    while ok(id) and id.startswith('N'): break",
+    )
     assert _tree(source, [1, 0, 1]) == {
         "operator": "and",
         "counts": [0, 1, 1],
@@ -71,9 +77,9 @@ def test_1a6c3e02():
     is plain, so its tree is None.
     The ternary's value on a path is its taken arm's, None for a plain
     arm."""
-    source = (
-        "def kata(id):\n"
-        '    while new(id) or len(id) == 6 if ok(id) else "no": break\n'
+    source = source_of(
+        "def kata(id):",
+        '    while new(id) or len(id) == 6 if ok(id) else "no": break',
     )
     tree = _tree(source, [1, 0, 2, 3])
     assert tree["counts"] == [0, 1, 2, 3]
@@ -100,11 +106,11 @@ def test_1a6c3e05():
     raise, not only its first: so the then arm leaves, by return. The else
     arm's one statement is an if, which leaves only when its predicate
     holds, so the else arm does not leave, its leaving None."""
-    source = TOTAL_OF_OPENING + (
-        "    else:\n"
-        "        if order.late:\n"
-        "            raise Late\n"
-        "    return total\n"
+    source = TOTAL_OF_OPENING + source_of(
+        "    else:",
+        "        if order.late:",
+        "            raise Late",
+        "    return total",
     )
     _, then_arm, else_arm = _tree(source, [1, 1], "k.py:2:4")["operands"]
     assert [then_arm["leaving"], else_arm["leaving"]] == ["return", None]

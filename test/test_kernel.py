@@ -13,7 +13,13 @@ import pytest
 import path_coverage
 from path_coverage import inserted_records
 from schema_urls import RUN_SCHEMA
-from sources import SAVE, SHIP_EXPRESS, SHIP_RATE_DEFAULT, TOTAL
+from sources import (
+    SAVE,
+    SHIP_EXPRESS,
+    SHIP_RATE_DEFAULT,
+    TOTAL,
+    source_of,
+)
 from tallies import UNTESTED_TESTS, listed_untested
 
 PROJECTS = Path(__file__).parent / "projects"
@@ -867,7 +873,7 @@ def test_e5a70c3b(tmp_path, capsys):
     (tmp_path / "src" / "shop").mkdir(parents=True)
     (tmp_path / "src" / "shop" / "__init__.py").write_text("")
     (tmp_path / "src" / "shop" / "fees.py").write_text(
-        "def fee(member):\n    return 5 if member else 10\n"
+        source_of("def fee(member):", "    return 5 if member else 10")
     )
     sys.path.insert(0, str(tmp_path / "src"))
     try:
@@ -1051,7 +1057,10 @@ def test_e5a70c18(tmp_path, capsys):
     _written_src(
         tmp_path,
         "cafe_label.py",
-        'def label(a, b):\n    return "café" if a and b else "x"\n',
+        source_of(
+            "def label(a, b):",
+            '    return "café" if a and b else "x"',
+        ),
     )
     with _measured_written(tmp_path):
         assert _imported(tmp_path, "cafe_label").label(True, True) == "café"
@@ -1074,11 +1083,13 @@ def test_e5a70c19(tmp_path):
     _written_src(
         tmp_path,
         "guarded_gate.py",
-        "def state(kata, started):\n"
-        "    match kata:\n"
-        "        case _ if started:\n"
-        '            return "ready"\n'
-        '    return "waiting"\n',
+        source_of(
+            "def state(kata, started):",
+            "    match kata:",
+            "        case _ if started:",
+            '            return "ready"',
+            '    return "waiting"',
+        ),
     )
     with _measured_written(tmp_path):
         gate = _imported(tmp_path, "guarded_gate")
@@ -1093,21 +1104,21 @@ def test_e5a70c19(tmp_path):
     ]
 
 
-ORDERS = (
-    "class Order:\n"
-    "    def ship(self, express, paid):\n"
-    "        def carrier(heavy):\n"
-    '            return "truck" if heavy else "van"\n'
-    "        if express and paid:\n"
-    "            return carrier(True)\n"
-    "        return carrier(False)\n"
-    "\n"
-    "    def total(self, items, vip):\n"
-    "        return sum(items) if vip or items else 0\n"
-    "\n"
-    "\n"
-    "def refund(order, late):\n"
-    "    return 10 if late else 0\n"
+ORDERS = source_of(
+    "class Order:",
+    "    def ship(self, express, paid):",
+    "        def carrier(heavy):",
+    '            return "truck" if heavy else "van"',
+    "        if express and paid:",
+    "            return carrier(True)",
+    "        return carrier(False)",
+    "",
+    "    def total(self, items, vip):",
+    "        return sum(items) if vip or items else 0",
+    "",
+    "",
+    "def refund(order, late):",
+    "    return 10 if late else 0",
 )
 
 # The statements of ORDERS reached in the scope of Order.ship, its
@@ -1288,7 +1299,7 @@ def test_e5a70c29(tmp_path, skip):
     as it skips nothing, so is a mistake."""
     _written_src(tmp_path, "orders.py", ORDERS)
     (tmp_path / "lib").mkdir()
-    (tmp_path / "lib" / "rates.py").write_text("VAT = 20\n")
+    (tmp_path / "lib" / "rates.py").write_text(source_of("VAT = 20"))
     refusal = _refusal(ValueError, **_written(tmp_path, skip=[skip]))
     assert refusal == f"skip {skip!r} matches no covered file"
 
@@ -1422,18 +1433,18 @@ def test_e5a70c26(tmp_path):
 
 # An Order whose property size has a getter and a setter, both defs named
 # size, beside a def total.
-SIZE_PROPERTY = (
-    "class Order:\n"
-    "    @property\n"
-    "    def size(self):\n"
-    '        return "big" if self.big else "small"\n'
-    "\n"
-    "    @size.setter\n"
-    "    def size(self, weight):\n"
-    "        self.big = weight > 5 and weight < 50\n"
-    "\n"
-    "    def total(self, items, vip):\n"
-    "        return sum(items) if vip or items else 0\n"
+SIZE_PROPERTY = source_of(
+    "class Order:",
+    "    @property",
+    "    def size(self):",
+    '        return "big" if self.big else "small"',
+    "",
+    "    @size.setter",
+    "    def size(self, weight):",
+    "        self.big = weight > 5 and weight < 50",
+    "",
+    "    def total(self, items, vip):",
+    "        return sum(items) if vip or items else 0",
 )
 
 
@@ -1455,10 +1466,10 @@ def test_e5a70c1d(tmp_path):
 
 
 # An Order whose one def, ship, holds one conditional and no nested def.
-AIR_OR_SEA = (
-    "class Order:\n"
-    "    def ship(self, express):\n"
-    '        return "air" if express else "sea"\n'
+AIR_OR_SEA = source_of(
+    "class Order:",
+    "    def ship(self, express):",
+    '        return "air" if express else "sea"',
 )
 
 
@@ -1483,7 +1494,7 @@ def test_e5a70c1f(tmp_path):
     refunds.py."""
     _written_src(tmp_path, "orders.py", AIR_OR_SEA)
     (tmp_path / "src" / "refunds.py").write_text(
-        "def refund(order, late):\n    return 10 if late else 0\n"
+        source_of("def refund(order, late):", "    return 10 if late else 0")
     )
     cover = ["src/*.py::Order.ship"]
     refusal = _refusal(ValueError, **_written(tmp_path, cover=cover))
@@ -1513,18 +1524,20 @@ def test_e5a70c21(tmp_path):
     _written_src(
         tmp_path,
         "text.py",
-        "import sys\n"
-        "\n"
-        'if sys.platform == "win32":\n'
-        "    def newline(raw):\n"
-        '        return "\\n" if raw else "\\r\\n"\n'
-        "else:\n"
-        "    def newline(raw):\n"
-        '        return "\\r" if raw else "\\n"\n'
-        "\n"
-        "\n"
-        "def width(text, wide):\n"
-        "    return 2 if wide else 1\n",
+        source_of(
+            "import sys",
+            "",
+            'if sys.platform == "win32":',
+            "    def newline(raw):",
+            '        return "\\n" if raw else "\\r\\n"',
+            "else:",
+            "    def newline(raw):",
+            '        return "\\r" if raw else "\\n"',
+            "",
+            "",
+            "def width(text, wide):",
+            "    return 2 if wide else 1",
+        ),
     )
     with _measured_written(tmp_path, cover=["src/text.py::newline"]):
         text = _imported(tmp_path, "text")
@@ -1545,16 +1558,18 @@ def test_e5a70c22(tmp_path):
     _written_src(
         tmp_path,
         "orders.py",
-        "class Order:\n"
-        "    express = True\n"
-        "    paid = True\n"
-        "\n"
-        "    @property\n"
-        "    def carrier(self):\n"
-        "        return True if self.express and self.paid else False\n"
-        "\n"
-        "    def total(self, items, vip):\n"
-        "        return sum(items) if vip or items else 0\n",
+        source_of(
+            "class Order:",
+            "    express = True",
+            "    paid = True",
+            "",
+            "    @property",
+            "    def carrier(self):",
+            "        return True if self.express and self.paid else False",
+            "",
+            "    def total(self, items, vip):",
+            "        return sum(items) if vip or items else 0",
+        ),
     )
     path_coverage.start(
         **_written(tmp_path, cover=["src/orders.py::Order.carrier"]),
@@ -1621,7 +1636,12 @@ def test_e5a70c2e(tmp_path, capsys):
     _written_src(
         tmp_path,
         "saving.py",
-        "MODE = 'cli' if __name__ == '__main__' else 'lib'\n\n\n" + SAVE,
+        source_of(
+            "MODE = 'cli' if __name__ == '__main__' else 'lib'",
+            "",
+            "",
+        )
+        + SAVE,
     )
     with _measured_written(tmp_path, coverage_dir=tmp_path / "run"):
         saving = _imported(tmp_path, "saving")
@@ -1659,11 +1679,13 @@ def test_e5a70c2f(tmp_path):
     _written_src(
         tmp_path,
         "stepping.py",
-        "def steps(fast):\n"
-        "    yield 'start'\n"
-        "    if fast:\n"
-        "        yield 'skip'\n"
-        "    yield 'done'\n",
+        source_of(
+            "def steps(fast):",
+            "    yield 'start'",
+            "    if fast:",
+            "        yield 'skip'",
+            "    yield 'done'",
+        ),
     )
     with _measured_written(tmp_path):
         stepping = _imported(tmp_path, "stepping")
@@ -1716,11 +1738,13 @@ def test_e5a70c32(tmp_path):
     _written_src(
         tmp_path,
         "lateness.py",
-        "def first_late(orders):\n"
-        "    for order in orders:\n"
-        "        if order['late']:\n"
-        "            return order['id']\n"
-        "    return None\n",
+        source_of(
+            "def first_late(orders):",
+            "    for order in orders:",
+            "        if order['late']:",
+            "            return order['id']",
+            "    return None",
+        ),
     )
     with _measured_written(tmp_path):
         lateness = _imported(tmp_path, "lateness")
@@ -1779,14 +1803,16 @@ def test_e5a70c33(tmp_path):
     _written_src(
         tmp_path,
         "spans.py",
-        "def within(inner, outer):\n"
-        "    return outer[0] <= inner[0] and inner[1] <= outer[1]\n"
-        "\n"
-        "def span(parts):\n"
-        "    return tuple(-1 if part is None else part for part in parts)\n"
-        "\n"
-        "def insides(spans, outer):\n"
-        "    return [within(span(parts), outer) for parts in spans]\n",
+        source_of(
+            "def within(inner, outer):",
+            "    return outer[0] <= inner[0] and inner[1] <= outer[1]",
+            "",
+            "def span(parts):",
+            "    return tuple(-1 if part is None else part for part in parts)",
+            "",
+            "def insides(spans, outer):",
+            "    return [within(span(parts), outer) for parts in spans]",
+        ),
     )
     with _measured_written(tmp_path):
         found = _imported(tmp_path, "spans").insides(
@@ -1822,8 +1848,10 @@ def test_e5a70c34(tmp_path):
     _written_src(
         tmp_path,
         "amounts.py",
-        "def paid_amounts(orders):\n"
-        "    return [order['amount'] for order in orders if order['paid']]\n",
+        source_of(
+            "def paid_amounts(orders):",
+            "    return [order['amount'] for order in orders if order['paid']]",
+        ),
     )
     with _measured_written(tmp_path):
         amounts = _imported(tmp_path, "amounts")
@@ -2020,7 +2048,7 @@ def test_e5a70c15(tmp_path):
         outside / "away.py",
     ):
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text("VALUE = 1\n")
+        file.write_text(source_of("VALUE = 1"))
     (root / "spaced").mkdir()
     sys.path[:0] = [str(root), str(root / "lib"), str(outside)]
     path_coverage.start(

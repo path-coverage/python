@@ -7,7 +7,15 @@ from _pytest.assertion.rewrite import rewrite_asserts
 from path_coverage import code_map, inserted_records, source_map
 from path_coverage.evaluations import Evaluations, Shape
 from path_coverage.source_file import File
-from sources import COPIED, FIRST_SMALL, KIND, SIZE, source_of
+from sources import (
+    COPIED,
+    FIRST_SMALL,
+    GLOBAL_FLAG_OPENING,
+    KIND,
+    SIZE,
+    TERNARY_IF_OPENING,
+    source_of,
+)
 
 
 def _said(action):
@@ -77,14 +85,14 @@ def _marks(table):
     ]
 
 
-FEE = (
-    "def fee(user, order):\n"
-    "    total = 100\n"
-    "    if user.member and order.paid:\n"
-    "        total -= 5\n"
-    "    if order.big:\n"
-    "        total -= 10\n"
-    "    return total\n"
+FEE = source_of(
+    "def fee(user, order):",
+    "    total = 100",
+    "    if user.member and order.paid:",
+    "        total -= 5",
+    "    if order.big:",
+    "        total -= 10",
+    "    return total",
 )
 
 
@@ -140,16 +148,16 @@ def test_7b20d402():
     assert tables[fee].right[jump.offset][0] == jump.argval
 
 
-CHECK = (
-    "def check(items, x, w, t):\n"
-    "    if not items:\n"
-    "        return 1\n"
-    "    if x is None:\n"
-    "        return 2\n"
-    "    if 0 < t < 3 or (w := x):\n"
-    "        return 3\n"
-    "    t = (0 < t < 3) or w\n"
-    "    return t\n"
+CHECK = source_of(
+    "def check(items, x, w, t):",
+    "    if not items:",
+    "        return 1",
+    "    if x is None:",
+    "        return 2",
+    "    if 0 < t < 3 or (w := x):",
+    "        return 3",
+    "    t = (0 < t < 3) or w",
+    "    return t",
 )
 
 
@@ -190,11 +198,11 @@ def test_7b20d403():
     ]
 
 
-MEMBER = (
-    "def member(member, vip):\n"
-    "    ok = member and vip\n"
-    "    either = member or vip\n"
-    "    return 5 if either and not ok else 7\n"
+MEMBER = source_of(
+    "def member(member, vip):",
+    "    ok = member and vip",
+    "    either = member or vip",
+    "    return 5 if either and not ok else 7",
 )
 
 
@@ -241,10 +249,8 @@ def test_7b20d406():
     The second if's predicate has a truth its 0 fixes, so Python compiles
     no branch for it, and it is no decision."""
     f = _tables(
-        source_of(
-            "def f(a, b):",
-            "    if a if b else True:",
-            "        return 1",
+        TERNARY_IF_OPENING
+        + source_of(
             "    if 0 and a:",
             "        return 2",
             "    return 3",
@@ -324,7 +330,10 @@ def test_7b20d40f():
     ]
 
 
-LATE = "def any_late(orders):\n    return any(o.late for o in orders)\n"
+LATE = source_of(
+    "def any_late(orders):",
+    "    return any(o.late for o in orders)",
+)
 
 
 def test_7b20d409():
@@ -370,19 +379,19 @@ def test_7b20d40b():
     assert len(jumps) == 2
 
 
-SHAPES = (
-    "def shapes(items, kind, t, x, w, a, b):\n"
-    "    total = sum(1 for item in items if item)\n"
-    "    pairs = [item and kind for item in items]\n"
-    "    match kind:\n"
-    "        case int():\n"
-    "            total += 1\n"
-    "    if (x if t else w):\n"
-    "        total += 2\n"
-    "    items[0], kind.size = total, 3\n"
-    "    known = [item for item in items if item is not None]\n"
-    "    first = items; pair = first and kind\n"
-    "    return (w := a and b)\n"
+SHAPES = source_of(
+    "def shapes(items, kind, t, x, w, a, b):",
+    "    total = sum(1 for item in items if item)",
+    "    pairs = [item and kind for item in items]",
+    "    match kind:",
+    "        case int():",
+    "            total += 1",
+    "    if (x if t else w):",
+    "        total += 2",
+    "    items[0], kind.size = total, 3",
+    "    known = [item for item in items if item is not None]",
+    "    first = items; pair = first and kind",
+    "    return (w := a and b)",
 )
 
 
@@ -432,11 +441,11 @@ def test_7b20d40c():
     ]
 
 
-NESTED = (
-    "def nested(rows, kind, d):\n"
-    "    flat = [cell for row in rows for cell in (row or d) for c in cell]\n"
-    "    keyed = {(row or kind): 1 for row in rows}\n"
-    "    return flat, keyed\n"
+NESTED = source_of(
+    "def nested(rows, kind, d):",
+    "    flat = [cell for row in rows for cell in (row or d) for c in cell]",
+    "    keyed = {(row or kind): 1 for row in rows}",
+    "    return flat, keyed",
 )
 
 
@@ -467,7 +476,10 @@ def test_7b20d411():
     themselves are measured. The rewriting adds locals, eg @py_assert1, that
     Python fuses reads of, though the source reads none of them. Such a
     read has no node, so the jumps testing it give no branch."""
-    source = "def test_total(tally):\n    assert tally.total() == 3\n"
+    source = source_of(
+        "def test_total(tally):",
+        "    assert tally.total() == 3",
+    )
     found, tree = _rewritten(source)
     rewrite_asserts(tree, source.encode())
     tables = {
@@ -482,11 +494,11 @@ def test_7b20d411():
 def test_7b20d412():
     """Example: if x is not None. Python jumps past the if's body when x is
     None, so a jump that x is None is the test being false."""
-    source = (
-        "def present(x):\n"
-        "    if x is not None:\n"
-        "        return 1\n"
-        "    return 2\n"
+    source = source_of(
+        "def present(x):",
+        "    if x is not None:",
+        "        return 1",
+        "    return 2",
     )
     assert _branches(_tables(source)["present"]) == [
         (
@@ -500,11 +512,11 @@ def test_7b20d413():
     """Example: if a and b and c. An operand that is true decides the and
     only when it is the last; one that is false decides it false, the
     middle one as the first."""
-    source = (
-        "def all_three(a, b, c):\n"
-        "    if a and b and c:\n"
-        "        return 1\n"
-        "    return 2\n"
+    source = source_of(
+        "def all_three(a, b, c):",
+        "    if a and b and c:",
+        "        return 1",
+        "    return 2",
     )
     assert _branches(_tables(source)["all_three"]) == [
         (
@@ -532,8 +544,12 @@ def test_7b20d414():
     """Example: a match at a module's top level. The module's code, which no
     def or class makes, has the match's marks: where it opens and where
     each case is reached."""
-    source = (
-        "match k:\n    case 1:\n        x = 1\n    case _:\n        x = 2\n"
+    source = source_of(
+        "match k:",
+        "    case 1:",
+        "        x = 1",
+        "    case _:",
+        "        x = 2",
     )
     assert _marks(_tables(source)["<module>"]) == [
         [("Opened", "k.py:1:0")],
@@ -548,14 +564,14 @@ def test_7b20d415():
     on to a copy of the return after the loop, and the for's END_FOR comes
     straight after that return. Code does not go on from a return, so the
     for is counted where it starts, not at its END_FOR too."""
-    source = (
-        "def first_open(doors):\n"
-        "    for door in doors:\n"
-        "        try:\n"
-        "            break\n"
-        "        finally:\n"
-        "            door.close()\n"
-        "    return doors\n"
+    source = source_of(
+        "def first_open(doors):",
+        "    for door in doors:",
+        "        try:",
+        "            break",
+        "        finally:",
+        "            door.close()",
+        "    return doors",
     )
     assert _marks(_tables(source)["first_open"]) == [
         [("Count", "k.py:2:4")],
@@ -574,15 +590,11 @@ def test_7b20d416():
     try's cleanup instructions come from no place in the source, so none
     of them is taken for it. The finally is counted in each of its two
     copies."""
-    source = (
-        "FLAG = None\n"
-        "\n"
-        "def flag(a, b):\n"
-        "    global FLAG\n"
-        "    try:\n"
-        "        FLAG = a and b\n"
-        "    finally:\n"
-        "        a = None\n"
+    source = GLOBAL_FLAG_OPENING + source_of(
+        "    try:",
+        "        FLAG = a and b",
+        "    finally:",
+        "        a = None",
     )
     assert _marks(_tables(source)["flag"]) == [
         [("Count", "k.py:5:4")],
@@ -597,19 +609,19 @@ def test_7b20d417():
     lambda; and one whose case body holds a generator expression.
     A lambda's or a generator expression's code is a scope of its own, so
     none of the match's marks is put in it; each stays in the module's."""
-    guarded = (
-        "match KIND:\n"
-        "    case 1 if (lambda: FAST)():\n"
-        "        RATE = 1\n"
-        "    case _:\n"
-        "        RATE = 2\n"
+    guarded = source_of(
+        "match KIND:",
+        "    case 1 if (lambda: FAST)():",
+        "        RATE = 1",
+        "    case _:",
+        "        RATE = 2",
     )
-    looped = (
-        "match KIND:\n"
-        "    case 1:\n"
-        "        RATE = next(x for x in [1, 2] if x)\n"
-        "    case _:\n"
-        "        RATE = 2\n"
+    looped = source_of(
+        "match KIND:",
+        "    case 1:",
+        "        RATE = next(x for x in [1, 2] if x)",
+        "    case _:",
+        "        RATE = 2",
     )
     found = [
         {name: len(table.marks) for name, table in _tables(source).items()}
@@ -621,12 +633,12 @@ def test_7b20d417():
     ]
 
 
-READY = (
-    "def ready(kata, started):\n"
-    "    match kata:\n"
-    "        case _ if started:\n"
-    "            return 'ready'\n"
-    "    return 'waiting'\n"
+READY = source_of(
+    "def ready(kata, started):",
+    "    match kata:",
+    "        case _ if started:",
+    "            return 'ready'",
+    "    return 'waiting'",
 )
 
 
@@ -673,11 +685,13 @@ def test_7b20d40a():
     A function's entry is counted by its def's decision, decorators or
     not; a lambda's is not counted, as it has no flow."""
     tables = _tables(
-        "import functools\n"
-        "\n"
-        "@functools.cache\n"
-        "def f(a):\n"
-        "    return lambda: a\n"
+        source_of(
+            "import functools",
+            "",
+            "@functools.cache",
+            "def f(a):",
+            "    return lambda: a",
+        )
     )
     assert tables["f"].entry == "k.py:4:0"
     assert tables["<lambda>"].entry is None

@@ -21,7 +21,14 @@ from path_coverage import (
 from path_coverage.evaluations import Enter, Evaluations
 from path_coverage.source_file import File
 from measured_runs import measured_run
-from sources import COPIED, FEE_OPENING, FIRST_SMALL, KIND_OPENING
+from sources import (
+    COPIED,
+    FEE_OPENING,
+    FIRST_SMALL,
+    GLOBAL_FLAG_OPENING,
+    KIND_OPENING,
+    source_of,
+)
 from tallies import untested
 
 DISABLE = sys.monitoring.DISABLE
@@ -50,9 +57,9 @@ def _labelled(label, orders):
     return [label(SimpleNamespace(kind=kind, big=big)) for kind, big in orders]
 
 
-CAN_ATTEST = (
-    "def can_attest(user, flow):\n"
-    "    return user.active and (user.admin or flow.public)\n"
+CAN_ATTEST = source_of(
+    "def can_attest(user, flow):",
+    "    return user.active and (user.admin or flow.public)",
 )
 
 
@@ -97,9 +104,9 @@ def test_d86a1f03():
     The conditional expression is one decision: its predicate leaf 0, the
     then arm's `or` leaf 1, its last operand being returned, so no leaf.
     The values that it returns are unchanged."""
-    source = (
-        "def can_see(user, flow):\n"
-        "    return user.admin or flow.public if user.active else False\n"
+    source = source_of(
+        "def can_see(user, flow):",
+        "    return user.admin or flow.public if user.active else False",
     )
     can_see, evaluations = _measured(source, "can_see", "src/model/flow.py")
     flow = SimpleNamespace(public="yes")
@@ -119,8 +126,10 @@ def test_d86a1f04():
     The if's predicate, the whole and, is one leaf, and the and is a
     decision of its own. The elif is a decision of its own. An arm that
     returns still has its path counted."""
-    source = FEE_OPENING + (
-        "    elif order.vip:\n        return 6\n    return 7\n"
+    source = FEE_OPENING + source_of(
+        "    elif order.vip:",
+        "        return 6",
+        "    return 7",
     )
     fee, evaluations = _measured(source, "fee")
     orders = [(True, True, False), (False, False, True), (True, False, False)]
@@ -144,9 +153,9 @@ def test_d86a1f05():
     Each item's path is counted under the filter's if keyword, its test
     one leaf, the and a decision of its own. The names that it keeps are
     unchanged."""
-    source = (
-        "def admins(users):\n"
-        "    return [u.name for u in users if u.active and u.admin]\n"
+    source = source_of(
+        "def admins(users):",
+        "    return [u.name for u in users if u.active and u.admin]",
     )
     admins, evaluations = _measured(source, "admins")
     users = [
@@ -222,7 +231,11 @@ def test_d86a1f09():
     The evaluation is kept by the generator's frame, wherever it resumes,
     so its path is counted: a true, and the value sent, 5, true.
     The generator gives what it would unmeasured."""
-    source = 'def ask(a):\n    if a and (yield "asked"):\n        yield "yes"\n'
+    source = source_of(
+        "def ask(a):",
+        '    if a and (yield "asked"):',
+        '        yield "yes"',
+    )
     ask, evaluations = _measured(source, "ask")
     asking = ask(True)
     assert next(asking) == "asked"
@@ -250,12 +263,12 @@ def test_d86a1f18():
     }
 
 
-SMALL = (
-    "def small(order):\n"
-    "    match order.size:\n"
-    "        case 1 | 2:\n"
-    "            return True\n"
-    "    return False\n"
+SMALL = source_of(
+    "def small(order):",
+    "    match order.size:",
+    "        case 1 | 2:",
+    "            return True",
+    "    return False",
 )
 
 
@@ -275,14 +288,14 @@ def test_d86a1f19():
     }
 
 
-LABEL = (
-    "def label(order):\n"
-    "    match order.kind:\n"
-    '        case "gold":\n'
-    "            return 1\n"
-    '        case "silver" if order.big:\n'
-    "            return 2\n"
-    "    return 3\n"
+LABEL = source_of(
+    "def label(order):",
+    "    match order.kind:",
+    '        case "gold":',
+    "            return 1",
+    '        case "silver" if order.big:',
+    "            return 2",
+    "    return 3",
 )
 
 
@@ -309,7 +322,10 @@ def test_d86a1f1a():
     }
 
 
-LATE = "def late(orders):\n    return any(o.late for o in orders)\n"
+LATE = source_of(
+    "def late(orders):",
+    "    return any(o.late for o in orders)",
+)
 
 
 def test_d86a1f0a():
@@ -338,12 +354,12 @@ def test_d86a1f0b():
     any, which counts late orders.
     That any is not the builtin, so its call is no decision; only its own
     filter's paths are counted. It returns the module's own answer."""
-    source = (
-        "def any(answers):\n"
-        "    return sum(1 for answer in answers if answer)\n"
-        "\n"
-        "def late(orders):\n"
-        "    return any(o.late for o in orders)\n"
+    source = source_of(
+        "def any(answers):",
+        "    return sum(1 for answer in answers if answer)",
+        "",
+        "def late(orders):",
+        "    return any(o.late for o in orders)",
     )
     late, evaluations = _measured(source, "late")
     assert late([SimpleNamespace(late=True), SimpleNamespace(late=True)]) == 2
@@ -356,15 +372,15 @@ def test_d86a1f0c():
     fee's entry is reached on each call, by its def's decision, and each
     other statement each time it runs, by its name, an arm's too. The early
     return skips the statements after it."""
-    source = (
-        "def fee(rates, member):\n"
-        '    """The fee."""\n'
-        "    if not rates:\n"
-        "        return 0\n"
-        "    total = 100\n"
-        "    if member:\n"
-        "        total -= 5\n"
-        "    return total\n"
+    source = source_of(
+        "def fee(rates, member):",
+        '    """The fee."""',
+        "    if not rates:",
+        "        return 0",
+        "    total = 100",
+        "    if member:",
+        "        total -= 5",
+        "    return total",
     )
     fee, evaluations = _measured(source, "fee")
     assert [fee([], True), fee([1], True), fee([1], False)] == [0, 95, 100]
@@ -390,19 +406,19 @@ def test_d86a1f0d():
     by its own frame, completes with the value attempt gives, so its path
     is, as is the conditional expression testing it. The if in check is
     counted both ways."""
-    source = (
-        "def check(n):\n"
-        "    if n == 0:\n"
-        "        raise ValueError(n)\n"
-        "    return True\n"
-        "def attempt(call):\n"
-        "    try:\n"
-        "        return call()\n"
-        "    except ValueError:\n"
-        "        return False\n"
-        "def depth(n):\n"
+    source = source_of(
+        "def check(n):",
+        "    if n == 0:",
+        "        raise ValueError(n)",
+        "    return True",
+        "def attempt(call):",
+        "    try:",
+        "        return call()",
+        "    except ValueError:",
+        "        return False",
+        "def depth(n):",
         "    return True if check(n) and attempt(lambda: depth(n - 1))"
-        " else False\n"
+        " else False",
     )
     depth, evaluations = _measured(source, "depth")
     assert depth(1) is False
@@ -417,8 +433,11 @@ def test_d86a1f0e():
     """Example: describe, a function whose body is its docstring alone,
     called once, and stub, whose body is ... alone.
     Each call is counted at the function's entry."""
-    source = (
-        'def describe():\n    """Describes nothing."""\ndef stub():\n    ...\n'
+    source = source_of(
+        "def describe():",
+        '    """Describes nothing."""',
+        "def stub():",
+        "    ...",
     )
     describe, evaluations = _measured(source, "describe")
     describe()
@@ -435,8 +454,9 @@ def test_d86a1f0f():
     The and that is the outer conditional expression's whole predicate is
     a decision of its own, as is the conditional expression in its else
     arm, each as the manifest names it."""
-    source = (
-        "def pick(a, b, c):\n    return 1 if a and b else (2 if c else 3)\n"
+    source = source_of(
+        "def pick(a, b, c):",
+        "    return 1 if a and b else (2 if c else 3)",
     )
     pick, evaluations = _measured(source, "pick")
     assert [pick(True, True, False), pick(False, True, True)] == [1, 2]
@@ -452,9 +472,7 @@ def test_d86a1f10():
     and b true
     b, the last operand, is written, its truth tested by no branch, so it
     is no leaf: the and's path is a's alone."""
-    source = (
-        "FLAG = None\n\ndef flag(a, b):\n    global FLAG\n    FLAG = a and b\n"
-    )
+    source = GLOBAL_FLAG_OPENING + source_of("    FLAG = a and b")
     flag, evaluations = _measured(source, "flag")
     flag(True, "yes")
     assert _rebuilt(evaluations).decision_paths == {
@@ -468,11 +486,11 @@ def test_d86a1f15():
     An and/or's last operand, inside an f-string or a write, is no leaf,
     its truth tested by no branch; a chained comparison whose value is an
     and/or's operand is counted once, by that and/or's test of it."""
-    source = (
-        "def run(a, b, t):\n"
-        '    t += len(f"{a or b}")\n'
-        "    t += (0 < t < 3) or b\n"
-        "    return t\n"
+    source = source_of(
+        "def run(a, b, t):",
+        '    t += len(f"{a or b}")',
+        "    t += (0 < t < 3) or b",
+        "    return t",
     )
     run, evaluations = _measured(source, "run")
     assert [run(False, True, 0), run(True, False, 1)] == [5, 5]
@@ -516,13 +534,13 @@ def test_d86a1f16():
     }
 
 
-MEMBER = (
-    "def member(member, vip):\n"
-    "    ok = member and vip\n"
-    "    return probe(ok)\n"
-    "\n"
-    "def fee(total):\n"
-    "    return probe(total)\n"
+MEMBER = source_of(
+    "def member(member, vip):",
+    "    ok = member and vip",
+    "    return probe(ok)",
+    "",
+    "def fee(total):",
+    "    return probe(total)",
 )
 
 
@@ -683,7 +701,7 @@ def test_d86a1f13():
     again. Only measured code has its events on, so an event from code
     never measured is refused loudly, as no run can send one."""
     module, functions, evaluations = _codes(MEMBER)
-    unmeasured = compile("RATE = 3\n", "k.py", "exec")
+    unmeasured = compile(source_of("RATE = 3"), "k.py", "exec")
     member_started, _ = _inside(
         module,
         "member",
@@ -709,9 +727,11 @@ def test_d86a1f17():
     though CPython gives its frame a finished call's frame id, they never
     join a way left under way there."""
     _, functions, evaluations = _codes(
-        "def span(parts):\n"
-        '    """parts as a tuple, each None as -1."""\n'
-        "    return tuple(-1 if part is None else part for part in parts)\n"
+        source_of(
+            "def span(parts):",
+            '    """parts as a tuple, each None as -1."""',
+            "    return tuple(-1 if part is None else part for part in parts)",
+        )
     )
     [genexpr] = [
         const
@@ -724,54 +744,84 @@ def test_d86a1f17():
 # The statements a finally holds in each of FINALLY_HOLDERS, each deciding
 # on a and b.
 CLOSINGS = {
-    "if": "if a:\n    t = 1\n",
-    "if else": "if a:\n    t = 1\nelse:\n    t = 2\n",
-    "ternary": "t = 1 if a else 2\n",
-    "and": "t = a and b\n",
-    "or in an if": "if a or b:\n    t = 1\n",
-    "not": "if not a:\n    t = 1\n",
-    "chained comparison tested": "if 0 < a < 2:\n    t = 1\n",
-    "chained comparison as a value": "t = (0 < a < 2) or b\n",
-    "match": "match a:\n    case True:\n        t = 1\n",
-    "match with a wildcard": (
-        "match a:\n    case True:\n        t = 1\n    case _:\n        t = 2\n"
+    "if": source_of(
+        "if a:",
+        "    t = 1",
     ),
-    "any": "t = any(x for x in (a, b))\n",
+    "if else": source_of(
+        "if a:",
+        "    t = 1",
+        "else:",
+        "    t = 2",
+    ),
+    "ternary": source_of("t = 1 if a else 2"),
+    "and": source_of("t = a and b"),
+    "or in an if": source_of(
+        "if a or b:",
+        "    t = 1",
+    ),
+    "not": source_of(
+        "if not a:",
+        "    t = 1",
+    ),
+    "chained comparison tested": source_of(
+        "if 0 < a < 2:",
+        "    t = 1",
+    ),
+    "chained comparison as a value": source_of("t = (0 < a < 2) or b"),
+    "match": source_of(
+        "match a:",
+        "    case True:",
+        "        t = 1",
+    ),
+    "match with a wildcard": source_of(
+        "match a:",
+        "    case True:",
+        "        t = 1",
+        "    case _:",
+        "        t = 2",
+    ),
+    "any": source_of("t = any(x for x in (a, b))"),
 }
 
 # Functions run(a, b, way) whose try goes on when way is 0, returns when 1
 # and raises Stop when 2, its finally's statement filled in at <closing>:
 # alone; beside a handler, which catches the raise; and inside an outer try
 # whose handler does.
-WAY_TRY = (
-    "    try:\n"
-    "        if way == 1:\n"
-    "            return 1\n"
-    "        if way == 2:\n"
-    "            raise Stop\n"
+WAY_TRY = source_of(
+    "    try:",
+    "        if way == 1:",
+    "            return 1",
+    "        if way == 2:",
+    "            raise Stop",
 )
 FINALLY_HOLDERS = {
-    "finally": WAY_TRY + "    finally:\n<closing>    return 2\n",
+    "finally": WAY_TRY
+    + source_of("    finally:")
+    + "<closing>"
+    + source_of("    return 2"),
     "handler and finally": WAY_TRY
-    + (
-        "    except Stop:\n"
-        "        way = 3\n"
-        "    finally:\n"
-        "<closing>"
-        "    return 2\n"
-    ),
-    "finally in a try": (
-        "    try:\n"
-        "        try:\n"
-        "            if way == 1:\n"
-        "                return 1\n"
-        "            if way == 2:\n"
-        "                raise Stop\n"
-        "        finally:\n"
-        "<deep closing>"
-        "    except Stop:\n"
-        "        return 3\n"
-        "    return 2\n"
+    + source_of(
+        "    except Stop:",
+        "        way = 3",
+        "    finally:",
+    )
+    + "<closing>"
+    + source_of("    return 2"),
+    "finally in a try": source_of(
+        "    try:",
+        "        try:",
+        "            if way == 1:",
+        "                return 1",
+        "            if way == 2:",
+        "                raise Stop",
+        "        finally:",
+    )
+    + "<deep closing>"
+    + source_of(
+        "    except Stop:",
+        "        return 3",
+        "    return 2",
     ),
 }
 
@@ -810,7 +860,14 @@ def test_d86a1f20(holder, closing):
     filled = filled.replace(
         "<deep closing>", textwrap.indent(closing, " " * 12)
     )
-    source = "class Stop(Exception):\n    pass\ndef run(a, b, way):\n" + filled
+    source = (
+        source_of(
+            "class Stop(Exception):",
+            "    pass",
+            "def run(a, b, way):",
+        )
+        + filled
+    )
     assert _counted(monitor.instrument, source) == _counted(
         rewrite.instrument, source
     )
@@ -819,7 +876,7 @@ def test_d86a1f20(holder, closing):
 def test_d86a1f23():
     """Example: a module of one assignment, compiled as src/orders.py.
     Its code is named by its file's path, as a traceback shows it."""
-    tree = ast.parse("TAX = 20\n")
+    tree = ast.parse(source_of("TAX = 20"))
     assert monitor.compiled(tree, "src/orders.py").co_filename == (
         "src/orders.py"
     )

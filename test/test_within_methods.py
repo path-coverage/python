@@ -44,13 +44,13 @@ def test_d3c9a12a():
     TAX is on line 6.
     A line's scope is the innermost class holding it, from its class line
     on; a line in none is in file."""
-    source = (
-        "class Shop:\n"
-        "    RATE = 2\n"
-        "    class Box:\n"
-        "        SIZE = 1 if FAST else 2\n"
-        "    LIMIT = 3\n"
-        "TAX = 1\n"
+    source = source_of(
+        "class Shop:",
+        "    RATE = 2",
+        "    class Box:",
+        "        SIZE = 1 if FAST else 2",
+        "    LIMIT = 3",
+        "TAX = 1",
     )
     scope = within_methods.scopes(File.whole("k.py", source))
     assert [scope(line) for line in range(1, 7)] == [
@@ -82,15 +82,15 @@ def _never_run_flow(source):
 
 # save, an if on dry_run whose arm returns, a for loop, an if on not
 # dry_run, a return.
-SAVE = (
-    "def save(records, dry_run, db):\n"
-    "    if dry_run:\n"
-    "        return 0\n"
-    "    for record in records:\n"
-    "        db.append(record)\n"
-    "    if not dry_run:\n"
-    "        db.append('done')\n"
-    "    return len(db)\n"
+SAVE = source_of(
+    "def save(records, dry_run, db):",
+    "    if dry_run:",
+    "        return 0",
+    "    for record in records:",
+    "        db.append(record)",
+    "    if not dry_run:",
+    "        db.append('done')",
+    "    return len(db)",
 )
 
 
@@ -220,7 +220,11 @@ def test_d3c9a102():
     The write is no row. The return is a row that has no decision, and its
     taken is 1 when reached. Without reached, its taken is None, not
     known."""
-    source = "def ship(order):\n    box = order.pack()\n    return box\n"
+    source = source_of(
+        "def ship(order):",
+        "    box = order.pack()",
+        "    return box",
+    )
     rows = [
         [
             row["taken"]
@@ -279,11 +283,11 @@ def test_d3c9a105():
     the flow's tree lists the if first. The machine steps in that order
     too, so a taken way matches its possible path, and each gap lists its
     steps as a call would take them."""
-    source = (
-        "def half(age, price):\n"
-        "    if age < 16 or age >= 65:\n"
-        "        price //= 2\n"
-        "    return price\n"
+    source = source_of(
+        "def half(age, price):",
+        "    if age < 16 or age >= 65:",
+        "        price //= 2",
+        "    return price",
     )
     file = File.whole("k.py", source)
     taken = (("k.py:2:16", (True, None)), ("k.py:2:4", (True,)), ("k.py:4:4",))
@@ -316,8 +320,11 @@ def test_d3c9a105():
 
 
 # A small function beside one with 2**40 ways: forty ternaries in a row.
-HUGE = "def ok(a):\n    return 1 if a else 0\ndef huge(c):\n" + "".join(
-    f"    v{i} = 1 if c[{i}] else 0\n" for i in range(40)
+HUGE = source_of(
+    "def ok(a):",
+    "    return 1 if a else 0",
+    "def huge(c):",
+    *(f"    v{i} = 1 if c[{i}] else 0" for i in range(40)),
 )
 
 
@@ -344,7 +351,13 @@ def test_d3c9a120():
     # path: impossible 0 items, called once with BACKOFFS empty.
     The call takes the 0 items way the comment declared impossible, so
     the flow lists that way as an impossible way taken."""
-    source = "BACKOFFS = ()\ndef retry(call):\n" + BACKOFFS_LOOP
+    source = (
+        source_of(
+            "BACKOFFS = ()",
+            "def retry(call):",
+        )
+        + BACKOFFS_LOOP
+    )
     file = File.whole("k.py", source)
     taken = (("k.py:3:4", ("0 items",)), ("k.py:5:4",))
     counted = ({"k.py:2:0": untested(1)}, {"k.py:2:0": {taken: untested(1)}})
@@ -410,7 +423,9 @@ def test_d3c9a124():
     A top flow's ways are counted as a function's are: the and runs in
     the generator's frame, so adds no way; READY's ways are its any's 5,
     0 items, 1 or 2+ giving true or false."""
-    flow = _never_run_flow("READY = any(o.paid and o.packed for o in ORDERS)\n")
+    flow = _never_run_flow(
+        source_of("READY = any(o.paid and o.packed for o in ORDERS)")
+    )
     assert flow["ways"] == 5
 
 
@@ -420,7 +435,9 @@ def test_d3c9a125():
     A filter whose test is a decision decides on it: the filter keeps the
     item on the and's 1 path giving true, drops it on its 2 giving false,
     so PAID's ways are 3."""
-    flow = _never_run_flow("PAID = [o for o in ORDERS if o.paid and o.sent]\n")
+    flow = _never_run_flow(
+        source_of("PAID = [o for o in ORDERS if o.paid and o.sent]")
+    )
     assert flow["ways"] == 3
 
 
@@ -430,7 +447,7 @@ def test_d3c9a127():
     run.
     A top flow counts no loop as a fork: the filter's 2 ways times the
     conditional expression's 2, so RATE's ways are 4."""
-    flow = _never_run_flow("RATE = 1 if [y for y in YS if y] else 2\n")
+    flow = _never_run_flow(source_of("RATE = 1 if [y for y in YS if y] else 2"))
     assert flow["ways"] == 4
 
 
@@ -439,7 +456,7 @@ def test_d3c9a128():
     ORDERS filtered on o.paid; never run.
     A filter decides on its test, keeping the item or dropping it, so
     PAID's ways are 2."""
-    flow = _never_run_flow("PAID = [o for o in ORDERS if o.paid]\n")
+    flow = _never_run_flow(source_of("PAID = [o for o in ORDERS if o.paid]"))
     assert flow["ways"] == 2
 
 
@@ -466,5 +483,7 @@ def test_d3c9a126():
     A top flow's decisions inside another are decided by it, not after
     it: the or's 2 true paths each take the inner one's 2, its false path
     the else, so FEE's ways are 5, not 3 times 2 times 2."""
-    flow = _never_run_flow("FEE = (5 if VIP else 10) if PAID or FREE else 0\n")
+    flow = _never_run_flow(
+        source_of("FEE = (5 if VIP else 10) if PAID or FREE else 0")
+    )
     assert (flow["ways"], len(flow["rows"])) == (5, 3)

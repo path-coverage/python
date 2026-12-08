@@ -2,6 +2,7 @@ import pytest
 
 from path_coverage import monitor, rewrite
 from measured_runs import measured_run
+from sources import source_of
 
 # The patterns of the last case of run(n)'s match, after a case 0: value,
 # sequence, mapping and class patterns, or-patterns of them, alone, nested
@@ -42,33 +43,33 @@ PATTERNS = {
 # round the loop when it fails; in a function, after a case 0, it jumps
 # when its test fails.
 HOLDERS = {
-    "in a function after a case 0": (
-        "    match n:\n"
-        "        case 0:\n"
-        "            return 0\n"
-        "        case {case}:\n"
-        "            return 1\n"
+    "in a function after a case 0": source_of(
+        "    match n:",
+        "        case 0:",
+        "            return 0",
+        "        case {case}:",
+        "            return 1",
     ),
-    "ending a for's body after a case 0": (
-        "    for m in [n]:\n"
-        "        match m:\n"
-        "            case 0:\n"
-        "                return 0\n"
-        "            case {case}:\n"
-        "                return 1\n"
+    "ending a for's body after a case 0": source_of(
+        "    for m in [n]:",
+        "        match m:",
+        "            case 0:",
+        "                return 0",
+        "            case {case}:",
+        "                return 1",
     ),
-    "the only case ending a for's body": (
-        "    for m in [n]:\n"
-        "        match m:\n"
-        "            case {case}:\n"
-        "                return 1\n"
+    "the only case ending a for's body": source_of(
+        "    for m in [n]:",
+        "        match m:",
+        "            case {case}:",
+        "                return 1",
     ),
-    "the only case ending a while's body": (
-        "    ms = [n]\n"
-        "    while ms:\n"
-        "        match ms.pop():\n"
-        "            case {case}:\n"
-        "                return 1\n"
+    "the only case ending a while's body": source_of(
+        "    ms = [n]",
+        "    while ms:",
+        "        match ms.pop():",
+        "            case {case}:",
+        "                return 1",
     ),
 }
 
@@ -121,7 +122,11 @@ def test_3f8b1d01(holder, pattern):
     rewrite mode does, for each kind of pattern in each holder. Its
     pattern's tests may jump when it fails or when it passes, so where it
     goes when it fails is found by where each test's two ways lead."""
-    source = "def run(n):\n" + holder.format(case=pattern) + "    return 9\n"
+    source = (
+        source_of("def run(n):")
+        + holder.format(case=pattern)
+        + source_of("    return 9")
+    )
     assert _counted(monitor.instrument, source) == _counted(
         rewrite.instrument, source
     )

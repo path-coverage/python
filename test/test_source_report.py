@@ -1,9 +1,13 @@
 from path_coverage import decision_paths, manifest, source_report
 from path_coverage.source_file import File
 from schema_urls import SOURCE_SCHEMA
+from sources import source_of
 from tallies import untested
 
-KATA = "def kata(id):\n    while ok(id) and new(id): break\n"
+KATA = source_of(
+    "def kata(id):",
+    "    while ok(id) and new(id): break",
+)
 
 PATHS = [
     {"path": [True, True], "tests": untested(1)},
@@ -136,12 +140,12 @@ def test_5e2a9171():
     """Example: ship, an if on paid with an else, its row's top if/else.
     The fold's first row, the decision's own, is labelled by its row's
     top, not its operator, if, each keyword coloured as one."""
-    source = (
-        "def ship(paid):\n"
-        "    if paid:\n"
-        "        return 1\n"
-        "    else:\n"
-        "        return 0\n"
+    source = source_of(
+        "def ship(paid):",
+        "    if paid:",
+        "        return 1",
+        "    else:",
+        "        return 0",
     )
     decisions = manifest.decisions(source, "k.py")
     paths = [
@@ -163,7 +167,11 @@ def test_5e2a9150():
     one space, coloured as the file colours it: its comment, which alone
     would leave its bracket unclosed, is still a comment."""
     labels = _labels(
-        "def ok(a, b, c):\n    return f(a,  # first\n             b) and c\n",
+        source_of(
+            "def ok(a, b, c):",
+            "    return f(a,  # first",
+            "             b) and c",
+        ),
         "operand",
     )
     assert labels[0] == {"text": "f(a,  # first b)", "tokens": [[6, 13, "c"]]}
@@ -174,7 +182,12 @@ def test_5e2a9160():
     Each number of the operand is coloured where the one line it reads as
     puts it."""
     labels = _labels(
-        "def ok(c):\n    return f(1,\n             2) and c\n", "operand"
+        source_of(
+            "def ok(c):",
+            "    return f(1,",
+            "             2) and c",
+        ),
+        "operand",
     )
     assert labels[0] == {
         "text": "f(1, 2)",
@@ -187,9 +200,11 @@ def test_5e2a9170():
     The else arm reads as one line, as an operand does, its numbers on
     both lines coloured, after its : coloured as an operator."""
     labels = _labels(
-        "def ok(a, c):\n"
-        "    return c if a else f(1,\n"
-        "                         2)\n",
+        source_of(
+            "def ok(a, c):",
+            "    return c if a else f(1,",
+            "                         2)",
+        ),
         "arm",
     )
     assert labels[1] == {

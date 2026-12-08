@@ -1,5 +1,5 @@
 from path_coverage import manifest, decision_paths, source_report
-from sources import SIZE_OF_N_OPENING
+from sources import SIZE_OF_N_OPENING, source_of
 from tallies import untested
 
 
@@ -9,8 +9,9 @@ def test_7d61a401():
     The guarded case is a condition nested in the match, its pattern then
     its guard, so its fold row is placed at its code, from its pattern to
     its guard's end, as every other row of a fold is."""
-    source = SIZE_OF_N_OPENING + (
-        '        case count if count > 10:\n            return "many"\n'
+    source = SIZE_OF_N_OPENING + source_of(
+        "        case count if count > 10:",
+        '            return "many"',
     )
     rows = _fold(source, "k.py:2:4", "match")
     [case] = [row for row in rows if row["kind"] == "subtree"]
@@ -23,8 +24,12 @@ def test_7d61a403():
     says where its else keyword is, line 4, columns 4 to 8, so hovering
     that else can open the fold, as hovering its if does. Its else arm
     returns, so it has a return row, placed at that return."""
-    source = (
-        "def pick(a):\n    if a:\n        a = 2\n    else:\n        return 2\n"
+    source = source_of(
+        "def pick(a):",
+        "    if a:",
+        "        a = 2",
+        "    else:",
+        "        return 2",
     )
     rows = _fold(source, "k.py:2:4", "if/else")
     [leaves] = [row for row in rows if row["kind"] == "leaves"]
@@ -41,17 +46,17 @@ def test_7d61a404():
     An elif is a decision of its own, so the if names no else; nor does an if
     whose else is followed by a comment, as its arm's code does not follow
     the keyword."""
-    source = (
-        "def size(a):\n"
-        "    if a > 9:\n"
-        "        return 2\n"
-        "    elif a > 1:\n"
-        "        return 1\n"
-        "def tidy(a):\n"
-        "    if a:\n"
-        "        return 1\n"
-        "    else:  # the rest\n"
-        "        return 2\n"
+    source = source_of(
+        "def size(a):",
+        "    if a > 9:",
+        "        return 2",
+        "    elif a > 1:",
+        "        return 1",
+        "def tidy(a):",
+        "    if a:",
+        "        return 1",
+        "    else:  # the rest",
+        "        return 2",
     )
     elses = [
         _fold(source, decision, "if")[0]["else"]
@@ -64,7 +69,10 @@ def test_7d61a405():
     """Example: 1 if a else (b or c), its else arm an or.
     Each row is placed at its code: the predicate, each arm, and the or's
     operands, under the else arm whose row stands for the or."""
-    source = "def pick(a, b, c):\n    while 1 if a else (b or c): break\n"
+    source = source_of(
+        "def pick(a, b, c):",
+        "    while 1 if a else (b or c): break",
+    )
     rows = _fold(source, "k.py:2:12", "ternary")
     placed = [
         (row["kind"], row["label"]["text"], row["at"]) for row in rows[1:]
@@ -82,7 +90,10 @@ def test_7d61a406():
     """Example: [u for u in users if u.active], its filter.
     The filter's arms, keep and drop, have no code, so are placed nowhere;
     its fold is its predicate, placed at its code."""
-    source = "def active(users):\n    return [u for u in users if u.active]\n"
+    source = source_of(
+        "def active(users):",
+        "    return [u for u in users if u.active]",
+    )
     rows = _fold(source, "k.py:2:29", "filter")
     assert [(row["kind"], row["at"]) for row in rows] == [
         ("decision", [2, 29, 2, 40]),
@@ -93,7 +104,12 @@ def test_7d61a406():
 def test_7d61a407():
     """Example: guard, an if with no else, returning early.
     An if with no else arm has no else keyword to name."""
-    source = "def guard(a):\n    if a:\n        return 0\n    return 1\n"
+    source = source_of(
+        "def guard(a):",
+        "    if a:",
+        "        return 0",
+        "    return 1",
+    )
     assert _fold(source, "k.py:2:4", "if")[0]["else"] is None
 
 

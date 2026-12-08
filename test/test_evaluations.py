@@ -18,7 +18,7 @@ from path_coverage.evaluations import (
     Unmatched,
 )
 from path_coverage.tally import NO_TEST, Tally
-from sources import DRAIN, DRAIN_LOOPS, KIND, SIZE, TOTAL
+from sources import DRAIN, DRAIN_LOOPS, KIND, SIZE, TOTAL, source_of
 from tallies import untested
 
 
@@ -50,9 +50,9 @@ def _ended(evaluations, *events):
     return evaluations
 
 
-TRAILS = (
-    "def is_new(trail_id, trails):\n"
-    "    while ok(trail_id) and new(trail_id): break\n"
+TRAILS = source_of(
+    "def is_new(trail_id, trails):",
+    "    while ok(trail_id) and new(trail_id): break",
 )
 
 
@@ -117,7 +117,11 @@ def test_3c9e5104():
     The last operand's outcome, from its call, completes the evaluation
     its branch began."""
     shape = _shape(
-        "def f(member, vip):\n    while member and vip: break\n", "k.py:2:17"
+        source_of(
+            "def f(member, vip):",
+            "    while member and vip: break",
+        ),
+        "k.py:2:17",
     )
     ran = _run(
         Evaluations(),
@@ -193,7 +197,10 @@ def test_3c9e5108():
     }
 
 
-LATE = "def any_late(orders):\n    return any(o.late for o in orders)\n"
+LATE = source_of(
+    "def any_late(orders):",
+    "    return any(o.late for o in orders)",
+)
 
 
 def test_3c9e5109():
@@ -409,15 +416,15 @@ def test_3c9e510d():
     }
 
 
-RESTOCK = (
-    "def restock(shelves):\n"
-    "    for shelf in shelves:\n"
-    "        for item in shelf:\n"
-    "            if item.low:\n"
-    "                break\n"
-    "        if shelf.full:\n"
-    "            shelf.tidy()\n"
-    "    return None\n"
+RESTOCK = source_of(
+    "def restock(shelves):",
+    "    for shelf in shelves:",
+    "        for item in shelf:",
+    "            if item.low:",
+    "                break",
+    "        if shelf.full:",
+    "            shelf.tidy()",
+    "    return None",
 )
 
 
@@ -466,12 +473,12 @@ def test_3c9e5115():
     }
 
 
-FIRST_LATE = (
-    "def first_late(orders):\n"
-    "    for order in orders:\n"
-    "        if order.late:\n"
-    "            return order\n"
-    "    return None\n"
+FIRST_LATE = source_of(
+    "def first_late(orders):",
+    "    for order in orders:",
+    "        if order.late:",
+    "            return order",
+    "    return None",
 )
 
 # Where each of FIRST_LATE's rows runs: the loops holding it, outermost
@@ -525,14 +532,14 @@ def test_3c9e510e():
     }
 
 
-AUDIT = (
-    "def audit(orders, refunds):\n"
-    "    for order in orders:\n"
-    "        if order.late:\n"
-    "            break\n"
-    "    for refund in refunds:\n"
-    "        if refund.big:\n"
-    "            return refund\n"
+AUDIT = source_of(
+    "def audit(orders, refunds):",
+    "    for order in orders:",
+    "        if order.late:",
+    "            break",
+    "    for refund in refunds:",
+    "        if refund.big:",
+    "            return refund",
 )
 
 
@@ -572,12 +579,12 @@ def test_3c9e5110():
     }
 
 
-SPANS = (
-    "def within(inner, outer):\n"
-    "    while outer[0] <= inner[0] and inner[1] <= outer[1]: break\n"
-    "\n"
-    "def span(parts):\n"
-    "    return tuple(-1 if part is None else part for part in parts)\n"
+SPANS = source_of(
+    "def within(inner, outer):",
+    "    while outer[0] <= inner[0] and inner[1] <= outer[1]: break",
+    "",
+    "def span(parts):",
+    "    return tuple(-1 if part is None else part for part in parts)",
 )
 
 

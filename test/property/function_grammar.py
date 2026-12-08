@@ -26,6 +26,8 @@ import random
 import re
 import textwrap
 
+from sources import source_of
+
 # The statements that leave the function.
 LEAVES = ["return t", "raise Stop"]
 
@@ -183,15 +185,15 @@ class FunctionGrammar:
             [*(f"p{index}" for index in range(self.leaves)), "mark"]
         )
         indented = textwrap.indent(body, "    ")
-        return (
-            "class Stop(Exception):\n"
-            "    pass\n"
-            "\n"
-            "\n"
-            f"def run({params}):\n"
-            "    t = 0\n"
-            f"{indented}\n"
-            "    return t\n"
+        return source_of(
+            "class Stop(Exception):",
+            "    pass",
+            "",
+            "",
+            f"def run({params}):",
+            "    t = 0",
+            indented,
+            "    return t",
         )
 
     def statement(self, kinds):

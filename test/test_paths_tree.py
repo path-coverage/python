@@ -2,7 +2,7 @@ from pathlib import Path
 
 from path_coverage import paths_tree, decision_paths
 from path_coverage.source_file import File
-from sources import SIZE
+from sources import SIZE, source_of
 
 TOP = (None, None, None, None, None)
 
@@ -22,7 +22,11 @@ def test_5be7c008():
     The and is a row in the if's one leaf, but only part of it, as the not
     is outside it, so what it gives the leaf is not known. It gives
     nothing, though it names the leaf that it is in."""
-    source = "def refund(a, b):\n    if not (a and b):\n        return 1\n"
+    source = source_of(
+        "def refund(a, b):",
+        "    if not (a and b):",
+        "        return 1",
+    )
     assert _places(source) == {
         "2:4": TOP,
         "2:14": ("2:4", None, [0, 1], 0, None),
@@ -39,13 +43,13 @@ def test_5be7c001():
     of the function has none of these. The and, the outer if's predicate,
     is a row in that if's one leaf, giving it true only where a and b
     are."""
-    source = (
-        "def pick(a, b):\n"
-        "    if a and b:\n"
-        "        if b:\n"
-        "            return 1\n"
-        "        else:\n"
-        "            return 2\n"
+    source = source_of(
+        "def pick(a, b):",
+        "    if a and b:",
+        "        if b:",
+        "            return 1",
+        "        else:",
+        "            return 2",
     )
     assert _places(source) == {
         "2:4": TOP,
@@ -61,12 +65,12 @@ def test_5be7c002():
     expression returned in its else.
     The pass is no row; the conditional expression runs in the else, on the
     if's false path."""
-    source = (
-        "def odd(a, b):\n"
-        "    if a:\n"
-        "        pass\n"
-        "    else:\n"
-        "        return 1 if b else 2\n"
+    source = source_of(
+        "def odd(a, b):",
+        "    if a:",
+        "        pass",
+        "    else:",
+        "        return 1 if b else 2",
     )
     assert _places(source) == {
         "2:4": TOP,
@@ -82,7 +86,10 @@ def test_5be7c003():
     The any is the whole of that leaf, so it also names what each of its
     own possible paths gives the leaf: its value, False with 0 items, else
     its last answer."""
-    source = "def kept(a, xs):\n    while a and any(x > 1 for x in xs): break\n"
+    source = source_of(
+        "def kept(a, xs):",
+        "    while a and any(x > 1 for x in xs): break",
+    )
     gives = [False, True, False, True, False]
     assert _places(source) == {
         "2:12": TOP,
@@ -99,9 +106,9 @@ def test_5be7c004():
     it a value not known on each of its paths, as neither arm's truthiness
     is noted.
     The any is in an arm, in no leaf, so gives nothing."""
-    source = (
-        "def each_if(a, b, xs):\n"
-        "    while a and (3 if b else any(x for x in xs)): break\n"
+    source = source_of(
+        "def each_if(a, b, xs):",
+        "    while a and (3 if b else any(x for x in xs)): break",
     )
     assert _places(source) == {
         "2:12": TOP,
@@ -115,9 +122,9 @@ def test_5be7c006():
     The inner conditional expression is a decision of its own, not part of
     the outer one's, so it is a row of its own, placed in the outer's else
     arm, on its false path."""
-    source = (
-        "def size(n, big):\n"
-        '    return "big" if big else ("some" if n > 1 else "none")\n'
+    source = source_of(
+        "def size(n, big):",
+        '    return "big" if big else ("some" if n > 1 else "none")',
     )
     assert _places(source) == {
         "2:17": TOP,
@@ -132,9 +139,9 @@ def test_5be7c007():
     expression's third. So it runs only on the paths that take the else
     arm and evaluate that leaf: where a and b were both false. It is the
     whole of its leaf, so gives the leaf its value."""
-    source = (
-        "def pick(a, b, xs):\n"
-        "    while 1 if a else (b or any(x for x in xs)): break\n"
+    source = source_of(
+        "def pick(a, b, xs):",
+        "    while 1 if a else (b or any(x for x in xs)): break",
     )
     assert _places(source) == {
         "2:12": TOP,

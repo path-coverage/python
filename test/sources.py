@@ -12,73 +12,73 @@ def source_of(*lines):
 
 # A match on a length: a literal case, an or-pattern, a guarded capture,
 # then a wildcard.
-SIZE = (
-    "def size(order):\n"
-    "    match len(order['items']):\n"
-    "        case 0:\n"
-    "            return 'empty'\n"
-    "        case 1 | 2:\n"
-    "            return 'small'\n"
-    "        case count if count > 10:\n"
-    "            return 'large'\n"
-    "        case _:\n"
-    "            return 'medium'\n"
+SIZE = source_of(
+    "def size(order):",
+    "    match len(order['items']):",
+    "        case 0:",
+    "            return 'empty'",
+    "        case 1 | 2:",
+    "            return 'small'",
+    "        case count if count > 10:",
+    "            return 'large'",
+    "        case _:",
+    "            return 'medium'",
 )
 
 # A match with no wildcard, its first case guarded, returning None when no
 # case is taken.
-KIND_OPENING = (
-    "def label(order):\n"
-    "    match order.kind:\n"
-    "        case 'gold' if order.big:\n"
-    "            return 1\n"
-    "        case 'silver':\n"
-    "            return 2\n"
+KIND_OPENING = source_of(
+    "def label(order):",
+    "    match order.kind:",
+    "        case 'gold' if order.big:",
+    "            return 1",
+    "        case 'silver':",
+    "            return 2",
 )
 
 # KIND_OPENING, then a return after its match.
-KIND = KIND_OPENING + "    return 3\n"
+KIND = KIND_OPENING + source_of("    return 3")
 
 # A match inside a for loop's body.
-FIRST_SMALL = (
-    "def first_small(orders):\n"
-    "    for order in orders:\n"
-    "        match order.size:\n"
-    "            case 1:\n"
-    "                return order\n"
-    "    return None\n"
+FIRST_SMALL = source_of(
+    "def first_small(orders):",
+    "    for order in orders:",
+    "        match order.size:",
+    "            case 1:",
+    "                return order",
+    "    return None",
 )
 
 # A match whose cases both raise, one inside an if on the same line,
 # which Python compiles to a copy of each raise.
-COPIED = (
-    "def run(p0, p1, t):\n"
-    "    match p0:\n"
-    "        case True:\n"
-    "            if p1: raise ValueError\n"
-    "        case 2 | _:\n"
-    "            raise ValueError\n"
-    "    return t\n"
+COPIED = source_of(
+    "def run(p0, p1, t):",
+    "    match p0:",
+    "        case True:",
+    "            if p1: raise ValueError",
+    "        case 2 | _:",
+    "            raise ValueError",
+    "    return t",
 )
 
 # A for over dicts whose body is an if adding the paid ones' amounts.
-TOTAL = (
-    "def total(orders):\n"
-    "    amount = 0\n"
-    "    for order in orders:\n"
-    "        if order['paid']:\n"
-    "            amount += order['amount']\n"
-    "    return amount\n"
+TOTAL = source_of(
+    "def total(orders):",
+    "    amount = 0",
+    "    for order in orders:",
+    "        if order['paid']:",
+    "            amount += order['amount']",
+    "    return amount",
 )
 
 # A while whose test is an and, its body an if.
-DRAIN = (
-    "def drain(queue, limit):\n"
-    "    taken = 0\n"
-    "    while queue and taken < limit:\n"
-    "        if queue.pop():\n"
-    "            taken += 1\n"
-    "    return taken\n"
+DRAIN = source_of(
+    "def drain(queue, limit):",
+    "    taken = 0",
+    "    while queue and taken < limit:",
+    "        if queue.pop():",
+    "            taken += 1",
+    "    return taken",
 )
 # DRAIN's loops, {row's name: the names of the loops holding it}: the
 # while's body is held by it; its test, first run before any pass, is not.
@@ -90,114 +90,151 @@ DRAIN_LOOPS = {
 }
 
 # size, a match on n whose first case, 0, returns 'none'.
-SIZE_OF_N_OPENING = (
-    "def size(n):\n    match n:\n        case 0:\n            return 'none'\n"
+SIZE_OF_N_OPENING = source_of(
+    "def size(n):",
+    "    match n:",
+    "        case 0:",
+    "            return 'none'",
 )
 
 # paid, an and, as the function a cover keeps, then a blank line.
-PAID_OPENING = (
-    "def paid(order):\n    return order.paid and not order.refunded\n\n"
+PAID_OPENING = source_of(
+    "def paid(order):",
+    "    return order.paid and not order.refunded",
+    "",
 )
 
 # PAID_OPENING, then first_paid, a for calling paid in its if.
-FIRST_PAID_OPENING = PAID_OPENING + (
-    "def first_paid(orders):\n"
-    "    for order in orders:\n"
-    "        if paid(order):\n"
-    "            return order\n"
+FIRST_PAID_OPENING = PAID_OPENING + source_of(
+    "def first_paid(orders):",
+    "    for order in orders:",
+    "        if paid(order):",
+    "            return order",
 )
 
 # fee, an if whose predicate is an and, its arm returning 5.
-FEE_OPENING = (
-    "def fee(order):\n    if order.big and order.new:\n        return 5\n"
+FEE_OPENING = source_of(
+    "def fee(order):",
+    "    if order.big and order.new:",
+    "        return 5",
 )
 
 # FEE_OPENING, then an else returning 7.
-FEE_ELSE = FEE_OPENING + ("    else:\n        return 7\n")
+FEE_ELSE = FEE_OPENING + source_of(
+    "    else:",
+    "        return 7",
+)
 
 # total_of, an if on pickup whose arm lowers total and returns it.
-TOTAL_OF_OPENING = (
-    "def total_of(order, total):\n"
-    "    if order.pickup:\n"
-    "        total -= 2\n"
-    "        return total\n"
+TOTAL_OF_OPENING = source_of(
+    "def total_of(order, total):",
+    "    if order.pickup:",
+    "        total -= 2",
+    "        return total",
 )
 
 # save, an if on dry_run whose arm returns, then an if on not dry_run, so
 # a path taking dry_run both ways is impossible.
-SAVE = (
-    "def save(record, dry_run, db, audit):\n"
-    "    if dry_run:\n"
-    "        print('would save', record)\n"
-    "        return None\n"
-    "    db.append(record)\n"
-    "    if not dry_run:\n"
-    "        audit.append(record)\n"
-    "    return len(db)\n"
+SAVE = source_of(
+    "def save(record, dry_run, db, audit):",
+    "    if dry_run:",
+    "        print('would save', record)",
+    "        return None",
+    "    db.append(record)",
+    "    if not dry_run:",
+    "        audit.append(record)",
+    "    return len(db)",
 )
 
 # ship's if logging order's id when log is verbose.
-SHIP_LOGGING = "    if log.verbose:\n        log.lines.append(order['id'])\n"
+SHIP_LOGGING = source_of(
+    "    if log.verbose:",
+    "        log.lines.append(order['id'])",
+)
 
 # SHIP_LOGGING after # path: disable and the reason it is not analysed.
 SHIP_LOGGING_DISABLED = (
-    "    # path: disable\n    # reason: logging is not under test\n"
-) + SHIP_LOGGING
+    source_of(
+        "    # path: disable",
+        "    # reason: logging is not under test",
+    )
+    + SHIP_LOGGING
+)
 
 # ship, an if on express, then SHIP_LOGGING between # path: disable and
 # # path: enable, then a return.
 SHIP_EXPRESS = (
-    "def ship(order, log):\n"
-    "    if order['express']:\n"
-    "        order['days'] = 1\n"
+    source_of(
+        "def ship(order, log):",
+        "    if order['express']:",
+        "        order['days'] = 1",
+    )
     + SHIP_LOGGING_DISABLED
-    + "    # path: enable\n"
-    "    return order\n"
+    + source_of(
+        "    # path: enable",
+        "    return order",
+    )
 )
 
 # ship, an assert whose test is an or and whose message is a conditional
 # expression, then an if on order.rush whose arm returns, then a return.
-SHIP_ASSERTED = (
-    "def ship(order, strict):\n"
-    "    assert order.paid or not strict, 'late' if order.rush else 'unpaid'\n"
-    "    if order.rush:\n"
-    "        return 'courier'\n"
-    "    return 'post'\n"
+SHIP_ASSERTED = source_of(
+    "def ship(order, strict):",
+    "    assert order.paid or not strict, 'late' if order.rush else 'unpaid'",
+    "    if order.rush:",
+    "        return 'courier'",
+    "    return 'post'",
 )
 
 # A ternary at the top, ship's while on an and, and a ternary in class Shop.
-SHOP = (
-    "RATE = 2 if FAST else 1\n"
-    "def ship(order):\n"
-    "    while order.paid and order.packed: break\n"
-    "class Shop:\n"
-    "    SIZE = 3 if BIG else 1\n"
+SHOP = source_of(
+    "RATE = 2 if FAST else 1",
+    "def ship(order):",
+    "    while order.paid and order.packed: break",
+    "class Shop:",
+    "    SIZE = 3 if BIG else 1",
 )
 
 # retry's for loop over BACKOFFS, its line declaring 0 items impossible,
 # then its return; a test puts its BACKOFFS and def line before it.
-BACKOFFS_LOOP = (
-    "    for backoff in BACKOFFS:  # path: impossible 0 items\n"
-    "        call(backoff)\n"
-    "    return call\n"
+BACKOFFS_LOOP = source_of(
+    "    for backoff in BACKOFFS:  # path: impossible 0 items",
+    "        call(backoff)",
+    "    return call",
 )
 
 # restock, a for loop whose body breaks on a sold-out item, else reorders
 # a low one, then a return: 3 paths, as a break ends its pass.
-RESTOCK = (
-    "def restock(items, low):\n"
-    "    for item in items:\n"
-    "        if item.sold_out:\n"
-    "            break\n"
-    "        if item.count < low:\n"
-    "            item.reorder()\n"
-    "    return items\n"
+RESTOCK = source_of(
+    "def restock(items, low):",
+    "    for item in items:",
+    "        if item.sold_out:",
+    "            break",
+    "        if item.count < low:",
+    "            item.reorder()",
+    "    return items",
 )
 
 # ship, whose default rate is a ternary the module's code evaluates as it
 # runs the def, then a ternary in its body that a call of ship evaluates.
-SHIP_RATE_DEFAULT = (
-    "FAST = True\n"
-    "def ship(fast, rate=2 if FAST else 1):\n"
-    "    return rate if fast else 0\n"
+SHIP_RATE_DEFAULT = source_of(
+    "FAST = True",
+    "def ship(fast, rate=2 if FAST else 1):",
+    "    return rate if fast else 0",
+)
+
+# f, an if whose predicate is a conditional expression, its arm
+# returning 1.
+TERNARY_IF_OPENING = source_of(
+    "def f(a, b):",
+    "    if a if b else True:",
+    "        return 1",
+)
+
+# FLAG, a global that flag declares as its first statement.
+GLOBAL_FLAG_OPENING = source_of(
+    "FLAG = None",
+    "",
+    "def flag(a, b):",
+    "    global FLAG",
 )

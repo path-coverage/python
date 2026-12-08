@@ -31,13 +31,13 @@ EMPTY_TEXT_RAISED = (("k.py:3:8", (True,)), ("k.py:4:12",))
 def _caught_os_error(head, *body):
     """Source of the def head whose try runs body, its lines, its handler
     of OSError returning 0, then a return of 2."""
-    return (
-        f"{head}\n"
-        "    try:\n"
-        + "".join(f"        {line}\n" for line in body)
-        + "    except OSError:\n"
-        "        return 0\n"
-        "    return 2\n"
+    return source_of(
+        head,
+        "    try:",
+        *(f"        {line}" for line in body),
+        "    except OSError:",
+        "        return 0",
+        "    return 2",
     )
 
 
@@ -45,16 +45,16 @@ def _raised_through(head, *clause):
     """Source of the def head whose try holds a try raising KeyError when
     strict, then clause, the inner try's own clause, as its lines; the
     outer try's handler of KeyError returns 0, else 1 is returned."""
-    return (
-        f"{head}\n"
-        "    try:\n"
-        "        try:\n"
-        "            if strict:\n"
-        "                raise KeyError('k')\n"
-        + "".join(f"        {line}\n" for line in clause)
-        + "    except KeyError:\n"
-        "        return 0\n"
-        "    return 1\n"
+    return source_of(
+        head,
+        "    try:",
+        "        try:",
+        "            if strict:",
+        "                raise KeyError('k')",
+        *(f"        {line}" for line in clause),
+        "    except KeyError:",
+        "        return 0",
+        "    return 1",
     )
 
 
@@ -70,11 +70,11 @@ def test_5b1f3c01():
     Python does: the return in the if's arm ends the method, after the
     conditional expression in its value, so no path goes on to the last
     return. Each path is its steps, as Evaluations.ways has a way."""
-    source = (
-        "def label(token, upper):\n"
-        "    if token.keyword:\n"
-        "        return 'k' if upper else 'kw'\n"
-        "    return 'name'\n"
+    source = source_of(
+        "def label(token, upper):",
+        "    if token.keyword:",
+        "        return 'k' if upper else 'kw'",
+        "    return 'name'",
     )
     assert _paths(source) == {
         "k.py:1:0": [
@@ -92,12 +92,12 @@ def test_5b1f3c02():
     decided first, so steps before the if, and the if then takes only the
     arm its value gives: true for the or's first two paths, false for its
     last."""
-    source = (
-        "def fare(age, peak):\n"
-        "    price = 1200 if peak else 800\n"
-        "    if age < 16 or age >= 65:\n"
-        "        return price // 2\n"
-        "    return price\n"
+    source = source_of(
+        "def fare(age, peak):",
+        "    price = 1200 if peak else 800",
+        "    if age < 16 or age >= 65:",
+        "        return price // 2",
+        "    return price",
     )
     ways = [
         (
@@ -124,17 +124,17 @@ def test_5b1f3c03():
     that no try in the method catches ends the method, as the handler's own
     is outside the try's body. int's call can raise too, so the handler
     can run in its place."""
-    source = (
-        "def parse(text, strict):\n"
-        "    try:\n"
-        "        if not text:\n"
-        "            raise ValueError('empty')\n"
-        "        value = int(text)\n"
-        "    except ValueError:\n"
-        "        if strict:\n"
-        "            raise\n"
-        "        value = 0\n"
-        "    return value\n"
+    source = source_of(
+        "def parse(text, strict):",
+        "    try:",
+        "        if not text:",
+        "            raise ValueError('empty')",
+        "        value = int(text)",
+        "    except ValueError:",
+        "        if strict:",
+        "            raise",
+        "        value = 0",
+        "    return value",
     )
     assert _paths(source) == {
         "k.py:1:0": [
@@ -158,18 +158,18 @@ def test_5b1f3c04():
     subscript can raise too, so either handler can run. Either runs in the
     if's place, as it steps once decided, and after the return's row, as it
     steps before its value runs; the if on strict, a name, cannot raise."""
-    source = (
-        "def find(stock, sku, strict):\n"
-        "    try:\n"
-        "        if sku not in stock:\n"
-        "            raise KeyError(sku)\n"
-        "        if strict:\n"
-        "            raise ShopError(sku)\n"
-        "        return stock[sku]\n"
-        "    except ValueError:\n"
-        "        return -1\n"
-        "    except LookupError:\n"
-        "        return 0\n"
+    source = source_of(
+        "def find(stock, sku, strict):",
+        "    try:",
+        "        if sku not in stock:",
+        "            raise KeyError(sku)",
+        "        if strict:",
+        "            raise ShopError(sku)",
+        "        return stock[sku]",
+        "    except ValueError:",
+        "        return -1",
+        "    except LookupError:",
+        "        return 0",
     )
     assert _paths(source) == {
         "k.py:1:0": [
@@ -199,11 +199,14 @@ def _strict_try(head, raised, handlers):
     strict, else returns 1, then handlers: for which handler a raise
     reaches."""
     return (
-        f"{head}\n"
-        "    try:\n"
-        "        if strict:\n"
-        f"            {raised}\n"
-        "        return 1\n" + handlers
+        source_of(
+            head,
+            "    try:",
+            "        if strict:",
+            f"            {raised}",
+            "        return 1",
+        )
+        + handlers
     )
 
 
@@ -225,7 +228,7 @@ def test_5b1f3c05():
     source = _strict_try(
         "def load(path, strict):",
         "raise ShopError(path)",
-        "    except:\n        return 0\n",
+        source_of("    except:", "        return 0"),
     )
     assert _paths(source) == _strict_try_paths(("k.py:7:8",))
 
@@ -235,7 +238,9 @@ def test_5b1f3c06():
     its handler of ValueError or LookupError, returning.
     A handler of a tuple of classes catches a raise any one of them
     catches: KeyError is a LookupError."""
-    handlers = "    except (ValueError, LookupError):\n        return 0\n"
+    handlers = source_of(
+        "    except (ValueError, LookupError):", "        return 0"
+    )
     source = _strict_try(
         "def price(order, strict):", "raise KeyError(order)", handlers
     )
@@ -248,18 +253,18 @@ def test_5b1f3c07():
     a return.
     A try's else runs after its body, only when the body raised nothing;
     the subscript can raise, so the handler can run in its place."""
-    source = (
-        "def stock(shelf, sku, strict):\n"
-        "    try:\n"
-        "        if strict:\n"
-        "            raise KeyError(sku)\n"
-        "        count = shelf[sku]\n"
-        "    except LookupError:\n"
-        "        return 0\n"
-        "    else:\n"
-        "        if count > 9:\n"
-        "            return 9\n"
-        "    return count\n"
+    source = source_of(
+        "def stock(shelf, sku, strict):",
+        "    try:",
+        "        if strict:",
+        "            raise KeyError(sku)",
+        "        count = shelf[sku]",
+        "    except LookupError:",
+        "        return 0",
+        "    else:",
+        "        if count > 9:",
+        "            return 9",
+        "    return count",
     )
     assert _paths(source) == {
         "k.py:1:0": [
@@ -278,17 +283,17 @@ def test_5b1f3c08():
     A try's finally runs on each way out of its body, then goes on out
     that way: after the raise, ending the method, as nothing catches it;
     after the return, ending it; else on to the last return."""
-    source = (
-        "def save(db, record, strict):\n"
-        "    try:\n"
-        "        if strict:\n"
-        "            raise KeyError(record)\n"
-        "        if record:\n"
-        "            return db.add(record)\n"
-        "    finally:\n"
-        "        if db.dirty:\n"
-        "            db.flush()\n"
-        "    return 0\n"
+    source = source_of(
+        "def save(db, record, strict):",
+        "    try:",
+        "        if strict:",
+        "            raise KeyError(record)",
+        "        if record:",
+        "            return db.add(record)",
+        "    finally:",
+        "        if db.dirty:",
+        "            db.flush()",
+        "    return 0",
     )
     flushed = [("k.py:8:8", (True,)), ("k.py:8:8", (False,))]
     assert _paths(source) == {
@@ -326,10 +331,9 @@ def test_5b1f3c09():
     reached, its pattern's or its guard's, is the case's and true. A path
     picking no case, its guard false, goes on after the match."""
     # SIZE, its wildcard case made a return after the match.
-    source = (
-        SIZE.removesuffix("        case _:\n            return 'medium'\n")
-        + "    return 'medium'\n"
-    )
+    source = SIZE.removesuffix(
+        source_of("        case _:", "            return 'medium'")
+    ) + source_of("    return 'medium'")
     assert _paths(source) == {
         "k.py:1:0": [
             (("k.py:2:4", (True, None, None, None)), ("k.py:4:12",)),
@@ -344,13 +348,13 @@ def test_5b1f3c0a():
     """Example: read, a with whose body raises when strict, then a return
     of a conditional expression.
     A with's body runs as any block does: its raise ends the method."""
-    source = (
-        "def read(path, strict):\n"
-        "    with open(path) as file:\n"
-        "        if strict:\n"
-        "            raise ValueError(path)\n"
-        "        text = file.read()\n"
-        "    return text if text else None\n"
+    source = source_of(
+        "def read(path, strict):",
+        "    with open(path) as file:",
+        "        if strict:",
+        "            raise ValueError(path)",
+        "        text = file.read()",
+        "    return text if text else None",
     )
     assert _paths(source) == {
         "k.py:1:0": [
@@ -367,14 +371,14 @@ def test_5b1f3c0b():
     A nested def, class or lambda runs in a frame of its own, so its
     decisions are no steps of the method defining it; a nested def has a
     machine of its own."""
-    source = (
-        "def pricer(rate, member):\n"
-        "    def apply(total):\n"
-        "        return total * rate if member else total\n"
-        "    class Plan:\n"
-        "        LEVEL = 2 if member else 1\n"
-        "    discount = lambda total: total - 1 if total else 0\n"
-        "    return apply if rate else discount\n"
+    source = source_of(
+        "def pricer(rate, member):",
+        "    def apply(total):",
+        "        return total * rate if member else total",
+        "    class Plan:",
+        "        LEVEL = 2 if member else 1",
+        "    discount = lambda total: total - 1 if total else 0",
+        "    return apply if rate else discount",
     )
     assert _paths(source) == {
         "k.py:1:0": [(("k.py:7:17", (True,)),), (("k.py:7:17", (False,)),)],
@@ -407,11 +411,11 @@ def test_5b1f3c42():
     then a return.
     not order.held reads no stable name, as order.held is no name, so no
     path of the or is impossible."""
-    source = (
-        "def ship(order, quick):\n"
-        "    if quick or not order.held:\n"
-        "        return None\n"
-        "    return order\n"
+    source = source_of(
+        "def ship(order, quick):",
+        "    if quick or not order.held:",
+        "        return None",
+        "    return order",
     )
     left = [
         (("k.py:2:13", each), ("k.py:2:4", (True,)), ("k.py:3:8",))
@@ -430,13 +434,13 @@ def test_5b1f3c0d():
     a leaf, dry_run when quick, gives its name nothing either. Only the
     or's last path, dry_run false, then not dry_run false, is
     impossible."""
-    source = (
-        "def ship(order, dry_run, quick):\n"
-        "    if quick or dry_run or order.held:\n"
-        "        return None\n"
-        "    if not dry_run:\n"
-        "        order.send()\n"
-        "    return order\n"
+    source = source_of(
+        "def ship(order, dry_run, quick):",
+        "    if quick or dry_run or order.held:",
+        "        return None",
+        "    if not dry_run:",
+        "        order.send()",
+        "    return order",
     )
     taking = ((True, None, None), (False, True, None), (False, False, True))
     left = [
@@ -471,9 +475,9 @@ def test_5b1f3c10():
     first iterable, run where it is written: the or is a step of the
     method, the filter is not. The or's value is iterated, its truth
     tested by no branch, so fallback is no leaf of it."""
-    source = (
-        "def paid(orders, fallback):\n"
-        "    return sum(1 for order in (orders or fallback) if order.paid)\n"
+    source = source_of(
+        "def paid(orders, fallback):",
+        "    return sum(1 for order in (orders or fallback) if order.paid)",
     )
     assert _paths(source) == _return_then_decided_paths("k.py:2:38")
 
@@ -489,15 +493,15 @@ def test_5b1f3c11():
     allows, any when its value is not known, as for two's arms. An and in
     a conditional expression's arm is part of its decision, so no step of
     its own."""
-    source = (
-        "def one(truth, a, b):\n"
-        "    while truth if a or b else None: break\n"
-        "def two(a, b):\n"
-        "    while a and (1 if b else 2): break\n"
-        "def three(x, c, a, b):\n"
-        "    while x if c else (a and b): break\n"
-        "def four(f, x, c, y, z):\n"
-        "    while f(x if c else y) or z: break\n"
+    source = source_of(
+        "def one(truth, a, b):",
+        "    while truth if a or b else None: break",
+        "def two(a, b):",
+        "    while a and (1 if b else 2): break",
+        "def three(x, c, a, b):",
+        "    while x if c else (a and b): break",
+        "def four(f, x, c, y, z):",
+        "    while f(x if c else y) or z: break",
     )
     either = ((True,), (False,))
     assert _paths(source) == {
@@ -538,9 +542,9 @@ def test_5b1f3c12():
     only its paths giving true, on each false path only those giving
     false. Its element is one of its leaves, but runs in the generator
     expression's frame, so its and takes no step here."""
-    source = (
-        "def led(xs):\n"
-        "    while any(x % 2 and x > 1 for x in xs) or not xs: break\n"
+    source = source_of(
+        "def led(xs):",
+        "    while any(x % 2 and x > 1 for x in xs) or not xs: break",
     )
     falsy = (("0 items", None), ("1 item", False), ("2+ items", False))
     assert _paths(source) == {
@@ -567,7 +571,7 @@ def test_5b1f3c13():
     a for statement is: its filter steps only on its 1+ items path. A
     filter's decision is its test, which is also its one leaf: the
     decision is not inside its own leaf, so steps once there."""
-    source = "def keep(xs):\n    return [x for x in xs if x]\n"
+    source = source_of("def keep(xs):", "    return [x for x in xs if x]")
     passes = ("k.py:2:14", ("1+ items",))
     assert _paths(source, loops=True) == {
         "k.py:1:0": [
@@ -602,16 +606,16 @@ def test_5b1f3c15():
     else returns on a lost one, then a return.
     A break ends the loop: the rest of the body is skipped, and the path
     goes on after the loop."""
-    source = (
-        "def first_late(orders):\n"
-        "    found = None\n"
-        "    for order in orders:\n"
-        "        if order['late']:\n"
-        "            found = order\n"
-        "            break\n"
-        "        if order['lost']:\n"
-        "            return 'lost'\n"
-        "    return found\n"
+    source = source_of(
+        "def first_late(orders):",
+        "    found = None",
+        "    for order in orders:",
+        "        if order['late']:",
+        "            found = order",
+        "            break",
+        "        if order['lost']:",
+        "            return 'lost'",
+        "    return found",
     )
     passes = ("k.py:3:4", ("1+ items",))
     assert _paths(source, loops=True) == {
@@ -653,16 +657,16 @@ def test_5b1f3c16():
     A loop's else runs when it ends without a break: after no pass, or
     after its body. A continue ends the pass, walked once, so goes on to
     the else; a break skips it."""
-    source = (
-        "def find(orders, sku):\n"
-        "    for order in orders:\n"
-        "        if order['sku'] != sku:\n"
-        "            continue\n"
-        "        if order['open']:\n"
-        "            break\n"
-        "    else:\n"
-        "        return None\n"
-        "    return order\n"
+    source = source_of(
+        "def find(orders, sku):",
+        "    for order in orders:",
+        "        if order['sku'] != sku:",
+        "            continue",
+        "        if order['open']:",
+        "            break",
+        "    else:",
+        "        return None",
+        "    return order",
     )
     assert _paths(source, loops=True) == _loop_on_line_2_paths(
         ("k.py:8:8",),
@@ -677,16 +681,16 @@ def test_5b1f3c17():
     job, its finally writing to a log when there is one, then a return.
     A break out of a try runs its finally first, as a return or a raise
     does."""
-    source = (
-        "def drain(queue, log):\n"
-        "    for job in queue:\n"
-        "        try:\n"
-        "            if job.done:\n"
-        "                break\n"
-        "        finally:\n"
-        "            if log:\n"
-        "                log.write(job)\n"
-        "    return queue\n"
+    source = source_of(
+        "def drain(queue, log):",
+        "    for job in queue:",
+        "        try:",
+        "            if job.done:",
+        "                break",
+        "        finally:",
+        "            if log:",
+        "                log.write(job)",
+        "    return queue",
     )
     assert _paths(source, loops=True) == _loop_on_line_2_paths(
         ("k.py:9:4",),
@@ -704,12 +708,12 @@ def test_5b1f3c18():
     A while loop is a fork as a for loop is, by its while keyword: entered
     or not. Its later tests, another pass or leaving, repeat that fork, so
     are no steps."""
-    source = (
-        "def drain(queue):\n"
-        "    while queue:\n"
-        "        if queue.pop():\n"
-        "            queue.log()\n"
-        "    return queue\n"
+    source = source_of(
+        "def drain(queue):",
+        "    while queue:",
+        "        if queue.pop():",
+        "            queue.log()",
+        "    return queue",
     )
     assert _paths(source, loops=True) == _loop_on_line_2_paths(
         ("k.py:5:4",),
@@ -723,9 +727,9 @@ def test_5b1f3c19():
     conditional expression.
     A dict comprehension's key and value run on its 1+ items path, after
     its generators, so their decisions step there."""
-    source = (
-        "def prices(items, member):\n"
-        "    return {item: (5 if member else 10) for item in items}\n"
+    source = source_of(
+        "def prices(items, member):",
+        "    return {item: (5 if member else 10) for item in items}",
     )
     passes = ("k.py:2:40", ("1+ items",))
     assert _paths(source, loops=True) == {
@@ -794,24 +798,27 @@ def test_5b1f3c62():
             "    if order:",
             "        return 1",
         ),
-        (
-            "def check(ok, wrap):\n"
-            "    try:\n"
-            "        if not ok:\n"
-            "            raise ValueError('bad') from wrap(ok)\n"
-            "        return 1\n"
-            "    except TypeError:\n"
-            "        return 0\n"
+        source_of(
+            "def check(ok, wrap):",
+            "    try:",
+            "        if not ok:",
+            "            raise ValueError('bad') from wrap(ok)",
+            "        return 1",
+            "    except TypeError:",
+            "        return 0",
         ),
-        "def fail(strict):\n    raise ValueError if strict else TypeError\n",
-        (
-            "def grade(score, bonus):\n"
-            "    match score:\n"
-            "        case 1:\n"
-            "            score = 2\n"
-            "    if bonus:\n"
-            "        return score\n"
-            "    return 0\n"
+        source_of(
+            "def fail(strict):",
+            "    raise ValueError if strict else TypeError",
+        ),
+        source_of(
+            "def grade(score, bonus):",
+            "    match score:",
+            "        case 1:",
+            "            score = 2",
+            "    if bonus:",
+            "        return score",
+            "    return 0",
         ),
     ]
     assert [_paths(source)["k.py:1:0"] for source in sources] == [
@@ -858,17 +865,17 @@ def test_5b1f3c63():
             "    case 1:",
             "        return 1",
         ),
-        (
-            "def tally(xs, log):\n"
-            "    for x in xs:\n"
-            "        try:\n"
-            "            if x:\n"
-            "                continue\n"
-            "        finally:\n"
-            "            log.done = 1\n"
-            "        if log:\n"
-            "            return 1\n"
-            "    return 0\n"
+        source_of(
+            "def tally(xs, log):",
+            "    for x in xs:",
+            "        try:",
+            "            if x:",
+            "                continue",
+            "        finally:",
+            "            log.done = 1",
+            "        if log:",
+            "            return 1",
+            "    return 0",
         ),
         _raised_through(
             "def fetch(strict, log):", "finally:", "    log.done = 1"
@@ -876,22 +883,22 @@ def test_5b1f3c63():
         _raised_through(
             "def fetch(strict):", "except ValueError:", "    return 2"
         ),
-        (
-            "def wrap(fast):\n"
-            "    try:\n"
-            "        def inner():\n"
-            "            return 1\n"
-            "    except NameError:\n"
-            "        return 0\n"
-            "    return inner if fast else None\n"
+        source_of(
+            "def wrap(fast):",
+            "    try:",
+            "        def inner():",
+            "            return 1",
+            "    except NameError:",
+            "        return 0",
+            "    return inner if fast else None",
         ),
-        (
-            "def firsts(load, fast):\n"
-            "    try:\n"
-            "        found = (x for x in load())\n"
-            "    except OSError:\n"
-            "        return 0\n"
-            "    return found if fast else None\n"
+        source_of(
+            "def firsts(load, fast):",
+            "    try:",
+            "        found = (x for x in load())",
+            "    except OSError:",
+            "        return 0",
+            "    return found if fast else None",
         ),
     ]
     assert [_paths(source)["k.py:1:0"] for source in sources] == [
@@ -935,15 +942,15 @@ def test_5b1f3c64():
     before the match steps."""
     found = []
     for pattern in ("1", "Color.RED"):
-        source = (
-            "def size(kind):\n"
-            "    try:\n"
-            "        match kind:\n"
-            f"            case {pattern}:\n"
-            "                return 1\n"
-            "    except AttributeError:\n"
-            "        return 0\n"
-            "    return 2\n"
+        source = source_of(
+            "def size(kind):",
+            "    try:",
+            "        match kind:",
+            f"            case {pattern}:",
+            "                return 1",
+            "    except AttributeError:",
+            "        return 0",
+            "    return 2",
         )
         found.append(_paths(source)["k.py:1:0"])
     taken, missed = (
@@ -1004,13 +1011,13 @@ def test_5b1f3c66():
         _caught_os_error(
             "def kept(load, xs):", "found = [x for x in xs if load(x)]"
         ),
-        (
-            "def cells(rows):\n"
-            "    return [cell for row in rows for cell in row if cell]\n"
+        source_of(
+            "def cells(rows):",
+            "    return [cell for row in rows for cell in row if cell]",
         ),
-        (
-            "def prices(items, member):\n"
-            "    return [(5 if member else 10) for item in items if item]\n"
+        source_of(
+            "def prices(items, member):",
+            "    return [(5 if member else 10) for item in items if item]",
         ),
     ]
     assert [_paths(source)["k.py:1:0"] for source in sources] == [
@@ -1037,7 +1044,10 @@ def test_5b1f3c67():
     """Example: label, returning a dict whose key is a conditional
     expression.
     A dict's keys run as its values do, so a key's decisions step."""
-    source = "def label(fast):\n    return {('quick' if fast else 'slow'): 1}\n"
+    source = source_of(
+        "def label(fast):",
+        "    return {('quick' if fast else 'slow'): 1}",
+    )
     assert _paths(source)["k.py:1:0"] == [
         (("k.py:2:21", (True,)),),
         (("k.py:2:21", (False,)),),
@@ -1050,8 +1060,9 @@ def test_5b1f3c1b():
     A filter and the and that is its test are two decisions of one node:
     the and is the filter's whole leaf, so steps first, on each of the
     filter's paths only its paths giving that outcome."""
-    source = (
-        "def keep(xs, strict):\n    return [x for x in xs if x and strict]\n"
+    source = source_of(
+        "def keep(xs, strict):",
+        "    return [x for x in xs if x and strict]",
     )
     entered = (("k.py:2:4",), ("k.py:2:14", ("1+ items",)))
     assert _paths(source, loops=True) == {
@@ -1069,9 +1080,9 @@ def test_5b1f3c1c():
     comprehension with a filter, its else a name.
     Once its test is decided, a conditional expression steps, then runs
     the arm that it takes: the decisions in that arm step after it."""
-    source = (
-        "def kept(items, strict):\n"
-        "    return [item for item in items if item] if strict else items\n"
+    source = source_of(
+        "def kept(items, strict):",
+        "    return [item for item in items if item] if strict else items",
     )
     taken = (("k.py:2:44", (True,)), ("k.py:2:17", ("1+ items",)))
     assert _paths(source, loops=True) == {
@@ -1089,12 +1100,12 @@ def test_5b1f3c1d():
     VERBOSE read by a conditional expression.
     Only a parameter can be stable: VERBOSE is a global, which a call
     between the reads can rebind, so no path is impossible."""
-    source = (
-        "def report(rows):\n"
-        "    if VERBOSE:\n"
-        "        print(len(rows))\n"
-        "    refresh()\n"
-        "    return 'long' if VERBOSE else 'short'\n"
+    source = source_of(
+        "def report(rows):",
+        "    if VERBOSE:",
+        "        print(len(rows))",
+        "    refresh()",
+        "    return 'long' if VERBOSE else 'short'",
     )
     either = ((True,), (False,))
     assert method_machine.ways(File.whole("k.py", source)) == {
@@ -1115,11 +1126,11 @@ def test_5b1f3c1e():
     Only the name, or not the name, reads a stable name. -delta is a use
     of delta that is no such leaf, so delta is not stable, and no path is
     impossible, though -delta read as not delta would make one so."""
-    source = (
-        "def sign(delta):\n"
-        "    if delta:\n"
-        "        return 'moved'\n"
-        "    return 'back' if -delta else 'still'\n"
+    source = source_of(
+        "def sign(delta):",
+        "    if delta:",
+        "        return 'moved'",
+        "    return 'back' if -delta else 'still'",
     )
     assert method_machine.ways(File.whole("k.py", source)) == {
         "k.py:1:0": {
@@ -1139,9 +1150,9 @@ def test_5b1f3c1f():
     A not flips its operand's value: the filter is true only on the any's
     paths giving false, and false only on those giving true, so no path
     pairs an any with the filter value it cannot give."""
-    source = (
-        "def left_in(xs, ys):\n"
-        "    return [x for x in xs if not any(x == y for y in ys)]\n"
+    source = source_of(
+        "def left_in(xs, ys):",
+        "    return [x for x in xs if not any(x == y for y in ys)]",
     )
     passes = ("k.py:2:14", ("1+ items",))
     falsy = (("0 items", None), ("1 item", False), ("2+ items", False))
@@ -1175,8 +1186,10 @@ def test_5b1f3c20():
     """Example: ready, an assignment of not of an any, then a return.
     A not that is no decision's leaf is given no value to give, so its
     operand's decisions take every path: the any steps on each."""
-    source = (
-        "def ready(ys):\n    done = not any(y for y in ys)\n    return done\n"
+    source = source_of(
+        "def ready(ys):",
+        "    done = not any(y for y in ys)",
+        "    return done",
     )
     paths = (
         ("0 items", None),
@@ -1196,11 +1209,11 @@ def test_5b1f3c21():
     The if's test is a not of the any, so the if takes its arm only on the
     any's paths giving false, and goes on past it only on those giving
     true."""
-    source = (
-        "def gone(xs):\n"
-        "    if not any(x for x in xs):\n"
-        "        return 0\n"
-        "    return 1\n"
+    source = source_of(
+        "def gone(xs):",
+        "    if not any(x for x in xs):",
+        "        return 0",
+        "    return 1",
     )
     falsy = (("0 items", None), ("1 item", False), ("2+ items", False))
     truthy = (("1 item", True), ("2+ items", True))
@@ -1225,15 +1238,15 @@ def test_5b1f3c0e():
     A tuple catches a raise when one of its classes does: a tuple of one
     class not catching it, an empty tuple, and a tuple of two neither
     catching it each pass it on, to the last handler."""
-    handlers = (
-        "    except (TypeError,):\n"
-        "        return 2\n"
-        "    except ():\n"
-        "        return 3\n"
-        "    except (TypeError, ValueError):\n"
-        "        return 4\n"
-        "    except (LookupError,):\n"
-        "        return 5\n"
+    handlers = source_of(
+        "    except (TypeError,):",
+        "        return 2",
+        "    except ():",
+        "        return 3",
+        "    except (TypeError, ValueError):",
+        "        return 4",
+        "    except (LookupError,):",
+        "        return 5",
     )
     source = _strict_try(
         "def reprice(order, strict):", "raise KeyError(order)", handlers
@@ -1249,7 +1262,7 @@ def test_5b1f3c0f():
     source = _strict_try(
         "def book(order, strict):",
         "raise ShopError(order)",
-        "    except ShopError:\n        return 0\n",
+        source_of("    except ShopError:", "        return 0"),
     )
     assert _paths(source) == _strict_try_paths(("k.py:7:8",))
 
@@ -1259,7 +1272,7 @@ def test_5b1f3c30():
     # path: impossible 0 items, then a return.
     The comment declares the loop is never given no items, so its 0 items
     way is impossible and only its 1+ items way is possible."""
-    source = "BACKOFFS = (1, 2)\ndef retry(call):\n" + BACKOFFS_LOOP
+    source = source_of("BACKOFFS = (1, 2)", "def retry(call):") + BACKOFFS_LOOP
     assert method_machine.ways(File.whole("k.py", source), loops=True) == {
         "k.py:2:0": {
             "possible": [(("k.py:3:4", ("1+ items",)), ("k.py:5:4",))],
@@ -1274,10 +1287,13 @@ def test_5b1f3c31():
     Only the way reaching the loop and giving it no items is impossible;
     the if's returning arm never reaches the loop, so stays possible."""
     source = (
-        "BACKOFFS = (1, 2)\n"
-        "def retry(call, quick):\n"
-        "    if quick:\n"
-        "        return call\n" + BACKOFFS_LOOP
+        source_of(
+            "BACKOFFS = (1, 2)",
+            "def retry(call, quick):",
+            "    if quick:",
+            "        return call",
+        )
+        + BACKOFFS_LOOP
     )
     assert method_machine.ways(File.whole("k.py", source), loops=True) == {
         "k.py:2:0": {
@@ -1305,12 +1321,12 @@ def test_5b1f3c32():
     line says # path: impossible 0 items.
     noop's one way takes no steps, so gives no loop no items, and stays
     possible."""
-    source = (
-        "def noop():\n"
-        "    pass\n"
-        "def retry(call):\n"
-        "    for backoff in (1, 2):  # path: impossible 0 items\n"
-        "        call(backoff)\n"
+    source = source_of(
+        "def noop():",
+        "    pass",
+        "def retry(call):",
+        "    for backoff in (1, 2):  # path: impossible 0 items",
+        "        call(backoff)",
     )
     assert method_machine.ways(File.whole("k.py", source))["k.py:1:0"] == {
         "possible": [()],
@@ -1337,12 +1353,12 @@ def test_5b1f3c34():
     default, off.
     With loops off a loop is no fork, so ways has no 0 items way to call
     possible or impossible: each of its body's ways is possible."""
-    source = (
-        "def retry(send):\n"
-        "    for delay in (1, 2, 4):\n"
-        "        if send(delay):\n"
-        "            return True\n"
-        "    raise TimeoutError\n"
+    source = source_of(
+        "def retry(send):",
+        "    for delay in (1, 2, 4):",
+        "        if send(delay):",
+        "            return True",
+        "    raise TimeoutError",
     )
     assert method_machine.ways(File.whole("k.py", source))["k.py:1:0"] == {
         "possible": [
@@ -1358,9 +1374,9 @@ def test_5b1f3c35():
     walked with loops as they are by default, off.
     With loops off a comprehension's generator is no fork and takes no
     step, as a for statement's loop is not: its filter steps inline."""
-    source = (
-        "def paid(orders):\n"
-        "    return [order for order in orders if order['paid']]\n"
+    source = source_of(
+        "def paid(orders):",
+        "    return [order for order in orders if order['paid']]",
     )
     assert _paths(source) == _return_then_decided_paths("k.py:2:38")
 
@@ -1417,12 +1433,12 @@ def test_5b1f3c3b():
     An async for's body runs in the method, so a return there ends it; no
     run records an async for's passes, so it is no fork, even with loops,
     its body walked once, inline, as a for's is without loops."""
-    source = (
-        "async def first_paid(orders):\n"
-        "    async for order in orders:\n"
-        "        if order.paid:\n"
-        "            return order\n"
-        "    return None\n"
+    source = source_of(
+        "async def first_paid(orders):",
+        "    async for order in orders:",
+        "        if order.paid:",
+        "            return order",
+        "    return None",
     )
     assert _paths(source, loops=True) == {
         "k.py:1:0": [
@@ -1437,15 +1453,15 @@ def test_5b1f3c3c():
     except* of ValueError logging when strict, then a return.
     A raise in a try's body goes on to the except* catching its class, as
     to an except, so the handler's if steps on that path."""
-    source = (
-        "def parse(text, strict, log):\n"
-        "    try:\n"
-        "        if not text:\n"
-        "            raise ValueError(text)\n"
-        "    except* ValueError:\n"
-        "        if strict:\n"
-        "            log.write(text)\n"
-        "    return text\n"
+    source = source_of(
+        "def parse(text, strict, log):",
+        "    try:",
+        "        if not text:",
+        "            raise ValueError(text)",
+        "    except* ValueError:",
+        "        if strict:",
+        "            log.write(text)",
+        "    return text",
     )
     assert _paths(source) == {
         "k.py:1:0": [
@@ -1463,14 +1479,14 @@ def test_5b1f3c3d():
     raise written, so each handler can run after any part of the body,
     taking the paths of what ran before it; here, before read's call
     completes."""
-    source = (
-        "def load(read, strict):\n"
-        "    try:\n"
-        "        read()\n"
-        "    except OSError:\n"
-        "        if not strict:\n"
-        "            return 'default'\n"
-        "    return 'read'\n"
+    source = source_of(
+        "def load(read, strict):",
+        "    try:",
+        "        read()",
+        "    except OSError:",
+        "        if not strict:",
+        "            return 'default'",
+        "    return 'read'",
     )
     assert _paths(source) == {
         "k.py:1:0": [
@@ -1633,19 +1649,19 @@ def test_5b1f3c3f():
     the 2 any paths giving true; each of its 2 false paths takes the 3
     giving false, 0 items, 1 or 2+: 2 + 3 + 3.
     ways skipping fee lists two's and led's ways, fee's none."""
-    source = (
-        "def fee(member, paid, big):\n"
-        "    if member:\n"
-        "        cost = 5 if paid and big else 10\n"
-        "    else:\n"
-        "        cost = 0\n"
-        "    return cost\n"
-        "def two(a, b):\n"
-        "    x = 1 if a else 2\n"
-        "    y = 3 if b else 4\n"
-        "    return [x, y]\n"
-        "def led(xs):\n"
-        "    while any(x % 2 and x > 1 for x in xs) or not xs: break\n"
+    source = source_of(
+        "def fee(member, paid, big):",
+        "    if member:",
+        "        cost = 5 if paid and big else 10",
+        "    else:",
+        "        cost = 0",
+        "    return cost",
+        "def two(a, b):",
+        "    x = 1 if a else 2",
+        "    y = 3 if b else 4",
+        "    return [x, y]",
+        "def led(xs):",
+        "    while any(x % 2 and x > 1 for x in xs) or not xs: break",
     )
     assert method_machine.counts(File.whole("k.py", source)) == {
         "k.py:1:0": 4,
@@ -1665,19 +1681,19 @@ def test_5b1f3c40():
     A way that returns or raises leaves the function there, so it goes on
     to nothing after it: each is 3 ways, the one that leaves early and
     the 2 that go on, not 2 times 2."""
-    source = (
-        "def guard(a, b):\n"
-        "    if a:\n"
-        "        return 0\n"
-        "    return 1 if b else 2\n"
-        "def twice(a, b):\n"
-        "    if a: return 0\n"
-        "    if b: return 1\n"
-        "    return 2\n"
-        "def must(a, b):\n"
-        "    if not a:\n"
-        "        raise ValueError(a)\n"
-        "    return 1 if b else 2\n"
+    source = source_of(
+        "def guard(a, b):",
+        "    if a:",
+        "        return 0",
+        "    return 1 if b else 2",
+        "def twice(a, b):",
+        "    if a: return 0",
+        "    if b: return 1",
+        "    return 2",
+        "def must(a, b):",
+        "    if not a:",
+        "        raise ValueError(a)",
+        "    return 1 if b else 2",
     )
     assert method_machine.counts(File.whole("k.py", source)) == {
         "k.py:1:0": 3,
@@ -1691,10 +1707,10 @@ def test_5b1f3c41():
     a filter on paid, then a return; with loops.
     Nothing in an assert is measured, its comprehension's loop and filter
     included, so settle's one path is its return."""
-    source = (
-        "def settle(orders):\n"
-        "    assert [o for o in orders if o.paid]\n"
-        "    return orders\n"
+    source = source_of(
+        "def settle(orders):",
+        "    assert [o for o in orders if o.paid]",
+        "    return orders",
     )
     assert _paths(source, loops=True) == {"k.py:1:0": [(("k.py:3:4",),)]}
 
@@ -1739,7 +1755,7 @@ def test_5b1f3c50(raised, handler, caught):
     source = _strict_try(
         "def load(text, strict, errors):",
         raised,
-        f"    {handler}\n        return 0\n",
+        source_of(f"    {handler}", "        return 0"),
     )
     handled = (("k.py:7:8",),) if caught else ()
     assert _paths(source) == _strict_try_paths(*handled)
@@ -1748,187 +1764,207 @@ def test_5b1f3c50(raised, handler, caught):
 # The module each of RAISING's bodies is the run function of: go(v) gives v,
 # or raises Boom when v is None, as a call there can raise with no raise
 # written; Held's entry calls go.
-RAISING_MODULE = (
-    "class Boom(Exception):\n"
-    "    pass\n"
-    "class Fail(Exception):\n"
-    "    pass\n"
-    "def go(v):\n"
-    "    if v is None:\n"
-    "        raise Boom(v)\n"
-    "    return v\n"
-    "class Held:\n"
-    "    def __init__(self, v):\n"
-    "        self.v = v\n"
-    "    def __enter__(self):\n"
-    "        return go(self.v)\n"
-    "    def __exit__(self, *exc):\n"
-    "        return False\n"
-    "def run(a, b, c):\n"
+RAISING_MODULE = source_of(
+    "class Boom(Exception):",
+    "    pass",
+    "class Fail(Exception):",
+    "    pass",
+    "def go(v):",
+    "    if v is None:",
+    "        raise Boom(v)",
+    "    return v",
+    "class Held:",
+    "    def __init__(self, v):",
+    "        self.v = v",
+    "    def __enter__(self):",
+    "        return go(self.v)",
+    "    def __exit__(self, *exc):",
+    "        return False",
+    "def run(a, b, c):",
 )
 
 # The opening of a body of run(a, b, c): t written 0, then a try whose
 # first statement, an if on b, writes t 1.
-TRY_SETTING_T_ON_B = "    t = 0\n    try:\n        if b:\n            t = 1\n"
+TRY_SETTING_T_ON_B = source_of(
+    "    t = 0",
+    "    try:",
+    "        if b:",
+    "            t = 1",
+)
 
 # Bodies of run(a, b, c) each holding a try whose body, or handler, has a
 # statement that can raise after some of its own steps, or before any.
 RAISING = {
-    "return row, then its value raises": (
-        "    try:\n"
-        "        return bool(go(a))\n"
-        "    except Boom as exc:\n"
-        "        raise Fail(str(exc)) from exc\n"
+    "return row, then its value raises": source_of(
+        "    try:",
+        "        return bool(go(a))",
+        "    except Boom as exc:",
+        "        raise Fail(str(exc)) from exc",
     ),
     "return row after other rows, then its value raises": TRY_SETTING_T_ON_B
-    + ("        return go(a) + t\n    except Boom:\n        raise Fail(b)\n"),
-    "return row, a conditional expression, then its arm raises": (
-        "    try:\n"
-        "        return go(a) if b else c\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    + source_of(
+        "        return go(a) + t",
+        "    except Boom:",
+        "        raise Fail(b)",
+    ),
+    "return row, a conditional expression, then its arm raises": source_of(
+        "    try:",
+        "        return go(a) if b else c",
+        "    except Boom:",
+        "        return 0",
     ),
     "a conditional expression decided, then the call holding it raises": (
-        "    try:\n"
-        "        x = go(b if a else c)\n"
-        "        return x\n"
-        "    except Boom:\n"
-        "        return 0\n"
+        source_of(
+            "    try:",
+            "        x = go(b if a else c)",
+            "        return x",
+            "    except Boom:",
+            "        return 0",
+        )
     ),
-    "raise row, then its exception's argument raises": (
-        "    try:\n"
-        "        if a:\n"
-        "            raise Fail(go(b))\n"
-        "        return 1\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    "raise row, then its exception's argument raises": source_of(
+        "    try:",
+        "        if a:",
+        "            raise Fail(go(b))",
+        "        return 1",
+        "    except Boom:",
+        "        return 0",
     ),
-    "an assigned or decided, then its subscript target raises": (
-        "    d = {}\n"
-        "    try:\n"
-        "        d[go(a)] = b or c\n"
-        "        return d\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    "an assigned or decided, then its subscript target raises": source_of(
+        "    d = {}",
+        "    try:",
+        "        d[go(a)] = b or c",
+        "        return d",
+        "    except Boom:",
+        "        return 0",
     ),
-    "a nested try's handler returns, then its value raises": (
-        "    try:\n"
-        "        try:\n"
-        "            return go(a)\n"
-        "        except Boom:\n"
-        "            return go(b)\n"
-        "    except Boom:\n"
-        "        return c\n"
+    "a nested try's handler returns, then its value raises": source_of(
+        "    try:",
+        "        try:",
+        "            return go(a)",
+        "        except Boom:",
+        "            return go(b)",
+        "    except Boom:",
+        "        return c",
     ),
-    "a return raises through a finally to an outer handler": (
-        "    try:\n"
-        "        try:\n"
-        "            return go(a)\n"
-        "        finally:\n"
-        "            if b:\n"
-        "                c = 1\n"
-        "    except Boom:\n"
-        "        return c\n"
+    "a return raises through a finally to an outer handler": source_of(
+        "    try:",
+        "        try:",
+        "            return go(a)",
+        "        finally:",
+        "            if b:",
+        "                c = 1",
+        "    except Boom:",
+        "        return c",
     ),
-    "a with item decided, then its entry raises": (
-        "    try:\n"
-        "        with Held(a if b else c):\n"
-        "            return 1\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    "a with item decided, then its entry raises": source_of(
+        "    try:",
+        "        with Held(a if b else c):",
+        "            return 1",
+        "    except Boom:",
+        "        return 0",
     ),
     "an if decided, then the next statement raises": TRY_SETTING_T_ON_B
-    + ("        go(a)\n        return t\n    except Boom:\n        return 0\n"),
-    "an if's test raises before it is decided": (
-        "    try:\n"
-        "        if go(a) or b:\n"
-        "            return 1\n"
-        "        return 2\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    + source_of(
+        "        go(a)",
+        "        return t",
+        "    except Boom:",
+        "        return 0",
     ),
-    "a match's subject raises before a case is picked": (
-        "    try:\n"
-        "        match go(a):\n"
-        "            case True:\n"
-        "                return 1\n"
-        "            case _:\n"
-        "                return 2\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    "an if's test raises before it is decided": source_of(
+        "    try:",
+        "        if go(a) or b:",
+        "            return 1",
+        "        return 2",
+        "    except Boom:",
+        "        return 0",
+    ),
+    "a match's subject raises before a case is picked": source_of(
+        "    try:",
+        "        match go(a):",
+        "            case True:",
+        "                return 1",
+        "            case _:",
+        "                return 2",
+        "    except Boom:",
+        "        return 0",
     ),
     "an annotated assignment's value decided, then its target raises": (
-        "    d = {}\n"
-        "    try:\n"
-        "        d[go(a)]: int = b or c\n"
-        "        return d\n"
-        "    except Boom:\n"
-        "        return 0\n"
+        source_of(
+            "    d = {}",
+            "    try:",
+            "        d[go(a)]: int = b or c",
+            "        return d",
+            "    except Boom:",
+            "        return 0",
+        )
     ),
-    "a dict's value decided, then its next key raises": (
-        "    try:\n"
-        "        return {1: b or c, go(a): 2, **{}}\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    "a dict's value decided, then its next key raises": source_of(
+        "    try:",
+        "        return {1: b or c, go(a): 2, **{}}",
+        "    except Boom:",
+        "        return 0",
     ),
-    "a pass, and a quiet line not analysed, raise nothing": (
-        "    try:\n"
-        "        pass\n"
-        "        # path: disable\n"
-        "        # reason: a line not analysed\n"
-        "        t = not a\n"
-        "        # path: enable\n"
-        "        return t or b\n"
-        "    except Boom:\n"
-        "        return go(c)\n"
+    "a pass, and a quiet line not analysed, raise nothing": source_of(
+        "    try:",
+        "        pass",
+        "        # path: disable",
+        "        # reason: a line not analysed",
+        "        t = not a",
+        "        # path: enable",
+        "        return t or b",
+        "    except Boom:",
+        "        return go(c)",
     ),
     "lines not analysed, after a decision, raise in a call": TRY_SETTING_T_ON_B
-    + (
-        "        # path: disable\n"
-        "        # reason: lines not analysed\n"
-        "        go(a)\n"
-        "        t = go(c)\n"
-        "        # path: enable\n"
-        "        return t\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    + source_of(
+        "        # path: disable",
+        "        # reason: lines not analysed",
+        "        go(a)",
+        "        t = go(c)",
+        "        # path: enable",
+        "        return t",
+        "    except Boom:",
+        "        return 0",
     ),
-    "an inner try's call, then an outer try's call, each raises": (
-        "    try:\n"
-        "        try:\n"
-        "            go(a)\n"
-        "        except Boom:\n"
-        "            return 1\n"
-        "        go(b)\n"
-        "        return 2\n"
-        "    except Boom:\n"
-        "        return c\n"
+    "an inner try's call, then an outer try's call, each raises": source_of(
+        "    try:",
+        "        try:",
+        "            go(a)",
+        "        except Boom:",
+        "            return 1",
+        "        go(b)",
+        "        return 2",
+        "    except Boom:",
+        "        return c",
     ),
-    "an or decided, then its untested last operand raises": (
-        "    try:\n"
-        "        return b or go(c)\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    "an or decided, then its untested last operand raises": source_of(
+        "    try:",
+        "        return b or go(c)",
+        "    except Boom:",
+        "        return 0",
     ),
     "an and inside an or decided, then the or's untested last operand raises": (
-        "    try:\n"
-        "        return (a and b) or go(c)\n"
-        "    except Boom:\n"
-        "        return 0\n"
+        source_of(
+            "    try:",
+            "        return (a and b) or go(c)",
+            "    except Boom:",
+            "        return 0",
+        )
     ),
     "a conditional expression's arm, an or,"
-    " raises in its untested last operand": (
-        "    try:\n"
-        "        return (b or go(c)) if a else 1\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    " raises in its untested last operand": source_of(
+        "    try:",
+        "        return (b or go(c)) if a else 1",
+        "    except Boom:",
+        "        return 0",
     ),
-    "an assert, which takes no step, raises": (
-        "    try:\n"
-        "        assert go(a) or True\n"
-        "        return b or c\n"
-        "    except Boom:\n"
-        "        return 0\n"
+    "an assert, which takes no step, raises": source_of(
+        "    try:",
+        "        assert go(a) or True",
+        "        return b or c",
+        "    except Boom:",
+        "        return 0",
     ),
 }
 

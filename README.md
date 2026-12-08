@@ -228,6 +228,8 @@ path_coverage holds itself to the bar it sets:
 - A docstring on every def and class, its readability judged with
   [spaCy](https://spacy.io).
 - No likely bug that [ruff](https://github.com/astral-sh/ruff) can find.
+- No line longer than 80 characters, as ruff checks it: a line may run
+  over only with a URL or a `# noqa` comment.
 
 CI runs every check but mutation testing, which is run locally
 (`make check_mutants`). [Development](docs/development.md) has the

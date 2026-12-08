@@ -1,14 +1,15 @@
 from path_coverage.source_file import File
 from path_coverage.source_lines import lines_of
+from sources import source_of
 
-SOURCE = (
-    "def can_attest(user, flow):\n"
-    "    if user.active and user.admin:\n"
-    "        return True\n"
-    "    while (\n"
-    "        flow.public\n"
-    "        or flow.owner == user\n"
-    "    ): break\n"
+SOURCE = source_of(
+    "def can_attest(user, flow):",
+    "    if user.active and user.admin:",
+    "        return True",
+    "    while (",
+    "        flow.public",
+    "        or flow.owner == user",
+    "    ): break",
 )
 
 
@@ -35,11 +36,11 @@ def test_0d9b5501():
 def test_0d9b5502():
     """Decisions whose spans overlap share one merged span, from the first
     line of the earliest to the last line of the latest."""
-    source = (
-        "def visible(flows, user):\n"
-        "    return [f for f in flows if f.public or f.owner == user] or (\n"
-        "        user.admin and flows\n"
-        "    )\n"
+    source = source_of(
+        "def visible(flows, user):",
+        "    return [f for f in flows if f.public or f.owner == user] or (",
+        "        user.admin and flows",
+        "    )",
     )
     lines = lines_of(File.whole("src/model/flow.py", source))
     assert [line["span"] for line in lines] == [None, (2, 3), (2, 3), None]

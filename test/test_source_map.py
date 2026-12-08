@@ -6,6 +6,7 @@ from sources import (
     FIRST_PAID_OPENING,
     PAID_OPENING,
     SHIP_RATE_DEFAULT,
+    source_of,
 )
 
 
@@ -27,13 +28,13 @@ def test_c4e81d01():
     return, its else a raise.
     Only a row in a for's body is held by it, as only the body runs again
     on each pass. Its iterable and its else run once."""
-    source = (
-        "def first_ok(orders, fallback):\n"
-        "    for order in (orders or fallback):\n"
-        "        if order.ok:\n"
-        "            return order\n"
-        "    else:\n"
-        "        raise LookupError('no order is ok')\n"
+    source = source_of(
+        "def first_ok(orders, fallback):",
+        "    for order in (orders or fallback):",
+        "        if order.ok:",
+        "            return order",
+        "    else:",
+        "        raise LookupError('no order is ok')",
     )
     assert source_map.Source(File.whole("k.py", source)).loops == {
         "k.py:2:25": (),
@@ -75,10 +76,10 @@ def test_c4e81d07():
     a conditional expression.
     Each decision anywhere in a while's test repeats with each pass, the
     conditional expression inside the and as the and does."""
-    source = (
-        "def drain(queue, fast, slow):\n"
-        "    while (queue if fast else slow) and queue:\n"
-        "        queue.pop()\n"
+    source = source_of(
+        "def drain(queue, fast, slow):",
+        "    while (queue if fast else slow) and queue:",
+        "        queue.pop()",
     )
     found = source_map.Source(File.whole("k.py", source))
     assert found.repeats == {"k.py:2:36": "k.py:2:4", "k.py:2:17": "k.py:2:4"}
@@ -89,10 +90,10 @@ def test_c4e81d05():
     measuring only paid.
     A while on no kept line is no loop: its test is not told, and no
     decision repeats with it."""
-    source = PAID_OPENING + (
-        "def drain_paid(orders):\n"
-        "    while orders and paid(orders[-1]):\n"
-        "        orders.pop()\n"
+    source = PAID_OPENING + source_of(
+        "def drain_paid(orders):",
+        "    while orders and paid(orders[-1]):",
+        "        orders.pop()",
     )
     found = source_map.Source(
         File.of("k.py", source, scopes.named(source, "paid"))
@@ -104,23 +105,23 @@ def test_c4e81d05():
     ]
 
 
-SETTLE = (
-    "def settle(queue, ledger):\n"
-    "    for entry in ledger:\n"
-    "        if entry.void:\n"
-    "            continue\n"
-    "    while queue and queue[0].due:\n"
-    "        queue.pop(0)\n"
-    "    while True:\n"
-    "        if not queue:\n"
-    "            return ledger\n"
-    "        queue.pop()\n"
-    "\n"
-    "def drain(queue):\n"
-    "    for item in list(queue):\n"
-    "        queue.remove(item)\n"
-    "    while queue:\n"
-    "        queue.pop()\n"
+SETTLE = source_of(
+    "def settle(queue, ledger):",
+    "    for entry in ledger:",
+    "        if entry.void:",
+    "            continue",
+    "    while queue and queue[0].due:",
+    "        queue.pop(0)",
+    "    while True:",
+    "        if not queue:",
+    "            return ledger",
+    "        queue.pop()",
+    "",
+    "def drain(queue):",
+    "    for item in list(queue):",
+    "        queue.remove(item)",
+    "    while queue:",
+    "        queue.pop()",
 )
 
 
@@ -149,9 +150,9 @@ def test_c4e81d03():
     loop, named by its for keyword. Its filter is held by it and every
     generator before it, its iterable by those before it only, as each
     runs once per item of the one before."""
-    source = (
-        "def late_refunds(orders, refunds):\n"
-        "    return [r for o in orders if o.late for r in refunds if r.big]\n"
+    source = source_of(
+        "def late_refunds(orders, refunds):",
+        "    return [r for o in orders if o.late for r in refunds if r.big]",
     )
     found = source_map.Source(File.whole("k.py", source))
     assert [found.loops, found.fors] == [

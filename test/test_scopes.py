@@ -1,17 +1,18 @@
 import ast
 
 from path_coverage import scopes
+from sources import source_of
 
 
 def test_2f8b6c01():
     """Example: ship, a def on line 1, then bill, a def after it.
     A cover naming ship keeps ship's code alone: not bill's, and not the
     module's, though the module's code also starts on line 1."""
-    source = (
-        "def ship(order):\n"
-        "    return order.paid\n"
-        "def bill(order):\n"
-        "    return order.total\n"
+    source = source_of(
+        "def ship(order):",
+        "    return order.paid",
+        "def bill(order):",
+        "    return order.total",
     )
     assert scopes.named(source, "ship") == frozenset({("ship", 1)})
 
@@ -21,10 +22,10 @@ def test_2f8b6c03():
     def holding a lambda.
     A file covered whole keeps the code of each of its scopes, the
     module's among them, each by its key as scopes.code_key gives it."""
-    source = (
-        "RATE = 2 if FAST else 1\n"
-        "def ship(order):\n"
-        "    return sorted(order, key=lambda o: o.paid)\n"
+    source = source_of(
+        "RATE = 2 if FAST else 1",
+        "def ship(order):",
+        "    return sorted(order, key=lambda o: o.paid)",
     )
     assert scopes.whole(source) == frozenset(
         {("<module>", 1), ("ship", 2), ("<lambda>", 3)}
@@ -37,9 +38,9 @@ def test_2f8b6c05():
     A cover naming ship keeps its code and the code of each scope that
     its code makes, the lambda; not the generator expression, which the
     module's code makes, as it evaluates the def's defaults."""
-    source = (
-        "def ship(order, ids=tuple(i for i in IDS)):\n"
-        "    return sorted(order, key=lambda o: o.paid)\n"
+    source = source_of(
+        "def ship(order, ids=tuple(i for i in IDS)):",
+        "    return sorted(order, key=lambda o: o.paid)",
     )
     assert scopes.named(source, "ship") == frozenset(
         {("ship", 1), ("<lambda>", 2)}
@@ -56,13 +57,13 @@ def test_2f8b6c04():
     comprehension is evaluated by its def's, which starts at its
     decorator. A generator expression's element is evaluated by its own
     code; the expression itself and its first iterable by its def's."""
-    source = (
-        "RATE = 2 if FAST else 1\n"
-        "@cache\n"
-        "def ship(order, fee=3 if FAST else 4):\n"
-        "    return [o for o in order if o]\n"
-        "def total(orders):\n"
-        "    return sum(o.amount for o in orders)\n"
+    source = source_of(
+        "RATE = 2 if FAST else 1",
+        "@cache",
+        "def ship(order, fee=3 if FAST else 4):",
+        "    return [o for o in order if o]",
+        "def total(orders):",
+        "    return sum(o.amount for o in orders)",
     )
     tree = ast.parse(source)
     evaluating = scopes.code_scopes(tree)

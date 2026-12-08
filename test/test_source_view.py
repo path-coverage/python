@@ -7,6 +7,7 @@ import pytest
 import path_coverage
 from path_coverage import source_view
 from schema_urls import SOURCE_SCHEMA
+from sources import source_of
 from test_kernel import (
     NEVER_IMPORTED,
     SINGLE_AND,
@@ -55,7 +56,7 @@ def test_3b8f1d07(tmp_path, capsys):
     edited = tmp_path / "edited"
     shutil.copytree(SINGLE_AND, edited)
     trails_py = edited / "src" / "single_and_trails.py"
-    trails_py.write_text(trails_py.read_text() + "# edited\n")
+    trails_py.write_text(trails_py.read_text() + source_of("# edited"))
     run = tmp_path / "run" / "path_coverage.json"
     out = tmp_path / "source.json"
     with pytest.raises(ValueError) as refused:
