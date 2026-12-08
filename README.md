@@ -17,6 +17,7 @@ It was started by the engineers at
 - [Getting started](#getting-started)
 - [Use when you cannot edit the code!](#use-when-you-cannot-edit-the-code)
 - [Reporting saved runs](#reporting-saved-runs)
+- [Counting paths without a run](#counting-paths-without-a-run)
 - [Not analysing a block](#not-analysing-a-block)
 - [How path_coverage is tested](#how-path_coverage-is-tested)
 - [Further docs](#further-docs)
@@ -84,7 +85,7 @@ which each release may change. Install the wheel of a
 [release](https://github.com/path-coverage/python/releases), eg:
 
 ```sh
-pip install https://github.com/path-coverage/python/releases/download/v0.0.19/path_coverage-0.0.19-py3-none-any.whl
+pip install https://github.com/path-coverage/python/releases/download/v0.0.20/path_coverage-0.0.20-py3-none-any.whl
 ```
 
 [Installation](docs/installation.md) covers pinning the wheel by its
@@ -160,6 +161,25 @@ Functions over --max-paths=8: 1
 
 [path_coverage_report](docs/collector.md#path_coverage_report) covers
 each of its arguments and options.
+
+## Counting paths without a run
+
+`path_coverage_counts` counts each function's paths from its source
+alone, as a run counts them, without running any test. It prints how the
+counts spread, in buckets that are powers of 2 unless `--buckets` gives
+other edges, so the tables of two runs line up row by row:
+
+```text
+$ path_coverage_counts --max-paths 16 --omit 'src/scripts/**' . src
+        paths  functions      %
+            1      4,081   56.8  ############################################################
+            2      1,564   21.8  #######################
+          ...
+32,769-65,536          1    0.0  #
+functions: 7,190  over 16: 145 (2.0%)
+```
+
+`--json` lists each function, its file, line and count instead.
 
 ## Not analysing a block
 
