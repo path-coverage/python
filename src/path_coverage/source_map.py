@@ -11,13 +11,8 @@ import ast
 from . import decision_paths, leaving, manifest, method_statements
 from .evaluations import Count, Reach, Shape
 from .parents import parents
+from .scopes import SCOPES, code_key
 from .spans import span
-
-# The nodes Python compiles to a code object of their own.
-SCOPES = method_statements.OWN_FRAMES
-
-# The name Python gives the code object of a scope with no name of its own.
-SCOPE_NAMES = {ast.Lambda: "<lambda>", ast.GeneratorExp: "<genexpr>"}
 
 
 class Source:
@@ -28,22 +23,17 @@ class Source:
     the loops holding it, outermost first}, a for's, a while's or an
     inlined comprehension generator's. whiles is {span of a while's test:
     its loop's name}; fixed_whiles, those of whiles whose test Python
-    compiles to no branch, as manifest.fixed_test says. repeats is
+    compiles to no branch, as manifest.static_truth says. repeats is
     {decision name: the name of the while whose test holds it}, as it runs
     again with each test."""
 
-    def __init__(self, file, kept):
-        """file, a source_file.File, with kept the line numbers measured,
-        eg scopes.whole(file.text): a decision on no kept line has no shape
-        and no leaf, so none is wrapped."""
-        self.kept = kept
-        tree, nodes = file.tree, file.nodes
-        measured = file.measured_by(kept)
-        conditions = {
-            name: condition
-            for name, condition in file.decisions.items()
-            if name in measured
-        }
+    def __init__(self, file):
+        """file, a source_file.File, holding only the decisions its cover
+        measures: a decision that it does not measure has no shape and no
+        leaf, so none is wrapped. Code and nodes are kept as file's measures and
+        evaluated say."""
+        self.file = file
+        tree, nodes, conditions = file.tree, file.nodes, file.decisions
         self.tree = tree
         self.parents = parents(tree)
         self.spans = {
@@ -64,9 +54,10 @@ class Source:
         self._name_loops(file, {name: nodes[name] for name in conditions})
 
     def _name_rows(self, file):
-        """Notes, of file, a source_file.File: each code object's node, by
-        (name, first line); each function's entry's name; each return or
-        raise whose runs are counted, with its name. It notes marks too:
+        """Notes, of file, a source_file.File: each code object's node, as
+        _scopes gives them; each measured function's entry's name, as
+        _entries does; each return or raise whose runs are counted, with
+        its name. It notes marks too:
         each statement whose runs are counted, with the action counting
         them. That is a Reach for such a return or raise, a step of its way,
         and a Count for each other statement of a function, so the tests
@@ -74,21 +65,8 @@ class Source:
         tree, path, columns = self.tree, file.path, file.columns
         reaches = set(method_statements.reaches(file))
         counted = set(method_statements.counted(file))
-        self.scopes = {
-            (
-                getattr(node, "name", SCOPE_NAMES.get(type(node))),
-                first_line(node),
-            ): node
-            for node in ast.walk(tree)
-            if isinstance(node, SCOPES)
-        }
-        self.entries = {
-            (node.name, first_line(node)): columns.name(
-                path, node.lineno, node.col_offset
-            )
-            for node in ast.walk(tree)
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        }
+        self.scopes = _scopes(tree)
+        self.entries = _entries(file)
         self.statements = [
             (node, name)
             for node in ast.walk(tree)
@@ -114,13 +92,13 @@ class Source:
         written, with its loop's name; the loops holding each decision,
         counted statement and loop; and the while whose test holds each
         decision."""
-        kept, path, columns = self.kept, file.path, file.columns
+        path, columns = file.path, file.columns
         self._loop_names = {
             node: columns.name(path, *place)
             for node, place in manifest.loop_places(
                 file.text, self.tree
             ).items()
-            if place[0] in kept
+            if file.evaluated(node)
         }
         whiles = self._kept_whiles(path, columns)
         self.fors = {
@@ -130,7 +108,7 @@ class Source:
         self.fixed_whiles = {
             span(node.test): name
             for node, name in whiles.items()
-            if manifest.fixed_test(node.test)
+            if manifest.static_truth(node.test) is not None
         }
         self._loop_names.update(whiles)
         held = [
@@ -149,8 +127,8 @@ class Source:
         }
 
     def _kept_whiles(self, path, columns):
-        """{node: name} of each while on a kept line of the file path, named
-        by where it is written, its columns counted by columns."""
+        """{node: name} of each while kept code runs, in the file path,
+        named by where it is written, its columns counted by columns."""
         whiles = {
             node: columns.name(path, node.lineno, node.col_offset)
             for node in ast.walk(self.tree)
@@ -159,7 +137,7 @@ class Source:
         return {
             node: name
             for node, name in whiles.items()
-            if node.lineno in self.kept
+            if self.file.evaluated(node)
         }
 
     def _note(self, shape, condition, node):
@@ -209,25 +187,31 @@ class Source:
             child, parent = parent, self.parents.get(parent)
         return None
 
+    def _looping(self, comprehension, generators):
+        """The names of the loops among generators, comprehension's: all
+        but those that assign their one item, as manifest.assigns tells."""
+        return [
+            self._loop_names[each]
+            for each in generators
+            if not manifest.assigns(comprehension, each)
+        ]
+
     def _repeating(self, child, parent):
         """The names, outermost first, of the loops of parent each pass of
         which runs child, a node right inside it, again."""
         if isinstance(parent, (ast.For, ast.While)):
-            return (
-                [self._loop_names[parent]]
-                if parent in self._loop_names and child in parent.body
-                else []
-            )
+            return [self._loop_names[parent]] if child in parent.body else []
         elif isinstance(parent, ast.comprehension) and isinstance(
             self.parents[parent], manifest.INLINED
         ):
-            generators = self.parents[parent].generators
+            comprehension = self.parents[parent]
+            generators = comprehension.generators
             upto = generators.index(parent) + (child is not parent.iter)
-            return [self._loop_names[each] for each in generators[:upto]]
+            return self._looping(comprehension, generators[:upto])
         elif isinstance(parent, manifest.INLINED) and not isinstance(
             child, ast.comprehension
         ):
-            return [self._loop_names[each] for each in parent.generators]
+            return self._looping(parent, parent.generators)
         else:
             return []
 
@@ -237,6 +221,31 @@ class Source:
         while not isinstance(node, (*SCOPES, ast.Module)):
             node = self.parents[node]
         return node
+
+
+def _scopes(tree):
+    """{key: node} of each node of tree that Python compiles to a code
+    object of its own, a def, class, lambda or generator expression, by
+    its key as scopes.code_key gives it."""
+    return {
+        code_key(node): node
+        for node in ast.walk(tree)
+        if isinstance(node, SCOPES)
+    }
+
+
+def _entries(file):
+    """{key: name} of each function of file, a source_file.File, whose own
+    code file measures, by its key as scopes.code_key gives it, named where
+    its def starts, eg {("pay", 1): "k.py:1:0"}."""
+    return {
+        code_key(node): file.columns.name(
+            file.path, node.lineno, node.col_offset
+        )
+        for node in ast.walk(file.tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        if file.measures(code_key(node))
+    }
 
 
 def case_patterns(match):
@@ -249,17 +258,3 @@ def case_patterns(match):
         found.append(at)
         at += 1 + (case.guard is not None)
     return tuple(found)
-
-
-def first_line(node):
-    """The line Python starts node's code object at: its first decorator's,
-    else its own."""
-    return min(
-        [
-            node.lineno,
-            *(
-                decorator.lineno
-                for decorator in getattr(node, "decorator_list", [])
-            ),
-        ]
-    )

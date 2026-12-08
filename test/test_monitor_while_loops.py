@@ -42,6 +42,7 @@ WHILES = {
     "a conditional expression": (
         "while (i < n) if a else (i < 1):\n    i += 1\n"
     ),
+    "a literal arm": "while (i < n) if a else False:\n    i += 1\n",
     "a decision in its body": "while i < n:\n    i += 2 if a else 1\n",
     "a return in its body": (
         "while i < n:\n    if a:\n        return -1\n    i += 1\n"

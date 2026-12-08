@@ -82,11 +82,15 @@ def _asserting_loader(kernel):
 def start():
     """Copies the package, then starts the copy covering src/ and test/,
     groups code and test, reporting html and JSON into REPORTS when pytest
-    unconfigures, with MAX_PATHS, in the events mode
-    PATH_COVERAGE_SELF_EVENTS names, monitoring when it is not set. This
-    file and suites.py, loaded before it starts, run outside the measured
-    run, so are skipped; so are the files that the suite
-    leaves out, which never run. Returns the copy's kernel, which counts
+    unconfigures, with MAX_PATHS. It runs in the events mode
+    PATH_COVERAGE_SELF_EVENTS names, rewrite when it is not set. Python
+    raises no events for any tool inside a sys.monitoring callback.
+    Rewrite mode counts by calls inserted in the code, which run there
+    too, so the package's own callbacks are counted for each test that
+    fires them, not only for those calling them directly. This file and
+    suites.py, loaded before it starts, run outside the measured run, so
+    are skipped; so are the files that the suite leaves out, which never
+    run. Returns the copy's kernel, which counts
     each test under its node id as the test runs."""
     into = Path(tempfile.mkdtemp(prefix="path_coverage_self."))
     copy(into)
@@ -107,7 +111,7 @@ def start():
         coverage_dir=REPORTS,
         report=[],
         groups=GROUPS,
-        events=os.environ.get("PATH_COVERAGE_SELF_EVENTS", "monitoring"),
+        events=os.environ.get("PATH_COVERAGE_SELF_EVENTS", "rewrite"),
         max_paths=MAX_PATHS,
         on_exit=_reports.append,
     )

@@ -21,22 +21,23 @@ class File(NamedTuple):
     columns: Columns
     disabled: set
     sha256: str
-    evaluated_in: dict
+    evaluating: dict
+    measured: frozenset
 
     @classmethod
-    def of(cls, path, text):
-        """The File of text, the source at path, its decisions named in
-        path, their nodes in the one tree its parse gives, the Columns of
-        its text, and the line numbers it disables, as manifest.found gives
-        them. Its sha256 is the hex digest of its text's UTF-8 bytes. Its
-        evaluated_in gives each decision the first line of the code that
-        evaluates it, as scopes.code_lines has it."""
+    def of(cls, path, text, measured):
+        """The File of text, the source at path, holding only what its
+        cover measures. measured is the keys of that code, as scopes.parse's
+        kept gives them. It holds only the decisions that code evaluates,
+        named in path, with their nodes in the one tree its parse gives. It
+        holds the Columns of its text and the line numbers it disables, as
+        manifest.found gives them, and the hex sha256 of its text's UTF-8
+        bytes. Its evaluating gives each node of its tree the key of the
+        code that evaluates it, as scopes.code_scopes has it."""
         columns = Columns(text)
         tree, decisions, nodes, disabled = manifest.found(text, path, columns)
         sha256 = hashlib.sha256(text.encode()).hexdigest()
-        lines = scopes.code_lines(tree)
-        evaluated_in = {name: lines[node] for name, node in nodes.items()}
-        return cls(
+        found = cls(
             path,
             text,
             tree,
@@ -45,8 +46,19 @@ class File(NamedTuple):
             columns,
             disabled,
             sha256,
-            evaluated_in,
+            scopes.code_scopes(tree),
+            frozenset(measured),
         )
+        return found.kept(
+            {name for name, node in nodes.items() if found.evaluated(node)}
+        )
+
+    @classmethod
+    def whole(cls, path, text):
+        """The File of text, the source at path, as a cover of the whole
+        file measures it: every decision of its module's code and of each
+        of its scopes', as scopes.whole keys them."""
+        return cls.of(path, text, scopes.whole(text))
 
     @staticmethod
     def same_files(run, files, listed):
@@ -62,13 +74,16 @@ class File(NamedTuple):
                 f"{run} measured other files: {', '.join(differing)}"
             )
 
-    def measured_by(self, lines):
-        """The names of this File's decisions a cover keeping lines, its
-        kept line numbers, measures: those whose code starts on one of
-        them, as evaluated_in gives it."""
-        return {
-            name for name, line in self.evaluated_in.items() if line in lines
-        }
+    def measures(self, key):
+        """True when this File's cover measures the code object of key,
+        (co_name, co_firstlineno) as scopes.code_key gives it."""
+        return key in self.measured
+
+    def evaluated(self, node):
+        """True when node, of this File's tree, is evaluated by code its
+        cover measures: a def's default by the code around the def, as
+        evaluating has it, not by the def's own."""
+        return self.measures(self.evaluating[node])
 
     def kept(self, keeping):
         """This File with only its decisions that keeping names, and only

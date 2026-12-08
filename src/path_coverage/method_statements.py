@@ -7,10 +7,12 @@ from dataclasses import dataclass
 
 from . import decision_paths, leaving, naming
 from . import totals as path_totals
+from .scopes import SCOPES, code_key
 from .manifest import (
     INLINED,
     UNMEASURED,
     Arm,
+    assigns,
     loop_places,
     if_keywords,
     keyword_before,
@@ -49,15 +51,6 @@ UNSEEN = (
     ast.ListComp,
     ast.SetComp,
     ast.DictComp,
-    ast.GeneratorExp,
-)
-
-# The nodes whose code runs in a frame of its own, not its function's.
-OWN_FRAMES = (
-    ast.FunctionDef,
-    ast.AsyncFunctionDef,
-    ast.ClassDef,
-    ast.Lambda,
     ast.GeneratorExp,
 )
 
@@ -110,12 +103,16 @@ def _own_loops(function):
     waiting = list(reversed(function.body))
     while waiting:
         node = waiting.pop()
-        if isinstance(node, (*OWN_FRAMES, *UNMEASURED)):
+        if isinstance(node, (*SCOPES, *UNMEASURED)):
             continue
         if isinstance(node, ast.For):
             found.append(node)
         if isinstance(node, INLINED):
-            found += node.generators
+            found += [
+                generator
+                for generator in node.generators
+                if not assigns(node, generator)
+            ]
         waiting += reversed(list(ast.iter_child_nodes(node)))
     return found
 
@@ -136,14 +133,15 @@ def reaches(file):
 
 
 def counted(file):
-    """The names of the statements that reaches does not name, in source order,
-    function by function, eg ["k.py:3:4"]: those of every function in file
-    whose runs are counted with no step of a way. With reaches, they
-    tell the tests that run any line of a function."""
+    """The names of the statements that reaches does not name, in source
+    order, function by function, eg ["k.py:3:4"]: those of every function
+    in file that collected lists whose runs are counted with no step of a
+    way. With reaches, they tell the tests that run any line of a
+    function."""
     reached = set(reaches(file))
     return [
         name
-        for function in _defs(file.tree)
+        for function, _ in collected(file).values()
         for each in _own_statements(function)
         if (name := file.columns.name(file.path, each.lineno, each.col_offset))
         not in reached
@@ -160,7 +158,7 @@ def _own_statements(function):
     while waiting:
         statement = waiting.pop()
         found.append(statement)
-        if isinstance(statement, OWN_FRAMES):
+        if isinstance(statement, SCOPES):
             continue
         for child in ast.iter_child_nodes(statement):
             if isinstance(child, ast.stmt):
@@ -221,13 +219,15 @@ def totals(file, paths, reached):
 
 def flows(files, paths, reached):
     """{def decision: [taken, size]} of every function's flow in files,
-    {path relative to root: source_file.File}, as totals gives them, and each
-    file's top level's, as top_level gives it, named for line 0, which no
-    function is on. Example: {"k.py:1:0": [2, 4], "k.py:0:0": [1, 2]}."""
+    {path relative to root: source_file.File}, as totals gives them. Each
+    file that measures its module's code adds its top level's, as
+    top_level gives it, named for line 0, which no function is on.
+    Example: {"k.py:1:0": [2, 4], "k.py:0:0": [1, 2]}."""
     found = {}
     for path, file in files.items():
         found.update(totals(file, paths, reached))
-        found[f"{path}:0:0"] = top_level(file, paths)
+        if file.measures(code_key(file.tree)):
+            found[f"{path}:0:0"] = top_level(file, paths)
     return found
 
 
@@ -275,9 +275,10 @@ def _taken_decision(row, paths):
 
 
 def collected(file):
-    """{def decision: (def node, rows)} for each function in file, in source
-    order, its rows found in the very tree the manifest found its decisions
-    in, so each decision is known by its node."""
+    """{def decision: (def node, rows)} for each function in file whose own
+    code file measures, in source order, its rows found in the very tree
+    the manifest found its decisions in, so each decision is known by its
+    node."""
     finder = _Rows(file)
     return {
         file.columns.name(file.path, node.lineno, node.col_offset): (
@@ -285,6 +286,7 @@ def collected(file):
             finder.rows(node),
         )
         for node in _defs(file.tree)
+        if file.measures(code_key(node))
     }
 
 

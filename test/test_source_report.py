@@ -77,7 +77,7 @@ def test_5e2a9130():
     each group, each flow row's top coloured, a return's too, and each
     covered file's lines and decisions, each decision's fold headed by its flow
     row's top."""
-    file = File.of("k.py", KATA)
+    file = File.whole("k.py", KATA)
     decisions = file.decisions
     files = {"k.py": file}
     flows = {

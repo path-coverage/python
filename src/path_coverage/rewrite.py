@@ -9,9 +9,9 @@ from . import inserted_records
 def instrument(text, name, path, evaluations, compiler, kept):
     """(code, record) of text, the source of the file path, named name as
     decisions name it: its parse with every record rewrite mode inserts
-    on a kept line, kept the line numbers measured, compiled by compiler,
-    logging on evaluations. The module must bind record as
-    inserted_records.NAME."""
+    in kept code, compiled by compiler, logging on evaluations. kept holds
+    the keys of the code measured, as scopes.code_key gives them. The
+    module must bind record as inserted_records.NAME."""
     code, record, source = inserted_records.instrumented(
         text, name, path, evaluations, compiler, kept, "rewrite"
     )

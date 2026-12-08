@@ -30,7 +30,7 @@ rewrite mode inserts every record its events come from."""
 import ast
 from dataclasses import dataclass
 
-from . import frames, manifest, naming
+from . import frames, manifest
 from .evaluations import (
     Answer,
     Begin,
@@ -47,7 +47,8 @@ from .evaluations import (
 )
 from .source_file import File
 from .parents import parents
-from .source_map import Source, first_line
+from .scopes import code_key
+from .source_map import Source
 from .spans import span
 
 # The name the inserted calls call, bound in each measured module.
@@ -130,38 +131,23 @@ class Items:
 
 
 @dataclass(frozen=True)
-class BlockItems:
-    """The record of the iterable of a block call's generator expression,
-    eg any(...)'s: it begins the block call, then gives each item."""
-
-    shape: Shape
-
-    def logged(self, evaluations, frame, value):
-        """An iterator over value's items, logging each one given, having
-        begun the block call, in frame, the caller's, where the iterable is
-        made."""
-        evaluations.note(_key(frame), (Begin(self.shape),))
-        return _Passes(
-            Items((Item(self.shape),), ()),
-            evaluations,
-            _key(frame),
-            iter(value),
-        )
-
-
-@dataclass(frozen=True)
 class BlockAnswer:
     """The record of the element of a block call's generator expression:
-    its answer for the latest item."""
+    one more item given, and its answer. The element is evaluated once for
+    each item the block call receives, after every filter and every for."""
 
     shape: Shape
 
     def logged(self, evaluations, frame, value):
-        """value's truth, all the block call tests, having logged it as the
-        answer in the frame that resumed frame, the generator's, which is
-        the block call's caller, where its other actions are logged."""
+        """value's truth, all the block call tests, having logged the item
+        and its answer in the frame that resumed frame, the generator's,
+        which is the block call's caller, where its other actions are
+        logged."""
         truth = bool(value)
-        evaluations.note(_key(frame.f_back), (Answer(self.shape, truth),))
+        evaluations.note(
+            _key(frame.f_back),
+            (Item(self.shape), Answer(self.shape, truth)),
+        )
         return truth
 
 
@@ -224,17 +210,6 @@ class Recorder:
         )
 
 
-def _kept_marks(source):
-    """[(node, action), ...] of source's marks, a source_map.Source's, on
-    the lines it keeps."""
-    kept = source.kept
-    return [
-        (node, action)
-        for node, action in source.marks
-        if naming.line_of(action.name) in kept
-    ]
-
-
 def _reaches(marks):
     """{span: action} of marks, [(node, action), ...], for every node but
     a while, which counts its test instead."""
@@ -255,16 +230,16 @@ def _tests_counted(marks):
     }
 
 
-def _kept_entries(tree, source):
+def _entries(tree, source):
     """{span: entry} of each def in tree, a parse of source, a
-    source_map.Source, on a line source keeps: its entry as source names
-    it by the def's name and first line."""
-    kept = source.kept
+    source_map.Source, that source has an entry for, its own code being
+    measured: its entry as source names it by the def's key, as
+    scopes.code_key gives it."""
     defs = [node for node in ast.walk(tree) if isinstance(node, _DEFS)]
     return {
-        span(node): source.entries[(node.name, first_line(node))]
+        span(node): source.entries[code_key(node)]
         for node in defs
-        if first_line(node) in kept
+        if code_key(node) in source.entries
     }
 
 
@@ -291,15 +266,15 @@ def _leaf_records(tree, source):
 
 def _entry_records(tree, source):
     """{"entries"} of tree, a parse of source, a source_map.Source: each
-    kept def's entry."""
-    return {"entries": _kept_entries(tree, source)}
+    measured def's entry."""
+    return {"entries": _entries(tree, source)}
 
 
 def _reach_records(tree, source):
     """{"reaches", "tests_counted"} of source, a source_map.Source, tree
-    its parse: the kept marks of statements counted, and of whiles whose
-    tests count their runs."""
-    marks = _kept_marks(source)
+    its parse: the marks of statements counted, and of whiles whose tests
+    count their runs."""
+    marks = source.marks
     return {"reaches": _reaches(marks), "tests_counted": _tests_counted(marks)}
 
 
@@ -323,13 +298,13 @@ def _block_records(tree, source):
 
 def _generator_record(child, parent, expression, shape):
     """The record of child, held by parent, in expression, the generator
-    expression of a block call of shape: its element's, giving an answer;
-    or its first iterable's, beginning it and giving each item. None for
-    any other child."""
+    expression of a block call of shape: its element's, giving an item
+    and its answer; or its first iterable's, beginning it. None for any
+    other child."""
     if child is expression.elt:
         return BlockAnswer(shape)
     elif parent is expression.generators[0] and child is parent.iter:
-        return BlockItems(shape)
+        return Mark((Begin(shape),))
     else:
         return None
 
@@ -473,26 +448,46 @@ class _Inserter(ast.NodeTransformer):
         iterable's; or a match's subject's."""
         if not isinstance(child, ast.expr):
             return child
-        wrapped = self._loop_wrapped(child, self._leaf_wrapped(child, parent))
-        record = self._record_of(child, parent)
-        if record is not None:
+        wrapped = self._leaf_wrapped(child, parent, self._ended(child))
+        wrapped = self._loop_wrapped(child, wrapped)
+        for record in self._records_of(child, parent):
             wrapped = self._call(record, [wrapped], child)
         return wrapped
 
-    def _record_of(self, child, parent):
-        """The record of child, held by parent, as part of a block call,
-        as _block_record gives it, or as a match's subject, as
-        _subject_record does; None when it is neither."""
-        block = self._block_record(child, parent)
-        return self._subject_record(parent) if block is None else block
+    def _ended(self, child):
+        """child in the call that ends the block call it is, when it is one
+        whose records are inserted; else child unchanged. A block call ends
+        before anything holding it uses its answer, so this call is the
+        innermost."""
+        if isinstance(child, ast.Call) and span(child.func) in self.blocks:
+            return self._call(
+                Mark((End(self.blocks[span(child.func)]),)), [child], child
+            )
+        return child
 
-    def _leaf_wrapped(self, child, parent):
-        """child, an expression held by parent, in the call that records
-        its outcome when it is a leaf counted, after the match's case's
-        outcome when parent is a case; else child unchanged."""
+    def _records_of(self, child, parent):
+        """Every record child, held by parent, takes as part of what holds
+        it, innermost first: its part in the block call holding it, as
+        _generator_part gives it; and the opening of the match it is the
+        subject of. One child can be both and also a block call itself, eg
+        any(...) as the element of all(...), or as a match's subject."""
+        return [
+            record
+            for record in (
+                self._generator_part(child, parent),
+                self._subject_record(parent),
+            )
+            if record is not None
+        ]
+
+    def _leaf_wrapped(self, child, parent, wrapped):
+        """wrapped, child as wrapped so far, child an expression held by
+        parent, in the call that records its outcome when it is a leaf
+        counted, after the match's case's outcome when parent is a case;
+        else wrapped unchanged."""
         at = span(child)
         if not (at in self.source.leaves and self._counted(child, parent)):
-            return child
+            return wrapped
         before = (
             self._matched(parent) if isinstance(parent, ast.match_case) else ()
         )
@@ -506,7 +501,7 @@ class _Inserter(ast.NodeTransformer):
             )
             for truth in (False, True)
         ]
-        return self._call(Leaf(*truths, self._tested(child)), [child], child)
+        return self._call(Leaf(*truths, self._tested(child)), [wrapped], child)
 
     def _loop_wrapped(self, child, wrapped):
         """wrapped, child as wrapped so far, in the call that records a
@@ -533,13 +528,11 @@ class _Inserter(ast.NodeTransformer):
         else:
             return wrapped
 
-    def _block_record(self, child, parent):
-        """The record of child, held by parent, as part of a block call:
-        the call's, ending it; its generator expression's element's, giving
-        an answer; or its first iterable's, beginning it and giving each
-        item. None for any other child."""
-        if isinstance(child, ast.Call) and span(child.func) in self.blocks:
-            return Mark((End(self.blocks[span(child.func)]),))
+    def _generator_part(self, child, parent):
+        """The record of child, held by parent, as part of the generator
+        expression of a block call: its element's, giving an item and its
+        answer; or its first iterable's, beginning it. None for any other
+        child."""
         expression = self._expression_holding(parent)
         call = self.parents.get(expression)
         if not (
@@ -616,11 +609,12 @@ def _docstring(body):
 
 def instrumented(text, name, path, evaluations, compiler, kept, mode):
     """(code, record, source) of text, the source of the file path, named
-    name as decisions name it, with kept the line numbers measured. They
+    name as decisions name it, with kept the keys of the code measured,
+    as scopes.code_key gives them. They
     are its source_map.Source; its parse with the records mode inserts,
     logging on evaluations, compiled by compiler; and the function the
     inserted calls call, which the module must bind as NAME."""
-    source = Source(File.of(name, text), kept)
+    source = Source(File.of(name, text, kept))
     recorder = Recorder(evaluations)
     code = compiler(rewrite(ast.parse(text), source, recorder, mode), path)
     recorder.calls_from(code)

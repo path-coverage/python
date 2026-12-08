@@ -536,7 +536,12 @@ class _Built:
     def _if(self, statement, then, exits):
         """The state running the if statement, then going on to then: on a
         path whose test is true its body, else its else, a decision in its
-        test decided first, as _decided says."""
+        test decided first, as _decided says. A test whose truth
+        manifest.static_truth knows is no decision: only the arm it picks
+        runs."""
+        arm = manifest.picked_arm(statement)
+        if arm is not None:
+            return self.block(arm, then, exits)
         arms = {
             True: self.block(statement.body, then, exits),
             False: self.block(statement.orelse, then, exits),
@@ -560,7 +565,15 @@ class _Built:
         written. That code goes out by raising where it runs: a def's,
         class's or lambda's making, any other's own code after its
         children's, so after the steps they take, and a decision's in its
-        leaves, before it steps. raising is None outside a try's body."""
+        leaves, before it steps. raising is None outside a try's body. A
+        node whose truth manifest.static_truth knows runs nothing, and a
+        conditional expression whose test's truth it knows runs only the
+        arm that truth picks, as Python compiles only that code."""
+        if manifest.static_truth(node) is not None:
+            return then
+        arm = manifest.picked_arm(node) if isinstance(node, ast.IfExp) else None
+        if arm is not None:
+            return self.expression(arm, then, gives, raising)
         if isinstance(node, _OWN_FRAMES):
             return _raising(then, raising)
         if isinstance(node, ast.GeneratorExp):
@@ -691,8 +704,10 @@ class _Built:
         """The state running generators, the rest of node's, a list, set or
         dict comprehension's, then going on to then. Each is a loop, as a
         for statement is: its iterable's decisions, then a fork by its for
-        keyword. The fork is no pass, or one, its filters stepping in
-        order, a false one ending the pass, then the next generator; with
+        keyword. One that assigns its one item, as manifest.assigns tells,
+        is no loop: its item's decisions, then its filters, run once. The
+        fork is no pass, or one, its filters stepping in order, a false one
+        ending the pass, then the next generator; with
         none left, the element's decisions. Without loop_forks no generator
         is a fork or takes a step: each pass is walked once, inline. Code in
         any of them able to raise goes out by raising, as expression says."""
@@ -706,11 +721,17 @@ class _Built:
         generator = generators[0]
         state = self._comprehension(node, generators[1:], then, raising)
         for test in reversed(generator.ifs):
-            state = self._decided(
-                self.filters[test],
-                lambda each, onward=state: onward if each[0] else then,
-                raising=raising,
-            )
+            truth = manifest.static_truth(test)
+            if truth is None:
+                state = self._decided(
+                    self.filters[test],
+                    lambda each, onward=state: onward if each[0] else then,
+                    raising=raising,
+                )
+            elif not truth:
+                state = then
+        if manifest.assigns(node, generator):
+            return self.expression(generator.iter, state, raising=raising)
         return self._passes(
             generator.iter,
             (self.loops[id(generator)], self.loop_forks),

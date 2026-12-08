@@ -1,10 +1,9 @@
-"""Which lines a cover glob's ::qualname keeps: those of the def or class
-it names, every def nested in it included, so a run can report one
-function or class alone. Example: cover "src/orders.py::Order.ship"."""
+"""Which code a cover glob's ::qualname keeps: that of the def or class
+it names, and of every scope its code makes, so a run can report one
+function or class alone. Each code object is keyed as Python names it,
+by (co_name, co_firstlineno). Example: cover "src/orders.py::Order.ship"."""
 
 import ast
-
-from . import naming
 
 # Between a cover glob and the qualname it narrows to.
 SEPARATOR = "::"
@@ -12,16 +11,25 @@ SEPARATOR = "::"
 # The nodes a qualname's names name.
 DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
+# The nodes Python compiles to a code object of their own, its frame not
+# that of the code around it.
+SCOPES = (*DEFS, ast.Lambda, ast.GeneratorExp)
+
+# The name Python gives the code object of a scope with no name of its own,
+# and of a module.
+SCOPE_NAMES = {ast.Lambda: "<lambda>", ast.GeneratorExp: "<genexpr>"}
+MODULE_NAME = "<module>"
+
 
 def parse(cover):
     """(glob, kept) of a cover entry: its file glob, and kept(source,
-    path), the lines measured in the file at path, of source. For a cover
-    with no :: they are all of them, as whole gives them. For one with,
-    they are those of the defs and classes its qualname names; ValueError
+    path), the keys of the code measured in the file at path, of source.
+    For a cover with no :: they are all of them, as whole gives them. For
+    one with, they are those named gives for its qualname; ValueError
     naming cover, path and the first name missing for a file holding none.
     A qualname that is not names joined by dots is refused, naming it.
-    Example: "src/orders.py::Order.ship" gives "src/orders.py" and ship's
-    lines."""
+    Example: "src/orders.py::Order.ship" gives "src/orders.py" and the keys
+    of ship's code."""
     glob, separator, qualname = cover.partition(SEPARATOR)
     if not separator:
         return glob, lambda source, path: whole(source)
@@ -46,73 +54,91 @@ def _is_qualname(text):
 
 
 def _named(cover, qualname, source, path):
-    """The lines of the defs and classes qualname names in source, the
-    file at path; ValueError naming cover, path and the first name
-    missing, for a file holding none."""
-    kept = lines(source, qualname)
+    """The keys of the code that qualname keeps in source, the file at
+    path, as named gives them; ValueError naming cover, path and the first
+    name missing, for a file holding none of it."""
+    kept = named(source, qualname)
     if not kept:
         raise ValueError(f"cover {cover!r}: {lacking(source, qualname, path)}")
     return kept
 
 
 def whole(source):
-    """The line numbers of all of source, 0 among them for its top level.
-    A file covered whole keeps these."""
-    return frozenset(range(len(source.splitlines()) + 1))
+    """The keys, as code_key gives them, of all of source's code: its
+    module's and each of its scopes'. A file covered whole keeps these."""
+    tree = ast.parse(source)
+    return _made_by(tree, {tree})
 
 
-def lines(source, qualname):
-    """The line numbers of every def or class in source that qualname,
-    names from the module down joined by dots, names, each from its first
-    decorator, or its def line, to its last; empty when it names none.
-    Example: "Order.ship" gives ship's lines, both defs' for a property's
-    getter and setter. A decorated def's code starts at its decorator."""
-    kept = set()
-    for node in _found(ast.parse(source), qualname.split(".")):
-        first = (
-            node.decorator_list[0].lineno
-            if node.decorator_list
-            else node.lineno
-        )
-        kept.update(range(first, node.end_lineno + 1))
+def named(source, qualname):
+    """The keys, as code_key gives them, of the code qualname names in
+    source, and of the code that code makes, at any depth; empty when it
+    names none. qualname is names from the module down joined by dots,
+    naming defs and classes. Example: "Order.ship" gives ship's, both
+    defs' for a property's getter and setter, and those of any lambda in
+    them."""
+    tree = ast.parse(source)
+    return _made_by(tree, _found(tree, qualname.split(".")))
+
+
+def _made_by(tree, roots):
+    """The keys of the code of roots, nodes of tree, and of every scope
+    whose code is made by code among them, at any depth. A scope's code is
+    made by the code that evaluates it, so a generator expression in a
+    def's default is made by the code around the def, not the def's."""
+    evaluating = code_scopes(tree)
+    kept = {code_key(node) for node in roots}
+    for node in ast.walk(tree):
+        if isinstance(node, SCOPES) and evaluating[node] in kept:
+            kept.add(code_key(node))
     return frozenset(kept)
 
 
-def code_lines(tree):
-    """{node: the first line of the code that evaluates it} for every
-    node of tree, a module's: its innermost def's, class's or lambda's,
-    as Python gives that code's first line, 0 for the module's own code.
-    A decorator, a default or a base is evaluated by the code around the
-    def or class it is part of, not by that def's or class's own."""
-    lines = {}
-    _code_line(tree, 0, lines)
-    return lines
+def code_scopes(tree):
+    """{node: the key, as code_key gives it, of the code that evaluates
+    it} for every node of tree, a module's: its innermost scope's, as
+    SCOPES has them, the module's own for a node in none. A decorator, a
+    default, a base or a generator expression's first iterable is
+    evaluated by the code around its scope, not by the scope's own."""
+    evaluating = {}
+    _code_scope(tree, code_key(tree), evaluating)
+    return evaluating
 
 
-def _code_line(node, line, lines):
-    """Notes in lines that node, evaluated by the code starting on line,
-    and everything under it, are evaluated where code_lines has them."""
-    lines[node] = line
-    own = _first_line(node)
+def _code_scope(node, key, evaluating):
+    """Notes in evaluating that node, evaluated by the code of key, and
+    everything under it, are evaluated where code_scopes has them."""
+    evaluating[node] = key
+    own = code_key(node) if isinstance(node, SCOPES) else key
+    outside = _evaluated_outside(node)
     for child in ast.iter_child_nodes(node):
-        _code_line(child, line if own is None else own, lines)
-    for outside in _evaluated_outside(node):
-        _code_line(outside, line, lines)
+        if child not in outside:
+            _code_scope(child, own, evaluating)
+    for child in outside:
+        _code_scope(child, key, evaluating)
 
 
-def _first_line(node):
-    """The first line Python gives node's own code, its first decorator's
-    when decorated, for a def, class or lambda; None for any other node,
-    which has no code of its own."""
-    if isinstance(node, DEFS):
-        return (
-            node.decorator_list[0].lineno
-            if node.decorator_list
-            else node.lineno
-        )
-    if isinstance(node, ast.Lambda):
-        return node.lineno
-    return None
+def code_key(node):
+    """The key of node's own code, a module's or a scope's as SCOPES has
+    them: (name, first line), as Python names the code object, by its
+    co_name and co_firstlineno. A module's code starts on line 1."""
+    if isinstance(node, ast.Module):
+        return MODULE_NAME, 1
+    return getattr(node, "name", SCOPE_NAMES.get(type(node))), first_line(node)
+
+
+def first_line(node):
+    """The line Python starts node's code object at: its first decorator's,
+    else its own."""
+    return min(
+        [
+            node.lineno,
+            *(
+                decorator.lineno
+                for decorator in getattr(node, "decorator_list", [])
+            ),
+        ]
+    )
 
 
 def _evaluated_outside(node):
@@ -128,6 +154,8 @@ def _evaluated_outside(node):
         ]
     if isinstance(node, ast.Lambda):
         return node.args.defaults
+    if isinstance(node, ast.GeneratorExp):
+        return [node.generators[0].iter]
     return []
 
 
@@ -170,10 +198,3 @@ def _defs(node):
             yield child
         else:
             yield from _defs(child)
-
-
-def keeps(name, lines):
-    """True when name, a decision's or flow's "path:line:col", is on one
-    of the lines kept for its path in lines, {path: line numbers}."""
-    path, line, _ = naming.parts(name)
-    return line in lines[path]

@@ -3,13 +3,13 @@ from pathlib import Path
 from path_coverage import method_statements
 from path_coverage.source_file import File
 from listings import SHOP_PATHS
-from sources import SHOP
+from sources import SHOP, source_of
 from tallies import untested
 
 
 def _statements(source):
     """{def decision: its statements' rows} for source, as if it were k.py."""
-    return method_statements.of(File.of("k.py", source))
+    return method_statements.of(File.whole("k.py", source))
 
 
 def _placed(source, decision="k.py:1:0"):
@@ -243,7 +243,7 @@ def test_b47e3a14():
         SHOP_INIT
         + "    async def ship(self, order):\n        await order.pack()\n"
     )
-    assert method_statements.names(File.of("k.py", source)) == {
+    assert method_statements.names(File.whole("k.py", source)) == {
         "k.py:2:4": "__init__",
         "k.py:5:4": "ship",
     }
@@ -255,7 +255,7 @@ def test_b47e3a15():
     counted. Each row that is no decision, the return, is reached where its
     statement starts. The write is no row, so not reached; the ternary is
     a decision, its paths already counted."""
-    assert method_statements.reaches(File.of("k.py", SHIP)) == [
+    assert method_statements.reaches(File.whole("k.py", SHIP)) == [
         "k.py:1:0",
         "k.py:5:4",
     ]
@@ -266,7 +266,7 @@ def test_b47e3a19():
     Each statement of ship that is not reached is counted where it starts,
     the write and the ternary's, so the tests that run any line of ship are
     known. The return is reached, so not counted too."""
-    assert method_statements.counted(File.of("k.py", SHIP)) == [
+    assert method_statements.counted(File.whole("k.py", SHIP)) == [
         "k.py:3:4",
         "k.py:4:4",
     ]
@@ -309,7 +309,7 @@ def test_b47e3a18():
     Without reaches, the return is not known.
     It counts as not taken: [1, 3], never more than it ran."""
     totals = [
-        method_statements.totals(File.of("k.py", SHIP), SHIP_SEALED, reached)
+        method_statements.totals(File.whole("k.py", SHIP), SHIP_SEALED, reached)
         for reached in ({"k.py:5:4": 1}, None)
     ]
     assert totals == [{"k.py:1:0": [2, 3]}, {"k.py:1:0": [1, 3]}]
@@ -324,7 +324,7 @@ def test_b47e3a20():
         "        self.orders.append(order)\n"
         "        return order\n"
     )
-    assert method_statements.lasts(File.of("k.py", source)) == {
+    assert method_statements.lasts(File.whole("k.py", source)) == {
         "k.py:2:4": 3,
         "k.py:5:4": 8,
     }
@@ -425,7 +425,7 @@ def test_b47e3a26():
     A row in an arm that is no decision, the first return, is reached where it
     starts too, after ship's entry."""
     assert method_statements.reaches(
-        File.of("k.py", SHIP_RETURNING_PACKED)
+        File.whole("k.py", SHIP_RETURNING_PACKED)
     ) == ["k.py:1:0", "k.py:3:8", "k.py:4:4"]
 
 
@@ -434,7 +434,7 @@ def test_b47e3a22():
     The if is counted where it starts, so a test running only its test is
     known; the returns are reached, so not counted too."""
     assert method_statements.counted(
-        File.of("k.py", SHIP_RETURNING_PACKED)
+        File.whole("k.py", SHIP_RETURNING_PACKED)
     ) == ["k.py:2:4"]
 
 
@@ -443,7 +443,7 @@ def test_b47e3a27():
     A decision outside every function is on no function's flow.
     Each is a top row, for the flow of its own lines, in order.
     ship's and is on its flow, so it is no top row."""
-    rows = method_statements.top_rows(File.of("k.py", SHOP))
+    rows = method_statements.top_rows(File.whole("k.py", SHOP))
     assert [(row.line, row.column, row.top, row.paths) for row in rows] == [
         (1, 9, "ternary", 2),
         (5, 13, "ternary", 2),
@@ -455,7 +455,8 @@ def test_b47e3a28():
     """Example: SHOP, RATE's then taken, SIZE's never, ship's and once.
     The top level's total is [taken, possible] of its top rows' paths.
     ship's and is on its own flow, so it is not in it: [1, 4]."""
-    assert method_statements.top_level(File.of("k.py", SHOP), SHOP_PATHS) == [
+    file = File.whole("k.py", SHOP)
+    assert method_statements.top_level(file, SHOP_PATHS) == [
         1,
         4,
     ]
@@ -465,7 +466,7 @@ def test_b47e3a29():
     """Example: SHOP's flows.
     Each file's top level has a total too, named for line 0.
     No function is on line 0, so every decision is in some total."""
-    files = {"k.py": File.of("k.py", SHOP)}
+    files = {"k.py": File.whole("k.py", SHOP)}
     flows = method_statements.flows(files, SHOP_PATHS, None)
     assert flows == {"k.py:2:0": [1, 3], "k.py:0:0": [1, 4]}
 
@@ -478,7 +479,7 @@ def test_b47e3a30():
     for found in sorted(
         [*root.glob("src/**/*.py"), *root.glob("test/**/*.py")]
     ):
-        file = File.of(found.relative_to(root).as_posix(), found.read_text())
+        file = File.whole(found.relative_to(root).as_posix(), found.read_text())
         in_flows = {
             row.decision
             for rows in method_statements.of(file).values()
@@ -528,7 +529,8 @@ def test_b47e3a32():
     Each row that is no decision, a return here, is reached where it starts.
     So is each function's entry, named by its def's decision: it is reached
     where its body starts, so its calls can be counted."""
-    assert method_statements.reaches(File.of("k.py", SHIP_RETURNING_EARLY)) == [
+    file = File.whole("k.py", SHIP_RETURNING_EARLY)
+    assert method_statements.reaches(file) == [
         "k.py:2:0",
         "k.py:6:8",
         "k.py:7:4",
@@ -541,7 +543,8 @@ def test_b47e3a35():
     Each statement of a function that is not reached is counted, its
     docstring aside, as it runs no code. RATE's write, outside every
     function, is not counted."""
-    assert method_statements.counted(File.of("k.py", SHIP_RETURNING_EARLY)) == [
+    file = File.whole("k.py", SHIP_RETURNING_EARLY)
+    assert method_statements.counted(file) == [
         "k.py:4:4",
         "k.py:5:4",
     ]
@@ -565,7 +568,7 @@ def test_b47e3a36():
         "    seal(box)\n"
     )
     expected = ["k.py:2:4", "k.py:3:8", "k.py:5:8", "k.py:8:4", "k.py:7:8"]
-    assert method_statements.counted(File.of("k.py", source)) == expected
+    assert method_statements.counted(File.whole("k.py", source)) == expected
 
 
 def test_b47e3a37():
@@ -586,13 +589,14 @@ def test_b47e3a37():
         "def bill(order):\n"
         "    return order.total\n"
     )
-    assert list(method_statements.names(File.of("k.py", source)).items()) == [
+    file = File.whole("k.py", source)
+    assert list(method_statements.names(file).items()) == [
         ("k.py:1:0", "ship"),
         ("k.py:2:4", "label"),
         ("k.py:5:0", "pack"),
         ("k.py:10:0", "bill"),
     ]
-    assert method_statements.counted(File.of("k.py", source)) == [
+    assert method_statements.counted(File.whole("k.py", source)) == [
         "k.py:6:4",
         "k.py:7:4",
         "k.py:8:4",
@@ -609,8 +613,22 @@ def test_b47e3a38():
         "        shelf.tidy()\n"
         "    return [order.sku for order in orders]\n"
     )
-    assert method_statements.loops(File.of("k.py", source)) == {
+    assert method_statements.loops(File.whole("k.py", source)) == {
         "k.py:1:0": ["k.py:2:4", "k.py:4:22"]
+    }
+
+
+def test_b47e3a3c():
+    """Example: rushed, a list comprehension over orders whose second for
+    assigns o.rush to m, filtered on m.
+    Its one loop is the first for: Python compiles the second, over one
+    item, to an assignment."""
+    source = source_of(
+        "def rushed(orders):",
+        "    return [m for o in orders for m in (o.rush,) if m]",
+    )
+    assert method_statements.loops(File.whole("k.py", source)) == {
+        "k.py:1:0": ["k.py:2:14"]
     }
 
 
@@ -618,7 +636,7 @@ def test_b47e3a39():
     """Example: SHOP's top rows, its path holding a colon, src/a:b.py.
     A top row's line and column are read from the end of its name, so a
     colon in the path is no part of them."""
-    rows = method_statements.top_rows(File.of("src/a:b.py", SHOP))
+    rows = method_statements.top_rows(File.whole("src/a:b.py", SHOP))
     assert [(row.line, row.column, row.decision) for row in rows] == [
         (1, 9, "src/a:b.py:1:9"),
         (5, 13, "src/a:b.py:5:13"),
@@ -636,7 +654,7 @@ def test_b47e3a3a():
         "    elif SLOW:\n"
         "        RATE = 1\n"
     )
-    rows = method_statements.top_rows(File.of("k.py", source))
+    rows = method_statements.top_rows(File.whole("k.py", source))
     assert [(row.line, row.column, row.top) for row in rows] == [
         (2, 4, "if"),
         (4, 4, "elif"),
@@ -660,7 +678,9 @@ def test_b47e3a3b():
     found = [
         [
             (row.line, row.column, row.top, row.paths, row.decision)
-            for row in method_statements.of(File.of("k.py", source))["k.py:1:0"]
+            for row in method_statements.of(File.whole("k.py", source))[
+                "k.py:1:0"
+            ]
         ]
         for source in sources
     ]
@@ -689,6 +709,6 @@ def test_b47e3a34():
         "    for order in orders:\n"
         "        order.close()\n"
     )
-    assert method_statements.loops(File.of("k.py", source)) == {
+    assert method_statements.loops(File.whole("k.py", source)) == {
         "k.py:1:0": ["k.py:3:4"]
     }

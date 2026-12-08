@@ -2,10 +2,12 @@
 them, eg failing docker build steps, can be merged and reported on once
 they are all done. Run as path_coverage_collector PORT DIR."""
 
+import http.client
 import os
 import signal
 import socket
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -36,15 +38,19 @@ POLL = 0.2
 # How long, in seconds, serve waits on a client that has stopped sending.
 CLIENT_TIMEOUT = 5
 
-# The check each GET path makes of the collector's dir: /alive passes
-# whenever the collector answers; /ready only when dir is a writable
-# directory, so a report sent now could be saved.
+# The check each probe, a request line's method and target, makes of the
+# collector's dir: GET /alive passes whenever the collector answers; GET
+# /ready only when dir is a writable directory, so a report sent now could
+# be saved.
 PROBES = {
-    "/alive": lambda directory: True,
-    "/ready": lambda directory: (
+    (b"GET", b"/alive"): lambda directory: True,
+    (b"GET", b"/ready"): lambda directory: (
         directory.is_dir() and os.access(directory, os.W_OK)
     ),
 }
+
+# The header giving the length of a request's or a reply's body.
+CONTENT_LENGTH = "Content-Length"
 
 
 def serve(server, directory, stop):
@@ -75,15 +81,20 @@ def serve(server, directory, stop):
 def _receive(client, directory, name):
     """Answers the one HTTP request on client, and returns whether a report
     was saved in directory as name. A client that closes without sending a
-    request is closed unanswered."""
+    request is closed unanswered. A request whose method and target are a
+    probe's is answered by that probe; any other is a report. Headers
+    http.client refuses to read, eg more than 100 of them, are answered
+    400, so the collector goes on serving."""
     reader = client.makefile("rb")
-    headers = []
-    while (line := reader.readline()) not in (b"", b"\r\n"):
-        headers.append(line.decode("latin-1"))
-    if not headers:
+    request = reader.readline().split()
+    if not request:
         return False
-    method, _, rest = headers[0].partition(" ")
-    probe = PROBES.get(rest.split(" ")[0]) if method == "GET" else None
+    try:
+        headers = http.client.parse_headers(reader)
+    except http.client.HTTPException:
+        _reply(client, "400 Bad Request")
+        return False
+    probe = PROBES.get(tuple(request[:2]))
     if probe:
         _reply(
             client, "200 OK" if probe(directory) else "503 Service Unavailable"
@@ -94,16 +105,13 @@ def _receive(client, directory, name):
 
 
 def _answer(client, reader, headers, path):
-    """Reads the body of a request with headers and saves it at path. The
+    """Reads the body of a request with headers, an http.client message,
+    and saves it at path. The
     200 is sent only once it is saved, so a 200 always means the report is
     on disk. A body shorter than its Content-Length, eg from a sender that
     died mid-send, is answered 400 and not saved. A save that fails is
     answered 500. Returns whether it was saved."""
-    length = sum(
-        int(value)
-        for name, _, value in (h.partition(":") for h in headers[1:])
-        if name.strip().lower() == "content-length"
-    )
+    length = int(headers.get(CONTENT_LENGTH, 0))
     body = reader.read(length)
     if len(body) < length:
         _reply(client, "400 Bad Request")
@@ -118,17 +126,20 @@ def _answer(client, reader, headers, path):
 
 
 def _save(path, body):
-    """Saves body at path whole or not at all: it is written to path.tmp
-    and renamed, so a collector stopped mid-write leaves no partial report
-    under a run's name."""
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_bytes(body)
+    """Saves body at path whole or not at all: it is written to a fresh
+    temporary file beside path, shared with no other save, then renamed,
+    so a collector stopped mid-write leaves no partial report under a
+    run's name. Beside path, the rename stays on one filesystem, and the
+    system temp dir, read-only in some containers, is never written."""
+    handle, temporary = tempfile.mkstemp(dir=path.parent)
+    with os.fdopen(handle, "wb") as file:
+        file.write(body)
     os.replace(temporary, path)
 
 
 def _reply(client, status):
     """Writes an HTTP response of status, with no body, to client."""
-    client.sendall(f"HTTP/1.1 {status}\r\nContent-Length: 0\r\n\r\n".encode())
+    client.sendall(f"HTTP/1.1 {status}\r\n{CONTENT_LENGTH}: 0\r\n\r\n".encode())
 
 
 def main(argv):

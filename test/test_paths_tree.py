@@ -10,7 +10,7 @@ TOP = (None, None, None, None, None)
 def _places(source):
     """(parent, in, on, leaf, gives) of each row of source's one flow, its
     def on line 1, as if source were k.py."""
-    rows = paths_tree.of(File.of("k.py", source))["k.py:1:0"]
+    rows = paths_tree.of(File.whole("k.py", source))["k.py:1:0"]
     keys = ("parent", "in", "on", "leaf", "gives")
     return {
         key: tuple(place[name] for name in keys) for key, place in rows.items()
@@ -177,7 +177,7 @@ def _misplaced(source):
     """Each misfit of every flow of source, as if it were k.py. The misfits
     are a parent that is no row of its flow, a row on no path, a path that
     its parent does not have, and a row that is its own ancestor."""
-    file = File.of("k.py", source)
+    file = File.whole("k.py", source)
     decisions = file.decisions
     found = []
     for rows in paths_tree.of(file).values():

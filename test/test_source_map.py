@@ -15,8 +15,9 @@ def test_c4e81d08():
     The default is evaluated by the module's code, which a cover of ship
     does not measure, so only the ternary in ship's body has a shape."""
     found = source_map.Source(
-        File.of("k.py", SHIP_RATE_DEFAULT),
-        scopes.lines(SHIP_RATE_DEFAULT, "ship"),
+        File.of(
+            "k.py", SHIP_RATE_DEFAULT, scopes.named(SHIP_RATE_DEFAULT, "ship")
+        )
     )
     assert list(found.shapes) == ["k.py:3:16"]
 
@@ -34,9 +35,7 @@ def test_c4e81d01():
         "    else:\n"
         "        raise LookupError('no order is ok')\n"
     )
-    assert source_map.Source(
-        File.of("k.py", source), scopes.whole(source)
-    ).loops == {
+    assert source_map.Source(File.whole("k.py", source)).loops == {
         "k.py:2:25": (),
         "k.py:3:8": ("k.py:2:4",),
         "k.py:4:12": ("k.py:2:4",),
@@ -46,17 +45,14 @@ def test_c4e81d01():
 
 
 def test_c4e81d02():
-    """Example: paid, then first_paid, its for on lines not kept, as
-    measuring only paid.
-    A for on no kept line is no loop: nothing is held by it, nor named by
-    it."""
+    """Example: paid, then first_paid, its for and its return in code not
+    measured, as measuring only paid.
+    Code not measured holds no loop and no row: only paid's and is
+    named."""
     source = FIRST_PAID_OPENING
     assert source_map.Source(
-        File.of("k.py", source), scopes.lines(source, "paid")
-    ).loops == {
-        "k.py:2:22": (),
-        "k.py:7:12": (),
-    }
+        File.of("k.py", source, scopes.named(source, "paid"))
+    ).loops == {"k.py:2:22": ()}
 
 
 def test_c4e81d04():
@@ -65,7 +61,7 @@ def test_c4e81d04():
     it, as each pass runs it again; its test is where its passes are
     told. Each decision in its test repeats with each pass, its first
     run, before any pass, held by no loop."""
-    found = source_map.Source(File.of("k.py", DRAIN), scopes.whole(DRAIN))
+    found = source_map.Source(File.whole("k.py", DRAIN))
     assert [found.loops, found.whiles, found.repeats, found.fors] == [
         DRAIN_LOOPS,
         {(3, 10, 3, 33): "k.py:3:4"},
@@ -84,7 +80,7 @@ def test_c4e81d07():
         "    while (queue if fast else slow) and queue:\n"
         "        queue.pop()\n"
     )
-    found = source_map.Source(File.of("k.py", source), scopes.whole(source))
+    found = source_map.Source(File.whole("k.py", source))
     assert found.repeats == {"k.py:2:36": "k.py:2:4", "k.py:2:17": "k.py:2:4"}
 
 
@@ -99,7 +95,7 @@ def test_c4e81d05():
         "        orders.pop()\n"
     )
     found = source_map.Source(
-        File.of("k.py", source), scopes.lines(source, "paid")
+        File.of("k.py", source, scopes.named(source, "paid"))
     )
     assert [found.whiles, found.repeats, found.loops] == [
         {},
@@ -136,7 +132,7 @@ def test_c4e81d06():
     while whose test is a constant is fixed. Only the decision in a kept
     while's test repeats with it, not one in a for's body or a while's."""
     found = source_map.Source(
-        File.of("k.py", SETTLE), scopes.lines(SETTLE, "settle")
+        File.of("k.py", SETTLE, scopes.named(SETTLE, "settle"))
     )
     assert [found.fors, found.whiles, found.fixed_whiles, found.repeats] == [
         {(2, 17, 2, 23): "k.py:2:4"},
@@ -157,7 +153,7 @@ def test_c4e81d03():
         "def late_refunds(orders, refunds):\n"
         "    return [r for o in orders if o.late for r in refunds if r.big]\n"
     )
-    found = source_map.Source(File.of("k.py", source), scopes.whole(source))
+    found = source_map.Source(File.whole("k.py", source))
     assert [found.loops, found.fors] == [
         {
             "k.py:2:30": ("k.py:2:14",),

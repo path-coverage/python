@@ -4,7 +4,7 @@ from path_coverage import within_methods, manifest
 from listings import SHOP_PATHS, then_taken
 from path_coverage.source_file import File
 from path_coverage.tally import Tally
-from sources import BACKOFFS_LOOP, RESTOCK, SHOP, TOTAL
+from sources import BACKOFFS_LOOP, RESTOCK, SHOP, TOTAL, source_of
 from tallies import untested
 
 
@@ -14,7 +14,7 @@ def test_d3c9a129():
     order.
     A static way witnessed by several calls' ways counts each call's
     tests: the paid way both tests', the unpaid way test_a's alone."""
-    file = File.of("k.py", TOTAL)
+    file = File.whole("k.py", TOTAL)
     decisions = file.decisions
     paths = {decision: then_taken(0) for decision in decisions}
     paid, unpaid = (("k.py:4:8", (True,)),), (("k.py:4:8", (False,)),)
@@ -52,7 +52,7 @@ def test_d3c9a12a():
         "    LIMIT = 3\n"
         "TAX = 1\n"
     )
-    scope = within_methods.scopes(File.of("k.py", source))
+    scope = within_methods.scopes(File.whole("k.py", source))
     assert [scope(line) for line in range(1, 7)] == [
         "Shop",
         "Shop",
@@ -66,7 +66,7 @@ def test_d3c9a12a():
 def _listed(source, paths, reached):
     """The listed flows of source, as if it were k.py, from paths and
     reached, with no ways taken."""
-    files = {"k.py": File.of("k.py", source)}
+    files = {"k.py": File.whole("k.py", source)}
     return within_methods.of(files, paths, (reached, {}))
 
 
@@ -104,7 +104,7 @@ def _save_listing(**options):
 def _save_flow(**options):
     """save's flow, as within_methods.of lists it with options (loops,
     max_paths), after two calls with dry_run false and 2+ records."""
-    file = File.of("k.py", SAVE)
+    file = File.whole("k.py", SAVE)
     taken = (
         ("k.py:2:4", (False,)),
         ("k.py:4:4", ("2+ items",), frozenset({()})),
@@ -204,7 +204,7 @@ def test_d3c9a103():
     flow, RATE's and Shop's, each by its line:col; each row here at the
     top, inside no other decision."""
     top = {"parent": None, "in": None, "on": None, "leaf": None, "gives": None}
-    file = File.of("k.py", SHOP)
+    file = File.whole("k.py", SHOP)
     tree = within_methods.tree({"k.py": file})
     assert tree == {
         "k.py": {
@@ -285,7 +285,7 @@ def test_d3c9a105():
         "        price //= 2\n"
         "    return price\n"
     )
-    file = File.of("k.py", source)
+    file = File.whole("k.py", source)
     taken = (("k.py:2:16", (True, None)), ("k.py:2:4", (True,)), ("k.py:4:4",))
     counted = ({"k.py:1:0": untested(1)}, {"k.py:1:0": {taken: untested(1)}})
     paths = {
@@ -345,7 +345,7 @@ def test_d3c9a120():
     The call takes the 0 items way the comment declared impossible, so
     the flow lists that way as an impossible way taken."""
     source = "BACKOFFS = ()\ndef retry(call):\n" + BACKOFFS_LOOP
-    file = File.of("k.py", source)
+    file = File.whole("k.py", source)
     taken = (("k.py:3:4", ("0 items",)), ("k.py:5:4",))
     counted = ({"k.py:2:0": untested(1)}, {"k.py:2:0": {taken: untested(1)}})
     files = {"k.py": file}
@@ -392,7 +392,7 @@ def test_d3c9a123():
     Whether a function has more paths than max_paths is told by counting
     the very paths it lists: a break ends its pass, so restock has 3, not
     over 3, and its flow lists them, each a gap."""
-    file = File.of("k.py", RESTOCK)
+    file = File.whole("k.py", RESTOCK)
     files = {"k.py": file}
     counted = ({}, {})
     never = [
@@ -441,6 +441,23 @@ def test_d3c9a128():
     PAID's ways are 2."""
     flow = _never_run_flow("PAID = [o for o in ORDERS if o.paid]\n")
     assert flow["ways"] == 2
+
+
+def test_d3c9a12b():
+    """Example: an if outside every function whose test is PAID or FREE,
+    setting FEE in each arm; never run.
+    A top flow's if statement decides on its test, as a function's does:
+    the or's 2 paths giving true and its 1 giving false, so its ways are
+    3."""
+    flow = _never_run_flow(
+        source_of(
+            "if PAID or FREE:",
+            "    FEE = 0",
+            "else:",
+            "    FEE = 5",
+        )
+    )
+    assert flow["ways"] == 3
 
 
 def test_d3c9a126():

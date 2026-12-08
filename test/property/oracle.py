@@ -82,7 +82,7 @@ class Oracle:
 
     def __init__(self, source, path):
         """Starts with no call added."""
-        file = File.of(path, source)
+        file = File.whole(path, source)
         tree, conditions, nodes, columns = (
             file.tree,
             file.decisions,
@@ -199,12 +199,10 @@ class Oracle:
     _Break = _Try
 
     def _If(self, statement):
-        """Evaluates an if's predicate, as its decision, and, when false, an
-        elif's, which has no mark of its own, so its run is counted here."""
-        name = self.ifs[statement]
-        self._opened(name)
-        truth = bool(self.ev(statement.test))
-        self._closed(name)
+        """Evaluates an if's predicate, as its decision when it is one, and,
+        when false, an elif's, which has no mark of its own, so its run is
+        counted here."""
+        truth = self._tested(self.ifs.get(statement), statement.test)
         if (
             not truth
             and statement.orelse
@@ -300,8 +298,7 @@ class Oracle:
         generator = node.args[0]
         stops = STOPS[node.func.id]
         count, last = 0, None
-        for item in self.ev(generator.generators[0].iter):
-            self.env[generator.generators[0].target.id] = item
+        for _ in self._items(generator.generators):
             count += 1
             last = bool(self.ev(generator.elt))
             if last == stops:
@@ -368,65 +365,58 @@ class Oracle:
         return tuple(self.ev(item) for item in node.elts)
 
     def _ListComp_value(self, node):
-        """A list comprehension's value: its element for each item that its
-        filters keep, each filter its decision."""
-        generator = node.generators[0]
-        found = []
-        for item in self.ev(generator.iter):
-            self.env[generator.target.id] = item
-            if self._kept(generator.ifs):
-                found.append(self.ev(node.elt))
-        return found
+        """A list comprehension's value: its element for each item its
+        generators give, as _items gives them."""
+        return [self.ev(node.elt) for _ in self._items(node.generators)]
+
+    def _items(self, generators):
+        """Yields once for each item generators give, as Python runs them:
+        each generator's items in turn, its target bound to each, kept
+        only when its filters keep it, the generators after it run afresh
+        for each item it keeps."""
+        if not generators:
+            yield
+            return
+        first, rest = generators[0], generators[1:]
+        for item in self.ev(first.iter):
+            self.env[first.target.id] = item
+            if self._kept(first.ifs):
+                yield from self._items(rest)
 
     def _kept(self, tests):
         """True when every filter of tests keeps the current item, each
         evaluated as its decision, in order, until one drops it."""
         for test in tests:
-            name = self.filters[test]
-            self._opened(name)
-            kept = bool(self.ev(test))
-            self._closed(name)
-            if not kept:
+            if not self._tested(self.filters.get(test), test):
                 return False
         return True
 
+    def _tested(self, name, test):
+        """The truth of test, evaluated as the decision named name, its
+        path counted; or plainly when name is None, as a test whose truth
+        Python knows is no decision."""
+        if name is None:
+            return bool(self.ev(test))
+        self._opened(name)
+        truth = bool(self.ev(test))
+        self._closed(name)
+        return truth
+
 
 def _matches(pattern, value):
-    """True when pattern, one the grammar writes, matches value, as Python
-    matches it."""
-    return MATCHERS[type(pattern)](pattern, value)
-
-
-def _singleton(pattern, value):
-    """True when value is the singleton pattern names, eg True."""
-    return value is pattern.value
-
-
-def _value(pattern, value):
-    """True when value equals the literal pattern names, eg 2."""
-    return value == pattern.value.value
-
-
-def _as(pattern, value):
-    """True for _ or a capture, which match anything; else whether the
-    pattern it names, eg (s as w)'s s, matches."""
-    return True if pattern.pattern is None else _matches(pattern.pattern, value)
-
-
-def _or(pattern, value):
-    """True when any of an or-pattern's alternatives matches."""
-    return True in [
-        _matches(alternative, value) for alternative in pattern.patterns
-    ]
-
-
-# How each kind of pattern the grammar writes matches.
-MATCHERS = {
-    ast.MatchSingleton: _singleton,
-    ast.MatchValue: _value,
-    ast.MatchAs: _as,
-    ast.MatchOr: _or,
-}
+    """True when pattern matches value, as Python itself matches it: a
+    match of value with pattern as its one case is run, so any kind of
+    pattern is matched exactly."""
+    namespace = {"value": value, "matched": False}
+    source = "\n".join(
+        [
+            "match value:",
+            f"    case {ast.unparse(pattern)}:",
+            "        matched = True",
+        ]
+    )
+    exec(source, namespace)  # noqa: S102 - Python's own matching is the point
+    return namespace["matched"]
 
 
 def _case_leaves(match):

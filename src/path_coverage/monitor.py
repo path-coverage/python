@@ -10,6 +10,7 @@ an event that means nothing is disabled where it happened, so it is never
 seen there again. The package is never itself measured, as it would
 measure itself."""
 
+import importlib.abc
 import sys
 from dataclasses import dataclass
 
@@ -66,17 +67,19 @@ _measured = {}
 
 
 def compiled(tree, path):
-    """tree compiled as the module of the file path."""
-    return compile(tree, path, "exec", dont_inherit=True)
+    """tree compiled as the module of the file path, as the import system
+    compiles a source file: with none of this module's own compiler
+    flags."""
+    return importlib.abc.InspectLoader.source_to_code(tree, path)
 
 
 def instrument(text, name, path, evaluations, compiler, kept):
     """(code, record) of text, the source of the file path, named name as
     decisions name it. Its parse is compiled by compiler, eg compiled, with
-    each leaf that manifest.wrapped names on a kept line wrapped in a call
-    of record. The code is measured where kept, the line numbers measured,
-    eg scopes.whole(text), logging on evaluations. The module must bind
-    record as inserted_records.NAME."""
+    each leaf that manifest.wrapped names in kept code wrapped in a call
+    of record. The code is measured where kept, the keys of the code
+    measured, eg scopes.whole(text), logging on evaluations. The module
+    must bind record as inserted_records.NAME."""
     code, record, source = inserted_records.instrumented(
         text, name, path, evaluations, compiler, kept, "monitoring"
     )
@@ -85,15 +88,15 @@ def instrument(text, name, path, evaluations, compiler, kept):
 
 
 def measure(code, source, evaluations):
-    """Measures code, a module's code, and every code object nested in it
-    that starts on a line source, its Source, keeps, the module's own
-    code on line 0, its top level, logging what each event means on
-    evaluations. Code on no kept line gets no events, so runs as plain
-    Python."""
+    """Turns on the events of each code object that source's File
+    measures, code, a module's code, or one nested in it. Each logs what
+    its events mean on evaluations. A code object's key is (co_name,
+    co_firstlineno), as scopes.code_key gives it. Code not measured gets
+    no events, so runs as plain Python."""
     evaluations.loops.update(source.loops)
     evaluations.repeats.update(source.repeats)
     for each, table in code_map.tables(code, source).items():
-        if (0 if each is code else each.co_firstlineno) not in source.kept:
+        if not source.file.measures((each.co_name, each.co_firstlineno)):
             continue
         left = {
             **table.left,
@@ -122,7 +125,7 @@ def forget():
     life of its process, so only tests forget, that none sees what
     another measured."""
     for measured in _measured.values():
-        MONITORING.set_local_events(_tool, measured.code, 0)
+        MONITORING.set_local_events(_tool, measured.code, EVENTS.NO_EVENTS)
     _measured.clear()
 
 

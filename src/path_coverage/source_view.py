@@ -54,7 +54,7 @@ def write(source_root, run_json, out_json, groups):
     refused, as File.same_files has it, and nothing is written."""
     run = json.loads(Path(run_json).read_text())
     files = {
-        path: File.of(path, (Path(source_root) / path).read_text()).kept(
+        path: File.whole(path, (Path(source_root) / path).read_text()).kept(
             run["paths"]
         )
         for path in run["files"]

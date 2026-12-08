@@ -1,3 +1,4 @@
+import ast
 import gc
 import itertools
 import sys
@@ -532,7 +533,7 @@ def _codes(source):
     evaluations = Evaluations()
     monitor.measure(
         module,
-        source_map.Source(File.of("k.py", source), scopes.whole(source)),
+        source_map.Source(File.whole("k.py", source)),
         evaluations,
     )
     functions = {
@@ -606,7 +607,7 @@ def test_d86a1f11():
     member, fee = functions["member"], functions["fee"]
     tables = code_map.tables(
         compile(MEMBER, "k.py", "exec"),
-        source_map.Source(File.of("k.py", MEMBER), scopes.whole(MEMBER)),
+        source_map.Source(File.whole("k.py", MEMBER)),
     )
     member_table, fee_table = (
         table for code, table in tables.items() if code.co_name in functions
@@ -657,7 +658,7 @@ def test_d86a1f14():
     fee = functions["fee"]
     tables = code_map.tables(
         compile(MEMBER, "k.py", "exec"),
-        source_map.Source(File.of("k.py", MEMBER), scopes.whole(MEMBER)),
+        source_map.Source(File.whole("k.py", MEMBER)),
     )
     mark = min(
         next(
@@ -812,4 +813,13 @@ def test_d86a1f20(holder, closing):
     source = "class Stop(Exception):\n    pass\ndef run(a, b, way):\n" + filled
     assert _counted(monitor.instrument, source) == _counted(
         rewrite.instrument, source
+    )
+
+
+def test_d86a1f23():
+    """Example: a module of one assignment, compiled as src/orders.py.
+    Its code is named by its file's path, as a traceback shows it."""
+    tree = ast.parse("TAX = 20\n")
+    assert monitor.compiled(tree, "src/orders.py").co_filename == (
+        "src/orders.py"
     )

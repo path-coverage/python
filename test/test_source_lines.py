@@ -17,7 +17,7 @@ def test_0d9b5501():
     decision's span, from the line that the decision's code starts on to
     the line that its last operand ends on. So a multi-line condition is one
     span, even an or named at its keyword on its second line."""
-    assert lines_of(File.of("src/model/flow.py", SOURCE)) == [
+    assert lines_of(File.whole("src/model/flow.py", SOURCE)) == [
         {"number": 1, "text": "def can_attest(user, flow):", "span": None},
         {
             "number": 2,
@@ -41,5 +41,5 @@ def test_0d9b5502():
         "        user.admin and flows\n"
         "    )\n"
     )
-    lines = lines_of(File.of("src/model/flow.py", source))
+    lines = lines_of(File.whole("src/model/flow.py", source))
     assert [line["span"] for line in lines] == [None, (2, 3), (2, 3), None]

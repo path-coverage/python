@@ -145,7 +145,7 @@ class _Loader(importlib.machinery.SourceFileLoader):
             path,
             self.evaluations,
             self.compiled,
-            self.config.lines[name],
+            self.config.measured[name],
         )
         module.__dict__[inserted_records.NAME] = record
         exec(code, module.__dict__)  # noqa: S102 - running the module is the point
@@ -208,7 +208,7 @@ def _config(settings, collector, loops):
             " each function's paths to about 2 seconds and 120 MB of JSON"
         )
     _check_lists(config)
-    config.lines = _lines(config)
+    config.measured = _measured(config)
     _check_filters(config)
     return config
 
@@ -354,7 +354,7 @@ def report(*, runs, loops=False, **given):
     none. A function with more ways than max_paths lists none of them,
     and the ways reporter names it as failing."""
     config = _config(Settings(**given), None, loops)
-    files = _covered_files(config.covered)
+    files = _covered_files(config)
     reports = [
         _same_files(path, _same_measuring(path, config.events), files)
         for path in runs
@@ -457,7 +457,7 @@ def _report(config, evaluations, part):
     chosen reporters."""
     evaluations.flush()
     evaluations.close()
-    files = _covered_files(config.covered)
+    files = _covered_files(config)
     decisions = _decisions(files)
     operands = result.operands(decisions, evaluations.counts)
     paths = result.paths(decisions, evaluations.decision_paths)
@@ -503,20 +503,19 @@ def _finish(config, files, operands, paths, counted):
     listed = within_methods.of(
         files, paths, counted, loops=config.loops, max_paths=config.max_paths
     )
-    kept_operands = _kept_decisions(operands, files, config.lines)
-    kept_paths = _kept_decisions(paths, files, config.lines)
-    kept_flows = _kept(flows, config.lines)
+    kept_operands = _decided_in(operands, files)
+    kept_paths = _decided_in(paths, files)
     report = _report_json(
         kept_operands,
         kept_paths,
         files,
-        _kept_known(reached, config.lines),
+        _reached_in(reached, files),
         config.events,
     )
     report["loops"], report["max_paths"] = config.loops, config.max_paths
-    report["totals"] = _totals(kept_paths, kept_flows, config.groups)
-    report["flows"] = _kept(listed, config.lines)
-    report["tree"] = _in_flows(within_methods.tree(files), report["flows"])
+    report["totals"] = _totals(kept_paths, flows, config.groups)
+    report["flows"] = listed
+    report["tree"] = within_methods.tree(files)
     text = _report_text(report)
     config.coverage_dir.mkdir(parents=True, exist_ok=True)
     (config.coverage_dir / "path_coverage.json").write_text(text)
@@ -526,7 +525,7 @@ def _finish(config, files, operands, paths, counted):
         "".join(f"{line}\n" for line in ways)
     )
     _run_reporters(
-        config, (kept_operands, kept_paths, kept_flows), (texts, ways), text
+        config, (kept_operands, kept_paths, flows), (texts, ways), text
     )
 
 
@@ -536,10 +535,22 @@ def _report_text(report):
     return json.dumps(tally.jsonable(report), indent=2)
 
 
-def _kept_known(reached, lines):
-    """reached, each statement's runs, keeping only lines, as _kept keeps
-    them; None, when reached is None because the runs are not known."""
-    return None if reached is None else _kept(reached, lines)
+def _reached_in(reached, files):
+    """reached, each statement's runs, with only the statements whose runs
+    files, {path: File}, count, as method_statements.reaches and counted
+    name them: a saved run may have measured a wider cover. None, when
+    reached is None because the runs are not known."""
+    if reached is None:
+        return None
+    counted = {
+        name
+        for file in files.values()
+        for name in [
+            *method_statements.reaches(file),
+            *method_statements.counted(file),
+        ]
+    }
+    return {name: runs for name, runs in reached.items() if name in counted}
 
 
 def _totals(kept_paths, kept_flows, groups):
@@ -651,7 +662,7 @@ def _check_filters(config):
             raise ValueError(f"skip {skip!r} matches no covered file")
     for name, globs in config.groups.items():
         for glob in globs:
-            if not _any_matches(config.lines, glob):
+            if not _any_matches(config.measured, glob):
                 raise ValueError(
                     f"group {name!r}: {glob!r} matches no covered file"
                 )
@@ -666,70 +677,41 @@ def _any_matches(paths, glob):
     return False
 
 
-def _covered_files(covered):
-    """{path relative to root: File} of every file covered, a _Covered,
-    covers. It holds each file whether or not a run imported it, with all
-    its decisions, as _finish keeps only those on config.lines."""
-    files = {}
-    for cover in covered.cover:
-        for relative, source in _found(covered, scopes.glob(cover)).items():
-            files[relative] = File.of(relative, source)
-    return files
+def _covered_files(config):
+    """{path relative to root: File} of every file config covers, read
+    afresh, each holding only the code config.measured keeps for it. It
+    holds each file whether or not a run imported it."""
+    root = config.covered.root
+    return {
+        relative: File.of(relative, (root / relative).read_text(), measured)
+        for relative, measured in config.measured.items()
+    }
 
 
-def _lines(config):
-    """{path relative to root: line numbers} the lines measured in each
-    covered file, as scopes.parse's kept gives them for its cover. Two
-    covers of one file keep the lines of both. A cover whose glob
-    matches no file is refused, naming it, as it would measure nothing."""
-    lines = {}
+def _measured(config):
+    """{path relative to root: keys} of the code measured in each covered
+    file, as scopes.parse's kept gives them for its cover. Two covers of
+    one file keep the code of both. A cover whose glob matches no file is
+    refused, naming it, as it would measure nothing."""
+    measured = {}
     for cover in config.covered.cover:
         glob, kept = scopes.parse(cover)
         found = _found(config.covered, glob)
         if not found:
             raise ValueError(f"cover {cover!r} matches no file")
         for relative, source in found.items():
-            lines[relative] = lines.get(relative, frozenset()) | kept(
+            measured[relative] = measured.get(relative, frozenset()) | kept(
                 source, relative
             )
-    return lines
+    return measured
 
 
-def _in_flows(tree, flows):
-    """tree, as within_methods.tree gives it, {path: {"line:col": rows}},
-    with only the flows in flows, {"path:line:col": flow}, so the tree
-    and the flows always list the same flows."""
-    return {
-        path: {
-            at: rows
-            for at, rows in nested.items()
-            if naming.at(path, at) in flows
-        }
-        for path, nested in tree.items()
-    }
-
-
-def _kept_decisions(named, files, lines):
-    """named, {decision: value}, with only the decisions of files, {path:
-    source_file.File}, whose code is on a line kept for its path in lines,
-    as File.measured_by has them. A default or decorator of a covered def
-    is evaluated by the code around it, so is not kept."""
-    kept = {
-        name
-        for path, file in files.items()
-        for name in file.measured_by(lines[path])
-    }
-    return {name: value for name, value in named.items() if name in kept}
-
-
-def _kept(named, lines):
-    """named, {"path:line:col": value}, with only the entries scopes.keeps
-    keeps for lines."""
-    return {
-        name: value
-        for name, value in named.items()
-        if scopes.keeps(name, lines)
-    }
+def _decided_in(named, files):
+    """named, {decision: value}, with only the decisions files, {path:
+    source_file.File}, hold: those their covers measure. A saved run may
+    have measured a wider cover."""
+    held = _decisions(files)
+    return {name: value for name, value in named.items() if name in held}
 
 
 def _decisions(files):

@@ -185,6 +185,8 @@ class _DecisionFinder(ast.NodeVisitor):
         self.visit(node.target)
         self.visit(node.iter)
         for test in node.ifs:
+            if static_truth(test) is not None:
+                continue
             line, col = keyword_before(self.keywords, test)
             decision = self.columns.name(self.path, line, col)
             self._claim(decision, test)
@@ -195,13 +197,31 @@ class _DecisionFinder(ast.NodeVisitor):
 
     def visit_BoolOp(self, node):
         """Notes node as a decision, named where decision_at says. It claims its
-        place first, so a decision found inside one of its leaves follows it."""
+        place first, so a decision found inside one of its leaves follows it.
+        One whose truth static_truth knows is none, nor is anything in it,
+        as Python compiles none of it."""
+        if static_truth(node) is not None:
+            return
+        self._decision(node)
+
+    def visit_IfExp(self, node):
+        """Notes node as a decision, as visit_BoolOp does. One whose test's
+        truth static_truth knows is none: only the arm that truth picks is
+        visited, as Python compiles only that one."""
+        arm = picked_arm(node)
+        if arm is None:
+            self._decision(node)
+        else:
+            self.visit(arm)
+
+    def _decision(self, node):
+        """Notes node as a decision, named where decision_at says: an and,
+        an or or a conditional expression. Its place is claimed first, so a
+        decision found inside one of its leaves follows it."""
         line, col = decision_at(self.operators, node)
         decision = self.columns.name(self.path, line, col)
         self._claim(decision, node)
         self.decisions[decision] = self._condition(node, self._decides(node))
-
-    visit_IfExp = visit_BoolOp
 
     def _decides(self, node):
         """True when a branch forks on node's truth: when it is the test of an
@@ -242,7 +262,13 @@ class _DecisionFinder(ast.NodeVisitor):
         keyword: its predicate, then its then arm, then its else arm when it
         has one (an elif being the else arm of the if before it). Its arms
         are plain, as they are statements; the decisions inside them follow
-        it."""
+        it. One whose test's truth static_truth knows is none: only the arm
+        that truth picks is visited, as Python compiles only that one."""
+        arm = picked_arm(node)
+        if arm is not None:
+            for statement in arm:
+                self.visit(statement)
+            return
         decision = self.columns.name(self.path, node.lineno, node.col_offset)
         self._claim(decision, node)
         predicate = self._leaf(node.test)
@@ -448,16 +474,45 @@ def wrapped(node, parent):
     return last or _only(node) is not None or isinstance(node, ast.IfExp)
 
 
-def fixed_test(test):
-    """True for test, a while's, that Python compiles to no branch, as it
-    fixes its truth: a constant, or a not of one at any depth, eg True or
-    not 0. A call around it counts its passes, in every mode; Python tests
-    any other with a branch, eg -1 or (k := 1). The one place this is
-    decided, for the rewrite that wraps it and for code_map, which counts
-    no branch for it."""
-    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
-        return fixed_test(test.operand)
-    return isinstance(test, ast.Constant)
+def static_truth(node):
+    """The truth of node, an expression, that Python knows without
+    running anything, so compiles no branch for it; None when it must run
+    it. It knows a constant's, a not's of one it knows, and an and's or an
+    or's whose operands it knows up to the one deciding it, eg True or x.
+    It knows no other, eg (1,), -1 or (k := 1). A test whose truth it
+    knows is no decision. The one place this is decided."""
+    if isinstance(node, ast.Constant):
+        return bool(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        inner = static_truth(node.operand)
+        return None if inner is None else not inner
+    if isinstance(node, ast.BoolOp):
+        return _static_operands(node)
+    return None
+
+
+def picked_arm(choice):
+    """The arm of choice, an if statement or a conditional expression,
+    that Python compiles alone, as static_truth knows its test's truth:
+    its body for a true test, its else for a false one. It is None for a
+    test that Python must run, as it then compiles both."""
+    truth = static_truth(choice.test)
+    if truth is None:
+        return None
+    return choice.body if truth else choice.orelse
+
+
+def _static_operands(node):
+    """The truth of node, an and or an or, from its operands, as
+    static_truth gives it. It is the truth of the first operand deciding
+    it, an or's first truthy one or an and's first falsy one, else the
+    last's; None once an operand's truth is not known."""
+    stops = isinstance(node.op, ast.Or)
+    for value in node.values:
+        truth = static_truth(value)
+        if truth is None or truth == stops:
+            return truth
+    return truth
 
 
 def left_open(match):
@@ -485,8 +540,9 @@ def _only(node):
     """The one outcome node's form allows, eg "falsy" for `''` and "truthy"
     for `[None]`; None for a form that can have either. Only forms whose
     truth Python itself fixes count: a call or a name may be either."""
-    if isinstance(node, ast.Constant):
-        return "truthy" if node.value else "falsy"
+    truth = static_truth(node)
+    if truth is not None:
+        return "truthy" if truth else "falsy"
     elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
         return _display(
             node.elts, [not isinstance(e, ast.Starred) for e in node.elts]
@@ -673,9 +729,10 @@ INLINED = (ast.ListComp, ast.SetComp, ast.DictComp)
 def loop_places(source, tree):
     """{loop node: (line, col) of its for keyword} of every loop in tree,
     source's parse, run in the frame of the code holding it. Those are each
-    for statement, and each generator of a list, set or dict comprehension;
-    none of a generator expression, which runs in a frame of its own, and
-    none that is not measured."""
+    for statement, and each generator of a list, set or dict comprehension
+    that assigns no item, as assigns tells. There is none of a generator
+    expression, which runs in a frame of its own, and none that is not
+    measured."""
     fors = _keywords(source, ("for",))
     places = {}
     for node in measured(tree):
@@ -686,9 +743,25 @@ def loop_places(source, tree):
                 {
                     generator: keyword_before(fors, generator.target)
                     for generator in node.generators
+                    if not assigns(node, generator)
                 }
             )
     return places
+
+
+def assigns(comprehension, generator):
+    """Whether Python compiles generator, one of comprehension's, to an
+    assignment of one item rather than to a loop. It does so for a for
+    after the first, not async, over a list or a tuple of one item that is
+    not starred, eg the second for of [y for x in a for y in (x,)]."""
+    items = generator.iter
+    return (
+        generator is not comprehension.generators[0]
+        and not generator.is_async
+        and isinstance(items, (ast.List, ast.Tuple))
+        and len(items.elts) == 1
+        and not isinstance(items.elts[0], ast.Starred)
+    )
 
 
 def decision_at(operators, node):

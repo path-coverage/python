@@ -2,6 +2,14 @@
 for what it defines, so every file tests the same text. A name ending in
 _OPENING is the first lines of a function, which a test ends as it needs."""
 
+
+def source_of(*lines):
+    """The text of a source file of lines, each one line of code. It ends
+    in a newline, as a file does. A test's source written so reads as the
+    code it is."""
+    return "\n".join(lines) + "\n"
+
+
 # A match on a length: a literal case, an or-pattern, a guarded capture,
 # then a wildcard.
 SIZE = (

@@ -4,6 +4,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -143,6 +144,40 @@ def test_6c2b8e02(tmp_path):
         reply
         == "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n"
     )
+
+
+def test_6c2b8e16(tmp_path, monkeypatch):
+    """Example: a report sent to a collector whose system temp dir cannot
+    be written, as in a container with a read-only /tmp.
+    It writes the report beside where it is saved, never in the system
+    temp dir, so it is saved and answered 200, and its dir holds only the
+    saved report."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "unwritable"))
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    server, port, stop, thread = _serving(runs)
+    saved = deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/runs")
+    _stopped(server, stop, thread)
+    assert saved == 200
+    assert [p.name for p in runs.iterdir()] == ["run-0001.json"]
+    assert json.loads((runs / "run-0001.json").read_text()) == REPORT
+
+
+def test_6c2b8e17(tmp_path):
+    """Example: a POST with 101 headers, more than the collector reads,
+    then a report from another run.
+    The request is answered 400 and not saved, and the collector goes on
+    serving, so the report is saved as run-0001.json and answered 200."""
+    server, port, stop, thread = _serving(tmp_path)
+    headers = b"".join(b"X-Run-%d: 1\r\n" % n for n in range(101))
+    reply = _exchange(port, b"POST /runs HTTP/1.1\r\n" + headers + b"\r\n")
+    saved = deliver(json.dumps(REPORT), f"http://127.0.0.1:{port}/runs")
+    _stopped(server, stop, thread)
+    assert (reply, saved) == (
+        "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n",
+        200,
+    )
+    assert [p.name for p in tmp_path.iterdir()] == ["run-0001.json"]
 
 
 def test_6c2b8e0f(tmp_path):

@@ -1,10 +1,12 @@
 """Generates small Python functions from a grammar of the statements that
 decide a function's paths or leave it, each written in a form path_coverage
-measures: and, or, not, conditional expressions, walrus, lambda, f-strings,
-starred items, chained comparisons, comprehension filters, any and all, if,
-elif and else, and match with guards, wildcards, or-patterns and captures;
-and, held, each of those first inside a while, a for, a try, or a try
-with a finally, the finally holding one too.
+measures: if, elif and else, and match with guards, wildcards, or-patterns
+and captures, their predicates and values expressions any kind of which
+holds any other: and, or, not, conditional expressions, walrus, lambda,
+f-strings, starred items, chained comparisons, and list comprehensions,
+any and all of one or two generators with filters; and, held, each of
+those first inside a while, a for, a try, or a try with a finally, the
+finally holding one too.
 
 Each leaf is a spy, a call of a fresh parameter, eg p0(), which the oracle
 passes a callable logging its call and giving its value; or a fresh
@@ -27,32 +29,39 @@ import textwrap
 # The statements that leave the function.
 LEAVES = ["return t", "raise Stop"]
 
-# The predicates of an if or an elif.
-CONDITIONS = {
-    "leaf": "<leaf>",
-    "and": "<leaf> and <leaf>",
-    "or": "<leaf> or <leaf>",
-    "not": "not (<leaf> and <leaf>)",
-    "walrus": "(w := <leaf>) or <leaf>",
-    "ternary": "<leaf> if <leaf> else <leaf>",
+# The expressions holding others, each <e> one drawn as Expressions draws
+# them, so any kind can hold any other. Each gives a number or a bool, so
+# t stays a number.
+OPERATIONS = {
+    "and": "(<e> and <e>)",
+    "or": "(<e> or <e>)",
+    "not": "(not <e>)",
+    "ternary": "(<e> if <e> else <e>)",
+    "walrus": "((w := <e>) or <e>)",
+    "lambda": "(lambda: <e>)()",
+    "fstring": 'len(f"{<e>}")',
+    "chained": "((0 < t < 3) or <e>)",
+    "starred": "len([*([1] if <e> else []), *((<e> or ()) and [2])])",
 }
+
+# The comprehensions, each {} its element and generators, so each gives a
+# number or a bool too.
+COMPREHENSIONS = {"list": "len([{}])", "any": "any({})", "all": "all({})"}
+
+# How deep an expression nests, and the odds that one not at that depth is
+# a leaf all the same, so expressions of every size are drawn.
+MAX_DEPTH = 3
+LEAF_ODDS = 0.4
+
+# The odds that a leaf in a comprehension reads one of its targets, so its
+# filters and element depend on the item.
+TARGET_ODDS = 0.3
 
 # The statements that hold no body, for any level.
 FLAT = {
     "plain": "t += 1",
-    "guarded": "if <leaf>: <leave>",
-    "ternary": "t += 1 if <leaf> else 2",
-    "values": "t += (<leaf> and 2) or 3",
-    "walrus": "t += (w := <leaf>) or <leaf>",
-    "lambda": "t += (lambda: <leaf> or <leaf>)()",
-    "fstring": 't += len(f"{<leaf> or <leaf>}")',
-    "starred": (
-        "t += len([*([1] if <leaf> else []), *((<leaf> or ()) and [2])])"
-    ),
-    "chained": "t += (0 < t < 3) or <leaf>",
-    "filter": "t += len([u for u in (<leaf>, <leaf>) if u and <leaf>])",
-    "any": "t += any(u for u in (<leaf>, <leaf>))",
-    "all": "t += all(u or <leaf> for u in (<leaf>,))",
+    "guarded": "if <expr>: <leave>",
+    "expression": "t += <expr>",
 }
 
 
@@ -71,8 +80,8 @@ def _two_cases(first, second):
 # The statements that hold bodies of their own, for the top level only, so a
 # function nests at most one deep.
 NESTING = {
-    "if": "if <cond>:\n    <body>\nelse:\n    <body>",
-    "elif": "if <cond>:\n    <body>\nelif <cond>:\n    <body>",
+    "if": "if <expr>:\n    <body>\nelse:\n    <body>",
+    "elif": "if <expr>:\n    <body>\nelif <expr>:\n    <body>",
     "guard": _two_cases("True if <leaf>", "False"),
     "wildcard": _two_cases("True", "_"),
     "either": _two_cases("True", "2 | _"),
@@ -135,7 +144,7 @@ MAX_LEAVES = 14
 LITERALS = ("True", "False", "0", "1")
 
 # A piece of a template, filled by the method of its name.
-PIECE = re.compile(r"<(leaf|leave|cond|body|held|deep|closing|deep_closing)>")
+PIECE = re.compile(r"<(leaf|leave|expr|body|held|deep|closing|deep_closing)>")
 
 
 class FunctionGrammar:
@@ -152,6 +161,7 @@ class FunctionGrammar:
         self.leaves = 0
         self.spies = set()
         self.held = held
+        self.expressions = Expressions(self)
 
     def source(self):
         """The source of a module holding Stop, the error that its raises raise,
@@ -227,9 +237,10 @@ class FunctionGrammar:
         """A statement that leaves the function."""
         return self.random.choice(LEAVES)
 
-    def _cond(self):
-        """A predicate of an if or an elif."""
-        return self.statement(CONDITIONS)
+    def _expr(self):
+        """An expression, a predicate or a value added to t, drawn as
+        Expressions draws them."""
+        return self.expressions.drawn(MAX_DEPTH, (), True)
 
     def _body(self):
         """The one statement of an arm or a case."""
@@ -254,6 +265,79 @@ class FunctionGrammar:
         """A statement as _closing gives it, indented a level deeper, as the
         finally of a try held in a try."""
         return textwrap.indent(self.statement(CLOSING), "        ")
+
+
+class Expressions:
+    """Draws the expressions of one FunctionGrammar's function, any kind
+    holding any other, its leaves the grammar's, numbered in the order
+    written. Each comprehension's targets are fresh names, u0, u1 and on,
+    so no comprehension's target hides another's."""
+
+    def __init__(self, grammar):
+        """Draws from grammar's random numbers and leaves, no target named
+        yet."""
+        self.grammar = grammar
+        self.random = grammar.random
+        self.targets = 0
+
+    def drawn(self, depth, bound, walrus):
+        """An expression nesting at most depth deep: a leaf, or one of
+        OPERATIONS or COMPREHENSIONS holding expressions a level less deep.
+        A leaf may read one of bound, the targets in scope. A walrus is
+        drawn only when walrus is True, as Python refuses one in a
+        comprehension's iterable."""
+        if depth == 0 or self.random.random() < LEAF_ODDS:
+            return self._leaf(bound)
+        kinds = [
+            *(kind for kind in OPERATIONS if walrus or kind != "walrus"),
+            *COMPREHENSIONS,
+        ]
+        kind = self.random.choice(kinds)
+        if kind in COMPREHENSIONS:
+            body = self._comprehension(depth - 1, bound, walrus)
+            return COMPREHENSIONS[kind].format(body)
+        return re.sub(
+            "<e>",
+            lambda _: self.drawn(depth - 1, bound, walrus),
+            OPERATIONS[kind],
+        )
+
+    def _leaf(self, bound):
+        """A leaf: one of bound, the targets in scope, at TARGET_ODDS when
+        there are any; else a fresh leaf of the grammar."""
+        if bound and self.random.random() < TARGET_ODDS:
+            return self.random.choice(bound)
+        return self.grammar._leaf()
+
+    def _comprehension(self, depth, bound, walrus):
+        """The element and generators of a comprehension, its expressions
+        nesting at most depth deep, bound the targets around it. It has one
+        or two generators, each over a tuple of one or two expressions,
+        with up to two filters. Its element reads any of its targets; a
+        generator's iterable those before it; its filters its own too."""
+        count = self.random.choice((1, 2))
+        targets = [f"u{self.targets + index}" for index in range(count)]
+        self.targets += count
+        element = self.drawn(depth, (*bound, *targets), walrus)
+        generators = [
+            self._generator(depth, (*bound, *targets[:index]), target, walrus)
+            for index, target in enumerate(targets)
+        ]
+        return " ".join([element, *generators])
+
+    def _generator(self, depth, bound, target, walrus):
+        """One generator, for target in a tuple of one or two expressions,
+        which read bound alone and hold no walrus, then up to two filters,
+        which read target too."""
+        items = [
+            self.drawn(depth, bound, False)
+            for _ in range(self.random.choice((1, 2)))
+        ]
+        filters = [
+            f"if {self.drawn(depth, (*bound, target), walrus)}"
+            for _ in range(self.random.choice((0, 1, 2)))
+        ]
+        return " ".join([f"for {target} in ({', '.join(items)},)", *filters])
 
 
 def _marked(source):

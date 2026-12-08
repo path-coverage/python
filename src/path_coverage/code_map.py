@@ -9,7 +9,8 @@ file's source_map.Source:
   an if's predicate holding an and; but no outcome of a leaf
   manifest.wrapped names, which inserted_records counts, one source per
   leaf; and, when it decides a while's test, a pass of the while or its
-  end, but for a test manifest.fixed_test names, as inserted_records
+  end, but for a test whose truth manifest.static_truth knows, as
+  inserted_records
   counts that one;
 - an instruction marks where a match starts trying its cases, where each
   case is reached, where a match is left with no case taken, and where a
@@ -165,10 +166,12 @@ class _Reader:
             [*generator.ifs, *(each.iter for each in later), element][0]
         )
 
-    def outcomes(self, node, opname, jumped):
+    def outcomes(self, node, opname, jumped, tested):
         """The actions, as _up gives them, of a jump named opname testing
         node's value, when it jumped or not: of node and each node holding
-        it whose outcome that decides. A jump on None tests node is None."""
+        it whose outcome that decides, up to one of tested. Those are the
+        nodes whose value the next jump reached that way tests. A jump on
+        None tests node is None."""
         parents = self.source.parents
         if opname in NONE_JUMPS:
             node = parents.get(node)
@@ -179,15 +182,34 @@ class _Reader:
             )
         else:
             truth = jumped == (opname == "POP_JUMP_IF_TRUE")
-        return tuple(self._up(node, truth))
+        return tuple(self._up(node, truth, tested))
 
-    def _up(self, node, truth):
+    def when_false(self, node, tested):
+        """The actions, as _up gives them, of node's outcome false, up to
+        one of tested: what a chained comparison's jump before its last
+        tells when it jumps, as Python 3.14 compiles each of those to jump
+        when false."""
+        return tuple(self._up(node, False, tested))
+
+    def values(self, node):
+        """node and each node holding it whose value is node's, as _carries
+        finds them: every node a jump testing node's value tests."""
+        found = {node}
+        parents = self.source.parents
+        while _carries(parents.get(node), node):
+            node = parents[node]
+            found.add(node)
+        return frozenset(found)
+
+    def _up(self, node, truth, tested):
         """Outcome actions of node, given truth its outcome, as a leaf of
         any decision, unless inserted_records counts it, then of each node
         holding it whose outcome truth decides. For each of those that is a
         while's test a branch tells, they include, after its leaves', a pass
         of the while when true, its end when false, as rewrite mode's call
-        around the test counts them."""
+        around the test counts them. A holder in tested, eg a not whose
+        value is kept, is decided by the next jump reached, which tests its
+        value, so its outcome is not told here as well."""
         parents = self.source.parents
         if not manifest.wrapped(node, parents.get(node)):
             for shape, index in self.source.leaves.get(span(node), ()):
@@ -195,22 +217,53 @@ class _Reader:
         loop = self.told_whiles.get(span(node))
         if loop is not None:
             yield (Pass if truth else Exhausted)(loop)
+        if parents.get(node) in tested:
+            return
         for held in _held(parents.get(node), node, truth):
-            yield from self._up(parents[node], held)
+            yield from self._up(parents[node], held, tested)
+
+
+def _carries(parent, node):
+    """Whether parent's value is node's, which it holds: as a walrus does,
+    as a conditional expression does an arm, and as an and or an or does
+    its last operand."""
+    match parent:
+        case ast.NamedExpr():
+            return True
+        case ast.IfExp():
+            return node is not parent.test
+        case ast.BoolOp():
+            return node is parent.values[-1]
+        case _:
+            return False
+
+
+def _chosen(choice, node, truth):
+    """The outcomes of choice, a conditional expression holding node whose
+    outcome is truth, that truth decides: truth for an arm; for its test,
+    the truth manifest.static_truth knows of the arm truth picks, none
+    when it knows none."""
+    if node is not choice.test:
+        return (truth,)
+    known = manifest.static_truth(choice.body if truth else choice.orelse)
+    return () if known is None else (known,)
 
 
 def _held(parent, node, truth):
     """The outcomes of parent, holding node whose outcome is truth, that
     truth decides. There is one for a not, a walrus, a conditional
     expression's arm, or an and's operand that is false or its last. There
-    is none for any other node, nor for any other parent."""
+    is one too for a conditional expression's test picking an arm whose
+    truth manifest.static_truth knows, eg False in x if a else False,
+    which Python compiles to no test. There is none for any other node,
+    nor for any other parent."""
     match parent:
         case ast.UnaryOp(op=ast.Not()):
             return (not truth,)
         case ast.NamedExpr():
             return (truth,)
         case ast.IfExp():
-            return () if node is parent.test else (truth,)
+            return _chosen(parent, node, truth)
         case ast.BoolOp():
             return (
                 (truth,)
@@ -252,12 +305,29 @@ def _branches(table, instructions, reader):
     call's, then each jump's that tests a value whose outcome tells a
     leaf's, as reader reads it."""
     source = reader.source
-    index = {ins.offset: at for at, ins in enumerate(instructions)}
+    index = _positions(instructions)
     _block_branches(table, instructions, index, source)
     _for_branches(table, instructions, index, source)
     producers, copies = _producers(instructions, reader)
-    _jump_branches(table, instructions, reader, (producers, copies))
-    _not_taken_aliases(table, instructions)
+    not_taken = _not_taken(instructions)
+    _jump_branches(
+        table, instructions, reader, (producers, copies, not_taken), index
+    )
+    _not_taken_aliases(table, instructions, not_taken)
+
+
+def _not_taken(instructions):
+    """{position of each jump in instructions: position of its NOT_TAKEN},
+    the instruction Python 3.14 places straight after every jump: where
+    code goes on when the jump is not taken, and where it reports the
+    jump's left branch from. A NOT_TAKEN after an instruction that is no
+    jump, as an async for's END_SEND, is keyed by that instruction, which
+    no jump's lookup asks for."""
+    return {
+        at - 1: at
+        for at, ins in enumerate(instructions)
+        if ins.opname == "NOT_TAKEN"
+    }
 
 
 def _block_branches(table, instructions, index, source):
@@ -324,26 +394,36 @@ def _producers(instructions, reader):
     return producers, copies
 
 
-def _jump_branches(table, instructions, reader, produced):
+def _jump_branches(table, instructions, reader, produced, index):
     """Adds to table the actions of each jump of produced, (producers,
-    copies) as _producers gives them, in instructions: the outcomes, as
-    reader reads them, of its node
-    either way, when it tells any. A jump that is not its node's final
-    test is a chained comparison's before its last. Python 3.14 compiles
-    each to jump when false, so only its jumped side decides, and not when
-    its value is copied, kept for a later test to decide on."""
-    producers, copies = produced
+    copies) as _producers gives them then not_taken as _not_taken does, in
+    instructions, index {offset: position}. They are the outcomes, as
+    reader reads them, of its node either way, when it tells any. Each way
+    tells them
+    up to a node whose value the next jump it reaches tests, which tells
+    that node's outcome itself. A jump that is not its node's final test
+    is a chained comparison's before its last. Python 3.14 compiles each
+    to jump when false, so only its jumped side decides, and not when its
+    value is copied, kept for a later test to decide on."""
+    producers, copies, not_taken = produced
+
+    def later(runs_on):
+        """The nodes whose value the next jump running on from runs_on
+        tests, as _next_values gives them."""
+        return _next_values(instructions, index, producers, runs_on, reader)
+
     for at, node in producers.items():
         ins = instructions[at]
-        if _final(instructions, producers, at):
+        runs_on, jumped = not_taken[at], later(index[ins.argval])
+        if _final(instructions, index, producers, at, runs_on):
             left, right = (
-                reader.outcomes(node, ins.opname, False),
-                reader.outcomes(node, ins.opname, True),
+                reader.outcomes(node, ins.opname, False, later(runs_on)),
+                reader.outcomes(node, ins.opname, True, jumped),
             )
         else:
             left, right = (
                 (),
-                () if copies[at] else reader.outcomes(node, ins.opname, True),
+                () if copies[at] else reader.when_false(node, jumped),
             )
         if left or right:
             table.left[ins.offset], table.right[ins.offset] = (
@@ -352,38 +432,60 @@ def _jump_branches(table, instructions, reader, produced):
             )
 
 
-def _not_taken_aliases(table, instructions):
-    """Adds to table's left aliases each NOT_TAKEN in instructions that
-    follows a jump table has a left action for, as the event a left
-    branch fires at."""
-    for at, ins in enumerate(instructions):
-        if (
-            ins.opname == "NOT_TAKEN"
-            and instructions[at - 1].offset in table.left
-        ):
-            table.left_aliases[ins.offset] = instructions[at - 1].offset
+def _not_taken_aliases(table, instructions, not_taken):
+    """Adds to table's left aliases the NOT_TAKEN, as not_taken gives it,
+    of each jump in instructions that table has a left action for, as the
+    event a left branch fires at."""
+    for jump, after in not_taken.items():
+        if instructions[jump].offset in table.left:
+            table.left_aliases[instructions[after].offset] = instructions[
+                jump
+            ].offset
 
 
-def _final(instructions, producers, at):
+def _final(instructions, index, producers, at, runs_on):
     """Whether the jump at position at in instructions is its node's last
-    test in that evaluation of it. It is when, running on from it without
-    jumping, it reaches no other jump testing the same node before a jump
-    testing another, a backward jump or an instruction leaving the code.
-    Python 3.14 places a chained comparison's cleanup straight before
-    where its forward jump goes, so running on past that jump reaches the
-    same next test as taking it would. producers
-    is {jump's position: the node it tests}. A chained comparison's tests
-    but its last run on to its next. Each copy that Python compiles of a
-    block, eg a finally's for each way out of its try, ends before another
-    starts, so each copy's test of a node is that copy's last."""
-    stop = next(
-        position
-        for position in range(at + 1, len(instructions))
-        if instructions[position].opname in (*JUMPS, *PASSED)
-    )
+    test in that evaluation of it. It is when, running on from runs_on, its
+    NOT_TAKEN, where it goes without jumping, it reaches no other jump
+    testing the same node before a jump testing another, a backward jump
+    or an instruction leaving the code. Python 3.14 places a chained
+    comparison's cleanup straight before where its forward jump goes, so
+    running on past that jump reaches the same next test as taking it
+    would. producers is {jump's position: the node it tests}. A chained
+    comparison's tests but its last run on to its next. Each copy that
+    Python compiles of a block, eg a finally's for each way out of its try,
+    ends before another starts, so each copy's test of a node is that
+    copy's last."""
+    stop = _run_on(instructions, index, runs_on)
     if instructions[stop].opname in JUMPS:
         return producers.get(stop) is not producers[at]
     return True
+
+
+def _run_on(instructions, index, runs_on):
+    """The position in instructions, index {offset: position}, where
+    running on from runs_on first reaches a jump, a backward jump or an
+    instruction leaving the code. At a forward jump, running on goes where
+    the jump goes, as the code does."""
+    position = runs_on
+    while instructions[position].opname not in (*JUMPS, *PASSED):
+        ins = instructions[position]
+        position = (
+            index[ins.argval] if ins.opname == "JUMP_FORWARD" else position + 1
+        )
+    return position
+
+
+def _next_values(instructions, index, producers, runs_on, reader):
+    """The nodes, as reader's values gives them, whose value the jump that
+    running on from runs_on in instructions, index {offset: position},
+    reaches next tests, producers {jump's position: the node it tests}.
+    There are none when it meets a backward jump or leaves the code first,
+    as no later test there decides any."""
+    stop = _run_on(instructions, index, runs_on)
+    if instructions[stop].opname in JUMPS:
+        return reader.values(producers[stop])
+    return frozenset()
 
 
 def _loop(table, instructions, index, loop, given, done):
@@ -448,15 +550,16 @@ PASSED = (*LEAVES, "JUMP_BACKWARD", "JUMP_BACKWARD_NO_INTERRUPT")
 
 def _failures(instructions, match):
     """The offsets where match's last pattern goes when it fails: each
-    successor, its target or the instruction after it, of each test of that
+    successor, its target or its NOT_TAKEN, of each test of that
     pattern, a jump, that _fails. Python may jump into the case when the
-    pattern matches and go on when it fails, or the other way round, so
-    which successor fails is found by where each leads, not by which it
-    is."""
+    pattern matches and go on when it fails, as it does for the only case
+    of a match ending a loop's body, or the other way round. So which
+    successor fails is found by where each leads, not by which it is."""
     last = match.cases[-1]
     pattern = span(last.pattern)
     case = _case_span(last)
-    index = {ins.offset: at for at, ins in enumerate(instructions)}
+    index = _positions(instructions)
+    not_taken = _not_taken(instructions)
     tests = [
         at
         for at, ins in enumerate(instructions)
@@ -467,7 +570,7 @@ def _failures(instructions, match):
         for at in tests
         for offset in (
             instructions[at].jump_target,
-            instructions[at + 1].offset,
+            instructions[not_taken[at]].offset,
         )
     }
     return {
@@ -557,8 +660,9 @@ class _Marking:
 
 def _entered(instructions, whole):
     """The offsets at which code outside the span whole enters it: by going
-    on from an instruction that ends no block, or by a jump from outside."""
-    inside = [holds(whole, _at(ins)) for ins in instructions]
+    on from an instruction that ends no block, or by a jump from outside,
+    as _inside tells them apart."""
+    inside = _inside(instructions, whole)
     went_on = {
         ins.offset
         for (before, was_inside), (ins, now) in pairwise(
@@ -572,6 +676,47 @@ def _entered(instructions, whole):
         if ins.jump_target is not None and not now
     }
     return went_on | jumped
+
+
+def _inside(instructions, whole):
+    """[whether each of instructions is part of the code of the span
+    whole]. One with a place is when whole holds its place. One with no
+    place is part of what reaches it: it is inside when every instruction
+    reaching it has a place whole holds. Python gives no place to a jump
+    that it adds where two ways meet, for one. One that no jump and no
+    going on reaches is reached by a raise, from wherever it was raised,
+    so it is outside."""
+    placed = {
+        at for at, ins in enumerate(instructions) if holds(whole, _at(ins))
+    }
+    reaching = _reaching(instructions)
+    return [
+        at in placed
+        if _at(ins) is not None
+        else bool(reaching[at]) and reaching[at].issubset(placed)
+        for at, ins in enumerate(instructions)
+    ]
+
+
+def _reaching(instructions):
+    """{position: the set of positions of instructions that reach the one
+    there}, for each of instructions: by going on from it, when it ends no
+    block, or by jumping to it. Python ends a code object's instructions
+    with one that ends a block, so going on never runs past the last."""
+    position = _positions(instructions)
+    reaching = {at: set() for at in range(len(instructions))}
+    for at, ins in enumerate(instructions):
+        if ins.jump_target is not None:
+            reaching[position[ins.jump_target]].add(at)
+        if ins.opname not in ENDS:
+            reaching[at + 1].add(at)
+    return reaching
+
+
+def _positions(instructions):
+    """{offset: position} of each of instructions, for going from where a
+    jump goes to the instruction there."""
+    return {ins.offset: at for at, ins in enumerate(instructions)}
 
 
 def _opening(instructions, first):

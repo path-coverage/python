@@ -16,7 +16,7 @@ def test_7c4d9a01():
         "        and member\n"
         "    )\n"
     )
-    files = {"k.py": File.of("k.py", source)}
+    files = {"k.py": File.whole("k.py", source)}
     assert paths_report.texts(files) == {
         "k.py:6:8": ["order.paid(\n            member,\n        )"],
     }
@@ -27,7 +27,7 @@ def test_7c4d9a02():
     A leaf's span counts its columns in characters, as decision names do,
     so the é before it, two bytes in UTF-8, counts one."""
     source = 'def label(a):\n    return "é" if a else "e"\n'
-    files = {"k.py": File.of("k.py", source)}
+    files = {"k.py": File.whole("k.py", source)}
     taken = [{"path": [True], "tests": 1}]
     assert paths_report.of({"k.py:2:15": taken}, files) == {
         "k.py:2:15": {"leaves": [["2:18", "2:19"]], "taken": taken},

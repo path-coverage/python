@@ -4,10 +4,10 @@ import dis
 
 from _pytest.assertion.rewrite import rewrite_asserts
 
-from path_coverage import code_map, inserted_records, scopes, source_map
+from path_coverage import code_map, inserted_records, source_map
 from path_coverage.evaluations import Evaluations, Shape
 from path_coverage.source_file import File
-from sources import COPIED, FIRST_SMALL, KIND, SIZE
+from sources import COPIED, FIRST_SMALL, KIND, SIZE, source_of
 
 
 def _said(action):
@@ -29,7 +29,7 @@ def _rewritten(source):
     """(the source_map.Source of source, the file k.py, its tree as
     path_coverage rewrites it before compiling, each leaf manifest.wrapped
     names wrapped)."""
-    found = source_map.Source(File.of("k.py", source), scopes.whole(source))
+    found = source_map.Source(File.whole("k.py", source))
     return found, inserted_records.rewrite(
         ast.parse(source),
         found,
@@ -51,7 +51,7 @@ def _tables(source):
         code.co_name: table
         for code, table in code_map.tables(
             module,
-            source_map.Source(File.of("k.py", source), scopes.whole(source)),
+            source_map.Source(File.whole("k.py", source)),
         ).items()
     }
 
@@ -131,9 +131,7 @@ def test_7b20d402():
     take."""
     module = _module(FEE)
     fee = module.co_consts[0]
-    tables = code_map.tables(
-        module, source_map.Source(File.of("k.py", FEE), scopes.whole(FEE))
-    )
+    tables = code_map.tables(module, source_map.Source(File.whole("k.py", FEE)))
     jump = next(
         ins
         for ins in dis.get_instructions(fee)
@@ -238,27 +236,24 @@ def test_7b20d404():
 
 def test_7b20d406():
     """Example: if a if b else True, then if 0 and a.
-    The if's predicate, a conditional expression, and 0, a literal, are
-    counted by the calls around them. So their branches give only the
-    outcomes of the leaves holding them: the ternary's test b's, and the
-    second if's predicate's when 0 is false."""
+    The if's predicate, a conditional expression, is counted by the call
+    around it, so its branches give only the ternary's test b's outcomes.
+    The second if's predicate has a truth its 0 fixes, so Python compiles
+    no branch for it, and it is no decision."""
     f = _tables(
-        "def f(a, b):\n"
-        "    if a if b else True:\n"
-        "        return 1\n"
-        "    if 0 and a:\n"
-        "        return 2\n"
-        "    return 3\n"
+        source_of(
+            "def f(a, b):",
+            "    if a if b else True:",
+            "        return 1",
+            "    if 0 and a:",
+            "        return 2",
+            "    return 3",
+        )
     )["f"]
     assert _branches(f) == [
         (
             [("Outcome", "k.py:2:9", 0, True)],
             [("Outcome", "k.py:2:9", 0, False)],
-        ),
-        ([], [("Outcome", "k.py:4:4", 0, False)]),
-        (
-            [("Outcome", "k.py:4:4", 0, True)],
-            [("Outcome", "k.py:4:4", 0, False)],
         ),
     ]
 
@@ -357,7 +352,7 @@ def test_7b20d40b():
     module = compile(LATE, "k.py", "exec")
     late = module.co_consts[0]
     table = code_map.tables(
-        module, source_map.Source(File.of("k.py", LATE), scopes.whole(LATE))
+        module, source_map.Source(File.whole("k.py", LATE))
     )[late]
     listed = list(dis.get_instructions(late))
     after = {ins.offset: listed[at + 1] for at, ins in enumerate(listed[:-1])}

@@ -1,4 +1,5 @@
 import ast
+import itertools
 import sys
 from types import SimpleNamespace
 
@@ -23,7 +24,6 @@ from path_coverage.evaluations import (
 )
 from path_coverage.inserted_records import (
     BlockAnswer,
-    BlockItems,
     Items,
     Leaf,
     Mark,
@@ -63,7 +63,7 @@ def _rewritten(source, mode="monitoring"):
     source, the file k.py, with the records mode inserts. The recorder
     takes its calls as made from the test calling this, as one calling
     record itself makes them; _ran takes them from the code it runs."""
-    found = source_map.Source(File.of("k.py", source), scopes.whole(source))
+    found = source_map.Source(File.whole("k.py", source))
     recorder = inserted_records.Recorder(Evaluations())
     recorder.calls_from(sys._getframe(1).f_code)
     return (
@@ -500,7 +500,7 @@ def test_4a8c2e14():
     shape = found.shapes["k.py:2:11"]
     blocks = [recorder.records[0], *recorder.records[2:4]]
     assert (blocks, type(recorder.records[1])) == (
-        [BlockItems(shape), BlockAnswer(shape), Mark((End(shape),))],
+        [Mark((Begin(shape),)), BlockAnswer(shape), Mark((End(shape),))],
         Leaf,
     )
 
@@ -536,8 +536,8 @@ def test_4a8c2e0a():
     """Example: return any(o.late for o in orders), in rewrite mode.
     The call is wrapped, ending the block call once it gives its answer.
     Its first iterable, run in the caller's frame, is wrapped so it begins
-    the block call and gives each item; and its element is wrapped, giving
-    each answer."""
+    the block call; and its element is wrapped, giving each item and its
+    answer."""
     tree, recorder, found = _rewritten(LATE, "rewrite")
     assert ast.unparse(tree) == (
         "def late(orders):\n"
@@ -548,7 +548,7 @@ def test_4a8c2e0a():
     )
     shape = found.shapes["k.py:2:11"]
     assert recorder.records[:3] == [
-        BlockItems(shape),
+        Mark((Begin(shape),)),
         BlockAnswer(shape),
         Mark((End(shape),)),
     ]
@@ -558,9 +558,9 @@ def test_4a8c2e0b():
     """Example: late's records run from this frame as its rewrite runs
     them, on two orders, the first late: its generator is resumed from
     here once, as any(...) would, giving its answer, which stops it.
-    Every action is logged by the caller's frame: the begin and each item
-    by the iterable's, made there; each answer by the frame that resumed
-    the generator; and the end by the call's."""
+    Every action is logged by the caller's frame: the begin by the
+    iterable's, made there; each item and its answer by the frame that
+    resumed the generator; and the end by the call's."""
     _, recorder, found = _rewritten(LATE, "rewrite")
     items = recorder.record(
         0, [SimpleNamespace(late=True), SimpleNamespace(late=False)]
@@ -570,8 +570,7 @@ def test_4a8c2e0b():
     shape = found.shapes["k.py:2:11"]
     assert recorder.evaluations.log == [
         (_here(), (Begin(shape),)),
-        (_here(), (Item(shape),)),
-        (_here(), (Answer(shape, True),)),
+        (_here(), (Item(shape), Answer(shape, True))),
         (_here(), (End(shape),)),
     ]
 
@@ -582,7 +581,7 @@ def test_4a8c2e0c():
     no entry, no reach and no pass of its loop recorded."""
     source = FIRST_PAID_OPENING + "    return None\n"
     found = source_map.Source(
-        File.of("k.py", source), scopes.lines(source, "paid")
+        File.of("k.py", source, scopes.named(source, "paid"))
     )
     recorder = inserted_records.Recorder(Evaluations())
     tree = inserted_records.rewrite(
@@ -674,16 +673,13 @@ def test_4a8c2e0f():
     )
     namespace = _ran(tree, recorder)
     evaluations = recorder.evaluations
-    evaluations.loops.update(
-        source_map.Source(File.of("k.py", DRAIN), scopes.whole(DRAIN)).loops
-    )
-    evaluations.repeats.update(
-        source_map.Source(File.of("k.py", DRAIN), scopes.whole(DRAIN)).repeats
-    )
+    drain = source_map.Source(File.whole("k.py", DRAIN))
+    evaluations.loops.update(drain.loops)
+    evaluations.repeats.update(drain.repeats)
     assert [namespace["drain"]([1, 2], 5), namespace["drain"]([], 5)] == [2, 0]
     evaluations.flush()
     evaluations.close()
-    possible = method_machine.ways(File.of("k.py", DRAIN), loops=True)[
+    possible = method_machine.ways(File.whole("k.py", DRAIN), loops=True)[
         "k.py:1:0"
     ]["possible"]
     taken = [
@@ -729,3 +725,25 @@ def test_4a8c2e10():
         if isinstance(record, Leaf) and isinstance(record.truthy[0], Outcome)
     ]
     assert [leaf.tested for leaf in leaves] == [True, True, True]
+
+
+def test_4a8c2e18():
+    """Example: a for's iterable's record, of the loop named k.py:2:4,
+    given the skus a and b.
+    It gives the iterable's items in order, logging a pass for each one
+    given, then the end once there is none."""
+    evaluations = Evaluations()
+    loop = Items((Pass("k.py:2:4"),), (Exhausted("k.py:2:4"),))
+    items = list(
+        itertools.islice(
+            loop.logged(evaluations, sys._getframe(), ["a", "b"]), 3
+        )
+    )
+    assert (items, [actions for _, actions in evaluations.log]) == (
+        ["a", "b"],
+        [
+            (Pass("k.py:2:4"),),
+            (Pass("k.py:2:4"),),
+            (Exhausted("k.py:2:4"),),
+        ],
+    )
