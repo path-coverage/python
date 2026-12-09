@@ -1,5 +1,4 @@
-from pathlib import Path
-
+import corpus
 from path_coverage import paths_tree, decision_paths
 from path_coverage.source_file import File
 from sources import SIZE, source_of
@@ -169,13 +168,9 @@ def test_5be7c005():
     some of that parent's possible paths and on none it does not have: no
     row hangs from nothing, or runs on no path. And no row is its own
     ancestor: following parents from any row reaches the top."""
-    root = Path(__file__).resolve().parent.parent
-    files = sorted(
-        [*root.glob("src/path_coverage/**/*.py"), *root.glob("test/*.py")]
-    )
     misplaced = {
-        str(path.relative_to(root)): _misplaced(path.read_text())
-        for path in files
+        str(path.relative_to(corpus.CHECKOUT)): _misplaced(path.read_text())
+        for path in corpus.files("src/path_coverage/**/*.py", "test/*.py")
     }
     assert misplaced == {name: [] for name in misplaced}
 

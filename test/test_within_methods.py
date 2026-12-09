@@ -1,9 +1,8 @@
 import signal
-from pathlib import Path
-
 import pytest
 
 import compiled_owners
+import corpus
 from path_coverage import within_methods, manifest, method_statements
 from path_coverage.scopes import code_key
 from listings import SHOP_PATHS, then_taken
@@ -621,11 +620,7 @@ OWNED_SOURCES = {
     ),
     **{
         path.name: path.read_text()
-        for path in sorted(
-            (Path(__file__).parent.parent / "src" / "path_coverage").glob(
-                "*.py"
-            )
-        )
+        for path in corpus.files("src/path_coverage/*.py")
     },
 }
 

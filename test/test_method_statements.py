@@ -1,5 +1,4 @@
-from pathlib import Path
-
+import corpus
 from path_coverage import method_statements
 from path_coverage.source_file import File
 from listings import SHOP_PATHS
@@ -484,12 +483,11 @@ def test_b47e3a29():
 def test_b47e3a30():
     """Example: every file of this repo's src and test.
     Each decision is a row of a function's flow, or a top row."""
-    root = Path(__file__).parent.parent
     missed = {}
-    for found in sorted(
-        [*root.glob("src/**/*.py"), *root.glob("test/**/*.py")]
-    ):
-        file = File.whole(found.relative_to(root).as_posix(), found.read_text())
+    for found in corpus.files("src/**/*.py", "test/**/*.py"):
+        file = File.whole(
+            found.relative_to(corpus.CHECKOUT).as_posix(), found.read_text()
+        )
         in_flows = {
             row.decision
             for rows in method_statements.of(file).values()
