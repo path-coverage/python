@@ -618,6 +618,16 @@ OWNED_SOURCES = {
         "def ship():",
         "    return 1",
     ),
+    "a loop body compiled away": source_of(
+        "def ship():",
+        "    while False:",
+        "        size = 1 if A else 2",
+        "    return 1",
+    ),
+    "a top-level loop body compiled away": source_of(
+        "while False:",
+        "    SIZE = 1 if A else 2",
+    ),
     **{
         path.name: path.read_text()
         for path in corpus.files("src/path_coverage/*.py")
