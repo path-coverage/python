@@ -4,7 +4,8 @@ configured each group is a heading, its own totals indented under it, and
 there is no total over every group."""
 
 from . import totals as path_totals
-from .summary import matches, path_of
+from .naming import path_of
+from .summary import matches
 
 
 def lines(paths, flows=None, groups=None):

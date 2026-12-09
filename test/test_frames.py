@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 import path_coverage
-from path_coverage import inserted_records, monitor
+from path_coverage import frames, inserted_records, monitor
 from path_coverage.frames import running
 
 SHOP = '''\
@@ -56,9 +56,7 @@ def _through_extra_frames(monkeypatch):
     monkeypatch.setattr(
         monitor.Measured, "noted", _passed_through(monitor.Measured.noted)
     )
-    monkeypatch.setattr(
-        inserted_records, "_key", _passed_through(inserted_records._key)
-    )
+    monkeypatch.setattr(frames, "key", _passed_through(frames.key))
     monkeypatch.setattr(
         inserted_records.Recorder,
         "record",

@@ -79,11 +79,6 @@ INSERTS = {
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
-def _key(frame):
-    """The key frame's events are logged by: its id and its code's."""
-    return (id(frame), id(frame.f_code))
-
-
 @dataclass(frozen=True)
 class Leaf:
     """A leaf's record: the actions that its outcome logs, falsy or truthy;
@@ -99,7 +94,9 @@ class Leaf:
         so a value is tested no more often than plain Python tests it where
         only its truth is tested."""
         truth = bool(value)
-        evaluations.note(_key(frame), self.truthy if truth else self.falsy)
+        evaluations.note(
+            frames.key(frame), self.truthy if truth else self.falsy
+        )
         return truth if self.tested else value
 
 
@@ -112,7 +109,7 @@ class Mark:
 
     def logged(self, evaluations, frame, value):
         """value, unchanged, having logged the actions in frame."""
-        evaluations.note(_key(frame), self.actions)
+        evaluations.note(frames.key(frame), self.actions)
         return value
 
 
@@ -127,7 +124,7 @@ class Items:
     def logged(self, evaluations, frame, value):
         """An iterator over value's items, logging in frame, where the loop
         runs."""
-        return _Passes(self, evaluations, _key(frame), iter(value))
+        return _Passes(self, evaluations, frames.key(frame), iter(value))
 
 
 @dataclass(frozen=True)
@@ -145,7 +142,7 @@ class BlockAnswer:
         logged."""
         truth = bool(value)
         evaluations.note(
-            _key(frame.f_back),
+            frames.key(frame.f_back),
             (Item(self.shape), Answer(self.shape, truth)),
         )
         return truth

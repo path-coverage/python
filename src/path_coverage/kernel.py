@@ -100,13 +100,28 @@ class Settings:
 
 
 class _Config:
-    """Where covered files are, what is reported, and where reports go."""
+    """Where covered files are, what is measured and reported, and where
+    reports go: every setting of a run, each checked, made in one place."""
 
-    def __init__(self, settings, collector):
+    def __init__(self, settings, collector, loops):
         """The files that settings cover, as _Covered has its root, cover and
-        skip, with its coverage_dir resolved, its reporters, and its groups,
-        each group's globs relative to root. collector is the url that the
-        post reporter sends to."""
+        skip, with its coverage_dir resolved, its reporters, its groups,
+        each group's globs relative to root, its events mode, its max_paths
+        and the code it measures. collector is the url that the post
+        reporter sends to, and loops whether a loop is a fork in a function
+        flow's ways. Unknown reporters and events modes are refused by
+        name, as are the post reporter with no collector, and a max_paths
+        above within_methods.PATHS_CAP."""
+        _check("reporter", settings.report, REPORTERS)
+        _check("events mode", [settings.events], EVENTS)
+        if "post" in settings.report and not collector:
+            raise ValueError("the post reporter needs a collector url")
+        if settings.max_paths > within_methods.PATHS_CAP:
+            raise ValueError(
+                f"max paths {settings.max_paths} is more than"
+                f" {within_methods.PATHS_CAP}, the cap that keeps analysing"
+                " each function's paths to about 2 seconds and 120 MB of JSON"
+            )
         self.covered = _Covered(settings.root, settings.cover, settings.skip)
         self.coverage_dir = Path(settings.coverage_dir)
         self.report = list(settings.report)
@@ -114,6 +129,11 @@ class _Config:
         self.groups = {
             name: list(globs) for name, globs in (settings.groups or {}).items()
         }
+        self.events = settings.events
+        self.loops, self.max_paths = loops, settings.max_paths
+        _check_lists(self)
+        self.measured = _measured(self)
+        _check_filters(self)
 
 
 class _Loader(importlib.machinery.SourceFileLoader):
@@ -189,30 +209,6 @@ def _check(setting, names, known):
             )
 
 
-def _config(settings, collector, loops):
-    """The _Config of settings, each checked: unknown reporters and events
-    modes are refused by name, as is the post reporter with no collector,
-    and a max_paths above within_methods.PATHS_CAP. loops is whether a loop
-    is a fork in a function flow's ways."""
-    _check("reporter", settings.report, REPORTERS)
-    _check("events mode", [settings.events], EVENTS)
-    if "post" in settings.report and not collector:
-        raise ValueError("the post reporter needs a collector url")
-    config = _Config(settings, collector)
-    config.events = settings.events
-    config.loops, config.max_paths = loops, settings.max_paths
-    if config.max_paths > within_methods.PATHS_CAP:
-        raise ValueError(
-            f"max paths {config.max_paths} is more than"
-            f" {within_methods.PATHS_CAP}, the cap that keeps analysing"
-            " each function's paths to about 2 seconds and 120 MB of JSON"
-        )
-    _check_lists(config)
-    config.measured = _measured(config)
-    _check_filters(config)
-    return config
-
-
 def start(*, collector=None, part=None, on_exit=atexit.register, **given):
     """Measures every covered module imported from now on and reports at
     exit, counting afresh: the paths within each decision, and within each
@@ -229,7 +225,7 @@ def start(*, collector=None, part=None, on_exit=atexit.register, **given):
     names the events mode. on_exit is atexit.register except in tests,
     which must not print a report as their own process exits."""
     global _finder
-    config = _config(Settings(**given), collector, loops=False)
+    config = _Config(Settings(**given), collector, loops=False)
     evaluations = Evaluations()
     if part is None:
         for stale in _parts(config):
@@ -353,7 +349,7 @@ def report(*, runs, loops=False, **given):
     items or 1+ items, as method_machine.ways has it; by default it is
     none. A function with more ways than max_paths lists none of them,
     and the ways reporter names it as failing."""
-    config = _config(Settings(**given), None, loops)
+    config = _Config(Settings(**given), None, loops)
     files = _covered_files(config)
     reports = [
         _same_files(path, _same_measuring(path, config.events), files)

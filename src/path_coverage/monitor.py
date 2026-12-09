@@ -147,11 +147,9 @@ def _claim():
 
 def _key(code):
     """The key that an event in code is logged by, from a callback called by
-    sys.monitoring: the ids of the frame running code and of code itself.
-    That pair keeps code with no flow, eg a generator expression, from
-    logging into the way of a finished call whose frame id CPython has
-    reused."""
-    return (id(frames.running({id(code)})), id(code))
+    sys.monitoring: that of the frame running code, as frames.key has
+    it."""
+    return frames.key(frames.running({id(code)}))
 
 
 def _branched_left(code, offset, _destination):

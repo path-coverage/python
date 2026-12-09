@@ -14,6 +14,14 @@ def tree(code):
     return [code, *(each for inner in nested for each in tree(inner))]
 
 
+def key(frame):
+    """The key an event in frame is logged by: the ids of frame and of the
+    code it runs. The pair keeps code with no flow, eg a generator
+    expression, from logging into the way of a finished call whose frame
+    id CPython has reused."""
+    return (id(frame), id(frame.f_code))
+
+
 def running(code_ids):
     """The frame running code whose id is in code_ids: the nearest such
     frame up the stack from the caller's own. LookupError when none is, as
