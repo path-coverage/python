@@ -4,7 +4,6 @@ import pytest
 import compiled_owners
 import corpus
 from path_coverage import within_methods, manifest, method_statements
-from path_coverage.scopes import code_key
 from listings import SHOP_PATHS, then_taken
 from path_coverage.source_file import File
 from path_coverage.tally import Tally
@@ -624,9 +623,77 @@ OWNED_SOURCES = {
         "        size = 1 if A else 2",
         "    return 1",
     ),
+    "a loop body compiled away in the second of two defs": source_of(
+        "def weigh():",
+        "    return 2",
+        "@cached",
+        "def ship():",
+        "    def pack():",
+        "        while False:",
+        "            size = 1 if A else 2",
+        "    return pack",
+    ),
     "a top-level loop body compiled away": source_of(
         "while False:",
         "    SIZE = 1 if A else 2",
+    ),
+    "a def in an if's body": source_of(
+        "def ship():",
+        "    if FAST:",
+        "        def pack():",
+        "            return 1",
+        "    return 0",
+    ),
+    "two defs in an if's body": source_of(
+        "def ship():",
+        "    if FAST:",
+        "        def pack():",
+        "            return 1",
+        "        def weigh():",
+        "            return 2",
+        "    return 0",
+    ),
+    "defs in a match's cases": source_of(
+        "def ship(order):",
+        "    match order:",
+        "        case [item]:",
+        "            def pack():",
+        "                return item",
+        "        case _:",
+        "            def weigh():",
+        "                return 2",
+        "    return 0",
+    ),
+    "an annotated def": source_of(
+        "def ship(size: int) -> int:",
+        "    return 1 if size else 2",
+    ),
+    "a def first, then a module annotation": source_of(
+        "def ship():",
+        "    return 1 if FAST else 2",
+        "RATE: int = 2",
+    ),
+    "a def named __annotate__": source_of(
+        "def __annotate__(format, /):",
+        "    if format == 1:",
+        "        return {}",
+        "    return None",
+    ),
+    "two lambdas on one line": source_of(
+        "RULES = (lambda x: 1 if x else 2, lambda y: 3 if y else 4)",
+    ),
+    "a decorated generic def": source_of(
+        "@cached",
+        "def ship[T](items: list[T]) -> T:",
+        "    return items[0] if items else None",
+    ),
+    "an async def": source_of(
+        "async def ship(orders):",
+        "    return [o async for o in orders if o.paid]",
+    ),
+    "a filter on is None": source_of(
+        "def unpaid(orders):",
+        "    return [o for o in orders if o.paid is None]",
     ),
     **{
         path.name: path.read_text()
@@ -647,12 +714,11 @@ def test_d3c9a131(source):
     paths = {decision: then_taken(0) for decision in file.decisions}
     flows = within_methods.of({"k.py": file}, paths, (None, {}))
     defs = {
-        name: code_key(node)
+        name: compiled_owners.def_key(node)
         for name, (node, _) in method_statements.collected(file).items()
     }
-    module = compiled_owners.module_key(source)
     rows = [
-        (row["decision"], defs[name] if name in defs else module)
+        (row["decision"], defs.get(name, compiled_owners.MODULE))
         for name, flow in flows.items()
         for row in flow["rows"]
         if row["decision"]

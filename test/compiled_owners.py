@@ -1,171 +1,221 @@
-"""Which code runs each decision, as Python's own compiler says: an oracle
-for the flows, independent of path_coverage's reading of the tree."""
+"""Which flow runs each decision, as Python's own compiler says: an oracle
+for path_coverage's flows, independent of its reading of the tree.
+
+A flow is a def's or the module's. A decision belongs to the nearest def
+whose body holds it, else to the module: a def's decorators, defaults,
+annotations and type parameters are evaluated outside it. The oracle asks
+the compiled code which code runs the region a decision is evaluated in,
+and folds every code that is no def's body into the code holding it. A
+code is known as a def's body by its name and by where the code holding it
+loads it, at exactly that def's span: never by a list of names or a flag,
+which an annotation scope, eg a TypeVar's bound named T, would fool."""
 
 import ast
 import dis
-import inspect
 import types
 
-# The names of the codes with no flow of their own: each folds into the
-# code holding it, as path_coverage's flows fold them.
-FOLDED = {
-    "<lambda>",
-    "<genexpr>",
-    "<listcomp>",
-    "<setcomp>",
-    "<dictcomp>",
-    "__annotate__",
-}
+MODULE = ("module",)
+
+DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+# The node classes, neither expression nor statement, that join an
+# expression to the expressions inside it, as the grammar has them.
+JOINTS = (ast.arg, ast.arguments, ast.comprehension, ast.keyword)
+
+
+def def_key(node):
+    """The key owners gives the flow of node, a def: where it starts, which
+    no other def of its source shares."""
+    return ("def", node.lineno, node.col_offset)
 
 
 def owners(text, nodes):
-    """{decision: (co_name, co_firstlineno)} of the code whose flow runs
-    each decision of nodes, {decision: its ast node}, in text compiled as
-    a module: a def's own code, or the module's for one outside every def.
-    A decision the compiler leaves out, eg in the body of a while False,
-    has the code of the def enclosing it, as no instruction can say. It
-    raises when the compiled code names more than one owner."""
-    tree = ast.parse(text)
-    parent = _parents(compile(text, "k.py", "exec"))
+    """{decision: the key of the flow that runs it}, def_key of a def or
+    MODULE, for each decision of nodes, {decision: its ast node}, in text
+    compiled as a module. AssertionError for a node text holds none of."""
+    source = Source(text)
     return {
-        decision: _owner_of(node, tree, parent)
+        decision: source.owner(source.node(node))
         for decision, node in nodes.items()
     }
 
 
-def module_key(text):
-    """The (co_name, co_firstlineno) of text's module code, the owner
-    owners gives each decision outside every def."""
-    return _key(compile(text, "k.py", "exec"))
+def span(node):
+    """node's (line, end line, column, end column), as an instruction's
+    position is laid out."""
+    return (node.lineno, node.end_lineno, node.col_offset, node.end_col_offset)
 
 
-def _owner_of(node, tree, parent):
-    """The key of the one code whose flow runs node: the innermost codes
-    with an instruction overlapping node, each folded as _folded folds it.
-    The compiler may place a decision's jump outside its own span, eg a
-    filter's at its element, so overlap, not containment, finds them. The
-    instructions making a def span all of it, so they run none of what it
-    holds. With no instruction left, node inside a statement of tree was
-    compiled away, and its code is that of the def enclosing it there, as
-    _enclosing gives it; a node in no statement of tree has no owner."""
-    hits = {
-        code
-        for code in parent
-        for where in _running(code)
-        if _overlaps(where, node)
-    }
-    if not hits and any(_contains(each, node) for each in tree.body):
-        return _key(_enclosing(node, tree, parent))
-    inner = [code for code in hits if not _holds_any(code, hits, parent)]
-    found = {_key(_folded(code, parent)) for code in inner}
-    if len(found) != 1:
-        raise AssertionError(f"{len(found)} owners of {node!r}: {found}")
-    return found.pop()
+class Source:
+    """text parsed and compiled as a module, with each node's parent and
+    each code's place: what owners asks about each decision."""
+
+    def __init__(self, text):
+        """text parsed, its nodes indexed by kind and span, and compiled as
+        the import system compiles a module: inheriting no compiler flags
+        from this one, and unoptimized, so asserts are kept."""
+        self.tree = ast.parse(text)
+        self.parents = {
+            child: node
+            for node in ast.walk(self.tree)
+            for child in ast.iter_child_nodes(node)
+        }
+        self.spans = {}
+        for node in ast.walk(self.tree):
+            if isinstance(node, (ast.expr, ast.stmt)):
+                self.spans.setdefault((type(node), span(node)), []).append(node)
+        top = compile(text, "k.py", "exec", dont_inherit=True, optimize=0)
+        self.codes = _Codes(top, self.tree)
+
+    def node(self, given):
+        """The node of this source of given's kind and span: given itself
+        when it was parsed from this text. AssertionError when there is
+        none, as no flow runs a decision the source does not hold."""
+        matches = self.spans.get((type(given), span(given)), [])
+        if not matches:
+            raise AssertionError(f"0 owners of {given!r}: not in the source")
+        (node,) = matches
+        return node
+
+    def owner(self, node):
+        """The key of the flow that runs node, a decision of this source:
+        the one its compiled code names, or, when the compiler left it out,
+        eg in the body of a while False, the one the grammar names."""
+        flows = self.compiled(node)
+        if not flows:
+            return self.grammar(node)
+        (flow,) = flows
+        return flow
+
+    def compiled(self, node):
+        """The keys of the flows of the codes with an instruction inside the
+        region node is evaluated in: none when the compiler left it out, and
+        never more than one, as no def lies inside that region."""
+        return {
+            self.codes.flow(code)
+            for code in self.codes.running(self.region(node))
+        }
+
+    def grammar(self, node):
+        """The key of the flow the grammar gives node: the nearest def whose
+        body holds it, else the module."""
+        child = node
+        while child is not self.tree:
+            up = self.parents[child]
+            # An ast node is equal to itself alone, so in finds child itself.
+            if isinstance(up, DEFS) and child in up.body:
+                return def_key(up)
+            child = up
+        return MODULE
+
+    def region(self, node):
+        """The spans that node, a decision, is evaluated in: an if's test; a
+        match's subject, patterns and guards; else the outermost expression
+        holding node, which only one flow evaluates, the grammar putting no
+        def inside an expression. A filter's own span is not enough, as its
+        jump is placed at the comprehension's element."""
+        match node:
+            case ast.If():
+                parts = [node.test]
+            case ast.Match():
+                parts = [node.subject]
+                for case in node.cases:
+                    parts.append(case.pattern)
+                    if case.guard is not None:
+                        parts.append(case.guard)
+            case ast.expr():
+                parts = [self._outermost(node)]
+            case _:
+                raise AssertionError(f"no region for {node!r}")
+        return [span(part) for part in parts]
+
+    def _outermost(self, node):
+        """The outermost expression holding node, an expression, passing
+        through any of JOINTS, eg a comprehension's for, between two."""
+        while True:
+            up = self.parents[node]
+            while isinstance(up, JOINTS):
+                up = self.parents[up]
+            if not isinstance(up, ast.expr):
+                return node
+            node = up
 
 
-def _running(code):
-    """The positions of code's instructions that run code of its own: each
-    but those at a MAKE_FUNCTION's position, which make a def, lambda or
-    comprehension and span the whole of it."""
-    instructions = list(dis.get_instructions(code))
-    making = {
-        each.positions
-        for each in instructions
-        if each.opname == "MAKE_FUNCTION"
-    }
-    return [
-        tuple(each.positions)
-        for each in instructions
-        if each.positions not in making
-    ]
+class _Codes:
+    """Every code object of a module's compiled code, each known by its id:
+    the code holding it, the def it is the body of, if any, and where its
+    instructions are."""
+
+    def __init__(self, top, tree):
+        """top's codes, the defs of tree each matched to its body code by
+        name and by where its holder loads it, and each instruction with a
+        whole position indexed by its first line."""
+        self.top = top
+        self.parent = {}
+        self.at_line = {}
+        loads = {}
+        waiting = [top]
+        while waiting:
+            code = waiting.pop()
+            for each in dis.get_instructions(code):
+                self._index(code, each, loads)
+            for held in code.co_consts:
+                if isinstance(held, types.CodeType):
+                    self.parent[id(held)] = code
+                    waiting.append(held)
+        self.body = {}
+        for node in ast.walk(tree):
+            if isinstance(node, DEFS):
+                for code in _body_codes(node, loads):
+                    self.body[id(code)] = node
+
+    def _index(self, code, instruction, loads):
+        """Notes instruction, of code: where it is, when its position is
+        whole, and, when it loads a code, where it loads it."""
+        where = tuple(instruction.positions)
+        if None in where:
+            return
+        self.at_line.setdefault(where[0], []).append((code, where))
+        if instruction.opname == "LOAD_CONST" and isinstance(
+            instruction.argval, types.CodeType
+        ):
+            key = (instruction.argval.co_name, where)
+            loads.setdefault(key, {})[id(instruction.argval)] = (
+                instruction.argval
+            )
+
+    def running(self, regions):
+        """The codes with an instruction lying wholly inside any of regions,
+        spans."""
+        return [
+            code
+            for start, end_line, column, end_column in regions
+            for line in range(start, end_line + 1)
+            for code, (first, last, left, right) in self.at_line.get(line, [])
+            if (start, column) <= (first, left)
+            and (last, right) <= (end_line, end_column)
+        ]
+
+    def flow(self, code):
+        """The key of the flow code's instructions belong to: the def whose
+        body code is code, or the nearest holding code that is one, else
+        MODULE."""
+        while id(code) not in self.body:
+            if code is self.top:
+                return MODULE
+            code = self.parent[id(code)]
+        return def_key(self.body[id(code)])
 
 
-def _enclosing(node, tree, parent):
-    """The code compiled for the innermost def of tree enclosing node, found
-    by its name and first line, a decorator's when it has one; the
-    module's code when no def encloses node."""
-    defs = [
-        each
-        for each in ast.walk(tree)
-        if isinstance(each, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and _contains(each, node)
-    ]
-    if not defs:
-        return next(code for code, up in parent.items() if up is None)
-    innermost = max(defs, key=lambda each: (each.lineno, each.col_offset))
-    first = min(
-        [innermost.lineno] + [each.lineno for each in innermost.decorator_list]
-    )
-    (found,) = [
-        code
-        for code in parent
-        if (code.co_name, code.co_firstlineno) == (innermost.name, first)
-    ]
-    return found
-
-
-def _contains(outer, node):
-    """True when node's span lies within outer's."""
-    return (outer.lineno, outer.col_offset) <= (
-        node.lineno,
-        node.col_offset,
-    ) and (node.end_lineno, node.end_col_offset) <= (
-        outer.end_lineno,
-        outer.end_col_offset,
-    )
-
-
-def _parents(top):
-    """{code: the code holding it} for every code inside top, and top
-    itself, held by None."""
-    parent = {top: None}
-    waiting = [top]
-    while waiting:
-        code = waiting.pop()
-        for const in code.co_consts:
-            if isinstance(const, types.CodeType):
-                parent[const] = code
-                waiting.append(const)
-    return parent
-
-
-def _holds_any(code, hits, parent):
-    """True when code holds, at any depth, another of hits."""
-    for other in hits:
-        up = parent[other]
-        while up is not None:
-            if up is code:
-                return True
-            up = parent[up]
-    return False
-
-
-def _folded(code, parent):
-    """The code whose flow code's instructions belong to: code itself for a
-    def's, else that of the code holding it, the module's last of all."""
-    while parent[code] is not None and not _is_def(code):
-        code = parent[code]
-    return code
-
-
-def _is_def(code):
-    """True for a def's own code: optimized, as a class body's and a
-    module's are not, and none of FOLDED."""
-    optimized = bool(code.co_flags & inspect.CO_OPTIMIZED)
-    return optimized and code.co_name not in FOLDED
-
-
-def _overlaps(position, node):
-    """True when an instruction at position, (line, end line, column, end
-    column), shares any of node's span; one with no position shares none."""
-    line, end_line, column, end_column = position
-    if None in position:
-        return False
-    starts_before_end = (line, column) < (node.end_lineno, node.end_col_offset)
-    ends_after_start = (node.lineno, node.col_offset) < (end_line, end_column)
-    return starts_before_end and ends_after_start
-
-
-def _key(code):
-    """code's (co_name, co_firstlineno), as path_coverage keys a code."""
-    return (code.co_name, code.co_firstlineno)
+def _body_codes(node, loads):
+    """The body code of node, a def, in a list: the code of its name loaded
+    at its span; none when the compiler left node out, eg after a return.
+    AssertionError for two: a def named __annotate__ with annotations has
+    two codes of that name loaded at its span, and which is its body the
+    loads cannot tell."""
+    codes = list(loads.get((node.name, span(node)), {}).values())
+    if len(codes) > 1:
+        raise AssertionError(
+            f"{len(codes)} codes of def {node.name} at {span(node)}"
+        )
+    return codes
