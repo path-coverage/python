@@ -33,3 +33,15 @@ def running(code_ids):
             return frame
         frame = frame.f_back
     raise LookupError(f"no frame runs any of {len(code_ids)} code objects")
+
+
+def running_code(code):
+    """The frame running code, the nearest up the stack from the caller's
+    own, found by code's identity, as a callback looks one up on every
+    event. LookupError when none is, as running gives."""
+    frame = sys._getframe(1)
+    while frame is not None:
+        if frame.f_code is code:
+            return frame
+        frame = frame.f_back
+    raise LookupError(f"no frame runs {code.co_name}")

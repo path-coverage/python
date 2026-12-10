@@ -5,6 +5,7 @@ report lists a tally by its tests' keys, each the first 12 hex digits of
 the sha256 of the test's id, and names each key's test once, in its
 tests."""
 
+import functools
 import hashlib
 
 # The id of what runs outside every test, eg a module's import.
@@ -28,9 +29,9 @@ class Tally:
             if count < 1:
                 raise ValueError(f"{test} counted {count}")
 
-    def add(self, test):
-        """Counts one more happening, made by test."""
-        self.by_test[test] = self.by_test.get(test, 0) + 1
+    def add(self, test, times=1):
+        """Counts times more happenings, made by test."""
+        self.by_test[test] = self.by_test.get(test, 0) + times
 
     @property
     def total(self):
@@ -55,17 +56,26 @@ class Tally:
         return f"Tally({self.by_test!r})"
 
 
-def add(tallies, at, test):
-    """Counts one more happening of at, by test, in tallies, {at: Tally},
-    making at's Tally on its first, as a run counts on every event."""
+def add(tallies, at, test, times=1):
+    """Counts times more happenings of at, by test, in tallies, {at:
+    Tally}, making at's Tally on its first, as a run counts on every
+    event."""
+    of(tallies, at).add(test, times)
+
+
+def of(tallies, at):
+    """at's Tally in tallies, {at: Tally}, made, empty, when it has
+    none."""
     counted = tallies.get(at)
     if counted is None:
         counted = tallies[at] = Tally()
-    counted.add(test)
+    return counted
 
 
+@functools.cache
 def key(test):
-    """The key the JSON report lists test's counts under."""
+    """The key the JSON report lists test's counts under, hashed once per
+    test, as a report lists each test under many tallies."""
     return hashlib.sha256(test.encode()).hexdigest()[:KEY_DIGITS]
 
 

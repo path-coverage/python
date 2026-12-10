@@ -338,6 +338,45 @@ def test_e5a70c4a(tmp_path, events, source, made):
     assert (flow["ways"], flow["gaps"]) == (1, [])
 
 
+FEE = source_of(
+    "def fee(express):",
+    "    if express:",
+    "        return 9",
+    "    return 4",
+)
+
+
+@pytest.mark.parametrize("events", ["monitoring", "rewrite"])
+def test_e5a70c4b(tmp_path, events):
+    """A module the cover glob matches, written only once the run has
+    started, imports as it is and is not measured: a run measures the
+    files its cover matched as it started, and reports only those."""
+    _written_src(tmp_path, "fee.py", FEE)
+    with _measured_written(tmp_path, events=events):
+        (tmp_path / "src" / "late.py").write_text(FEE, encoding="utf-8")
+        charged = _imported(tmp_path, "late").fee(True)
+    flows = _report_json(tmp_path)["flows"]
+    assert (charged, sorted(flows)) == (9, ["src/fee.py:1:0"])
+
+
+@pytest.mark.parametrize("events", ["monitoring", "rewrite"])
+def test_e5a70c4c(tmp_path, events):
+    """A covered module imported through a symlink to its directory is
+    measured, named by the file under root that the cover matched."""
+    _written_src(tmp_path, "fee.py", FEE)
+    (tmp_path / "linked").symlink_to(tmp_path / "src")
+    with _measured_written(tmp_path, events=events):
+        sys.path.insert(0, str(tmp_path / "linked"))
+        try:
+            charged = __import__("fee").fee(True)
+        finally:
+            sys.path.remove(str(tmp_path / "linked"))
+            sys.modules.pop("fee", None)
+    flow = _report_json(tmp_path)["flows"]["src/fee.py:1:0"]
+    untaken = [{"at": "2:04", "path": [False]}, {"at": "4:04"}]
+    assert (charged, flow["ways"], flow["gaps"]) == (9, 2, [untaken])
+
+
 NEW = '`trails[trail_id]["new"]`'
 LEAVES = [["6:19", "6:37"], ["6:42", "6:65"]]
 

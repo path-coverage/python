@@ -1,4 +1,5 @@
 import ast
+import functools
 import gc
 import itertools
 import sys
@@ -614,6 +615,27 @@ def _inside(module, name, callbacks, *args):
     return result
 
 
+def test_d86a1f24(monkeypatch):
+    """Example: fee's own code calling the instruction callback at a mark
+    of its own, as sys.monitoring calls it from the frame the event
+    happened in, with no frame between.
+    The event is logged under fee's frame, found two up from where the
+    callback notes it, with no walk up the stack."""
+    module, functions, evaluations = _codes(MEMBER)
+    fee = functions["fee"]
+    for code in frames.tree(module):
+        monitor.MONITORING.set_local_events(monitor._tool, code, 0)
+    marks = monitor._measured[id(fee)].marks
+    mark = min(marks)
+    walks = []
+    monkeypatch.setattr(frames, "running_code", walks.append)
+    namespace = {"probe": functools.partial(monitor._instruction, fee)}
+    exec(module, namespace)  # noqa: S102 - the test runs the measured code
+    assert namespace["fee"](mark) is None
+    [(key, actions)] = evaluations.log
+    assert [key[1], actions, walks] == [id(fee), marks[mark], []]
+
+
 def test_d86a1f11():
     """Example: member and fee measured, then each branch and mark
     callback called as sys.monitoring calls it, from inside a call of the
@@ -665,30 +687,18 @@ def test_d86a1f11():
 
 
 def test_d86a1f14():
-    """Example: the line callback, called for a line of fee's code at an
-    instruction a mark is on, and at one none is on, then from inside a
-    call of fee, where its frame is at the call of probe.
-    The line event is kept where a mark is, as Python 3.14 drops an
-    instruction event at the start of a line once another tool, eg
-    coverage.py, disables its own line event there. It is disabled
-    anywhere else, as at the frame running fee's call of probe."""
-    module, functions, _ = _codes(MEMBER)
+    """Example: the line callback, called for fee's code at line 6, its
+    return, where a mark is on its instruction, and at line 5, its def,
+    where none is.
+    The line event is kept on a line a mark is on, as Python 3.14 drops
+    an instruction event at the start of a line once another tool, eg
+    coverage.py, disables its own line event there. It is disabled on
+    any other line, so it is never seen there again. Its line alone
+    decides it, so no frame is looked for."""
+    _, functions, _ = _codes(MEMBER)
     fee = functions["fee"]
-    tables = code_map.tables(
-        compile(MEMBER, "k.py", "exec"),
-        source_map.Source(File.whole("k.py", MEMBER)),
-    )
-    mark = min(
-        next(
-            table for code, table in tables.items() if code.co_name == "fee"
-        ).marks
-    )
-    line_started, _ = _inside(
-        module, "fee", lambda: monitor._line_started(fee, 6), 100
-    )
-    assert [monitor._kept(fee, mark), monitor._kept(fee, 0), line_started] == [
+    assert [monitor._line_started(fee, 6), monitor._line_started(fee, 5)] == [
         None,
-        DISABLE,
         DISABLE,
     ]
 

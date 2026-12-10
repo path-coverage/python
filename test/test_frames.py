@@ -7,7 +7,7 @@ import pytest
 
 import path_coverage
 from path_coverage import frames, inserted_records, monitor
-from path_coverage.frames import running
+from path_coverage.frames import running, running_code
 
 SHOP = '''\
 def fee(member, orders):
@@ -30,7 +30,7 @@ CALLBACKS = {
 }
 
 # Every function of monitor's an event runs through, callbacks included.
-MONITOR_FUNCTIONS = [*CALLBACKS.values(), "_key", "_kept"]
+MONITOR_FUNCTIONS = list(CALLBACKS.values())
 
 
 def _passed_through(function):
@@ -57,6 +57,9 @@ def _through_extra_frames(monkeypatch):
         monitor.Measured, "noted", _passed_through(monitor.Measured.noted)
     )
     monkeypatch.setattr(frames, "key", _passed_through(frames.key))
+    monkeypatch.setattr(
+        frames, "running_code", _passed_through(frames.running_code)
+    )
     monkeypatch.setattr(
         inserted_records.Recorder,
         "record",
@@ -138,6 +141,35 @@ def test_9e3b5c02():
         LookupError, match=r"no frame runs any of 1 code objects"
     ):
         running({id(SHOP)})
+
+
+def _frame_running_code_here():
+    """The frame running_code finds for this function's caller's code, from
+    one frame further down."""
+    return running_code(sys._getframe(1).f_code)
+
+
+def test_9e3b5c05():
+    """The frame running_code gives is the nearest one up the stack
+    running the code given, however many frames lie between, as a
+    callback wrapped by a decorator still finds its event's frame."""
+    assert _frame_running_code_here() is sys._getframe()
+
+
+def test_9e3b5c06():
+    """running_code's search starts at the caller's own frame, so code
+    asking for the frame running its own code is given its own frame."""
+    here = sys._getframe()
+    assert running_code(here.f_code) is here
+
+
+def test_9e3b5c07():
+    """running_code refuses when no frame up the stack runs the code
+    given, naming it, so an event is never logged under the wrong frame's
+    key."""
+    fee = compile(SHOP, "shop.py", "exec").co_consts[0]
+    with pytest.raises(LookupError, match=r"^no frame runs fee$"):
+        running_code(fee)
 
 
 @pytest.mark.parametrize("events", ["monitoring", "rewrite"])

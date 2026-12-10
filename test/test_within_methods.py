@@ -3,7 +3,7 @@ import pytest
 
 import compiled_owners
 import corpus
-from path_coverage import within_methods, manifest, method_statements
+from path_coverage import within_methods, manifest
 from listings import SHOP_PATHS, then_taken
 from path_coverage.source_file import File
 from path_coverage.tally import Tally
@@ -715,7 +715,7 @@ def test_d3c9a131(source):
     flows = within_methods.of({"k.py": file}, paths, (None, {}))
     defs = {
         name: compiled_owners.def_key(node)
-        for name, (node, _) in method_statements.collected(file).items()
+        for name, (node, _) in file.collected.items()
     }
     rows = [
         (row["decision"], defs.get(name, compiled_owners.MODULE))

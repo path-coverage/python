@@ -56,14 +56,14 @@ def of(file):
     """{def decision: [Statement, ...]} for each function in file, a
     source_file.File, in source order. Example: def f(): x = 1; return x
     gives = and return rows."""
-    return {decision: rows for decision, (_, rows) in collected(file).items()}
+    return {decision: rows for decision, (_, rows) in file.collected.items()}
 
 
 def names(file):
     """{def decision: its name} for each function in file, eg {"k.py:4:4":
     "ship"}, each its flow's title."""
     return {
-        decision: node.name for decision, (node, _) in collected(file).items()
+        decision: node.name for decision, (node, _) in file.collected.items()
     }
 
 
@@ -72,7 +72,7 @@ def lasts(file):
     {"k.py:4:4": 6}, where its flow ends."""
     return {
         decision: node.end_lineno
-        for decision, (node, _) in collected(file).items()
+        for decision, (node, _) in file.collected.items()
     }
 
 
@@ -84,7 +84,7 @@ def loops(file):
     expression, whose code runs in a frame of its own. Example:
     {"k.py:1:0": ["k.py:3:4"]}."""
     found = {}
-    for decision, (node, _) in collected(file).items():
+    for decision, (node, _) in file.collected.items():
         places = loop_places(file.text, node)
         found[decision] = [
             file.columns.name(file.path, *places[loop])
@@ -138,7 +138,7 @@ def counted(file):
     reached = set(reaches(file))
     return [
         name
-        for function, _ in collected(file).values()
+        for function, _ in file.collected.values()
         for each in _own_statements(function)
         if (name := file.columns.name(file.path, each.lineno, each.col_offset))
         not in reached
@@ -271,11 +271,12 @@ def _taken_decision(row, paths):
     return sum(1 for each in paths[row.decision] if each["tests"].total > 0)
 
 
-def collected(file):
+def collect(file):
     """{def decision: (def node, rows)} for each function in file whose own
     code file measures, in source order, its rows found in the very tree
     the manifest found its decisions in, so each decision is known by its
-    node."""
+    node. Found afresh on each call: file.collected holds them, found
+    once."""
     finder = _Rows(file)
     return {
         file.columns.name(file.path, node.lineno, node.col_offset): (

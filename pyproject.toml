@@ -153,6 +153,9 @@ select = [
 # random numbers, seeded, only to make data a seed always remakes, never
 # a secret; and runs the commands it tests, from arguments it builds.
 "test/**" = ["S101", "S311", "S603"]
+# Runs git and the server's tests, the commands it times, from the
+# arguments its user gives it.
+"bin/bench_overhead.py" = ["S603"]
 
 # What mutmut reads as bin/run_mutants.py generates the mutants into
 # mutants/, a copy of the repo whose src/ holds every mutant: the code to

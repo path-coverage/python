@@ -2,17 +2,25 @@
 reads it rather than re-parsed by each."""
 
 import ast
+import dataclasses
+import functools
 import hashlib
-from typing import NamedTuple
+from functools import cached_property
 
-from path_coverage import manifest, scopes
+from path_coverage import manifest, method_statements, scopes
 from path_coverage.columns import Columns
 
+# How many Files File.of keeps made at once: more than the files a run
+# covers, each made to instrument it and again to report it.
+MADE = 256
 
-class File(NamedTuple):
+
+@dataclasses.dataclass(frozen=True)
+class File:
     """A covered file, parsed once. It holds its path and text, the one
     tree parsed from it, its decisions with the node of that tree each
-    is, its Columns, its disabled lines, and the sha256 of its text."""
+    is, its Columns, its disabled lines, and the sha256 of its text.
+    What is found from those once is kept with it, as collected is."""
 
     path: str
     text: str
@@ -37,7 +45,15 @@ class File(NamedTuple):
         bytes. Its evaluating gives each node of its tree the key of the
         code that evaluates it, as scopes.code_scopes has it; its flowing
         the key of the code whose flow runs it, as scopes.flow_scopes has
-        it."""
+        it. A File depends on its path, text and measured keys alone, and
+        is never changed, so one is made once for each, as a run makes it
+        to instrument a file and again to report it."""
+        return cls._made(path, text, frozenset(measured))
+
+    @classmethod
+    @functools.lru_cache(maxsize=MADE)
+    def _made(cls, path, text, measured):
+        """The File of, as of has it, made afresh, measured a frozenset."""
         columns = Columns(text)
         tree, decisions, nodes, disabled = manifest.found(text, path, columns)
         sha256 = hashlib.sha256(text.encode()).hexdigest()
@@ -52,7 +68,7 @@ class File(NamedTuple):
             sha256,
             scopes.code_scopes(tree),
             scopes.flow_scopes(tree),
-            frozenset(measured),
+            measured,
         )
         return found.kept(
             {name for name, node in nodes.items() if found.evaluated(node)}
@@ -78,6 +94,27 @@ class File(NamedTuple):
             raise ValueError(
                 f"{run} measured other files: {', '.join(differing)}"
             )
+
+    @cached_property
+    def collected(self):
+        """{def decision: (def node, rows)} of each function this File
+        measures, as method_statements.collect finds them, found once: a
+        File made from this one, as kept makes, finds its own."""
+        return method_statements.collect(self)
+
+    def once(self, key, find):
+        """find(self), found once for key, then kept with this File, as it
+        is never changed: a File made from this one, as kept makes, finds
+        its own."""
+        found = self._found
+        if key not in found:
+            found[key] = find(self)
+        return found[key]
+
+    @cached_property
+    def _found(self):
+        """{key: what once found under it} of this File."""
+        return {}
 
     def measures(self, key):
         """True when this File's cover measures the code object of key,
@@ -105,7 +142,8 @@ class File(NamedTuple):
         """This File with only its decisions that keeping names, and only
         their nodes, so the two always name the same decisions."""
         names = [name for name in self.decisions if name in keeping]
-        return self._replace(
+        return dataclasses.replace(
+            self,
             decisions={name: self.decisions[name] for name in names},
             nodes={name: self.nodes[name] for name in names},
         )

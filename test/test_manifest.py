@@ -734,3 +734,16 @@ def test_5c1e9a1a():
         (4, 12, 4, 24),
         (6, 12, 7, 29),
     )
+
+
+def test_5c1e9a1f():
+    """Example: ship, an if and a for, its tokens asked for twice.
+    A source is tokenized once, however many of its keywords and comments
+    are read from it, as instrumenting a file reads them many times."""
+    source = source_of(
+        "def ship(orders, express):",
+        "    for order in orders:",
+        "        if express and order.paid:",
+        "            order.send()  # today",
+    )
+    assert manifest.tokens(source) is manifest.tokens(source)

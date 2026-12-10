@@ -5,6 +5,7 @@ the method, it gives every path a call can take, before any is taken."""
 
 import ast
 import builtins
+import functools
 from dataclasses import dataclass, replace
 
 from . import decision_paths, manifest, method_statements, naming, stable_names
@@ -138,7 +139,17 @@ def witnessed(way, loops=False):
 
 def _machines(file, loop_forks):
     """{def decision: (def node, its machine's entry state)} of each
-    function file measures, its loops forks only when loop_forks is True."""
+    function file measures, its loops forks only when loop_forks is True.
+    They are built once for each, kept with file, as a report asks for
+    them for counts and again for ways; their states are never changed."""
+    return file.once(
+        ("machines", loop_forks),
+        functools.partial(_built, loop_forks=loop_forks),
+    )
+
+
+def _built(file, loop_forks):
+    """_machines of file, built afresh."""
     built = _build(file, loop_forks)
     return {
         file.columns.name(file.path, node.lineno, node.col_offset): (

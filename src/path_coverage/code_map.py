@@ -626,9 +626,11 @@ class _Marking:
     exception handlers start."""
 
     def __init__(self, instructions, handlers):
-        """A marking of instructions with no mark yet."""
+        """A marking of instructions with no mark yet, knowing which of
+        them reach which, as _reaching has it, for every mark to come."""
         self.instructions = instructions
         self.handlers = handlers
+        self.reaching = _reaching(instructions)
         self.actions = {}
 
     def add(self, offset, action):
@@ -648,7 +650,7 @@ class _Marking:
         or set-up, is placed at its def, outside every body, so no copy
         starts there. It adds none for code Python compiles to no
         instruction, eg a global."""
-        entered = _entered(self.instructions, whole)
+        entered = _entered(self.instructions, self.reaching, whole)
         opening = _opening(self.instructions, first)
         for offset in sorted((entered & opening) - self.handlers):
             self.add(offset, action)
@@ -658,11 +660,11 @@ class _Marking:
         return {offset: tuple(each) for offset, each in self.actions.items()}
 
 
-def _entered(instructions, whole):
+def _entered(instructions, reaching, whole):
     """The offsets at which code outside the span whole enters it: by going
     on from an instruction that ends no block, or by a jump from outside,
-    as _inside tells them apart."""
-    inside = _inside(instructions, whole)
+    as _inside tells them apart, reaching being instructions' _reaching."""
+    inside = _inside(instructions, reaching, whole)
     went_on = {
         ins.offset
         for (before, was_inside), (ins, now) in pairwise(
@@ -678,18 +680,17 @@ def _entered(instructions, whole):
     return went_on | jumped
 
 
-def _inside(instructions, whole):
+def _inside(instructions, reaching, whole):
     """[whether each of instructions is part of the code of the span
-    whole]. One with a place is when whole holds its place. One with no
-    place is part of what reaches it: it is inside when every instruction
-    reaching it has a place whole holds. Python gives no place to a jump
-    that it adds where two ways meet, for one. One that no jump and no
-    going on reaches is reached by a raise, from wherever it was raised,
-    so it is outside."""
+    whole], reaching being instructions' _reaching. One with a place is
+    when whole holds its place. One with no place is part of what reaches
+    it: it is inside when every instruction reaching it has a place whole
+    holds. Python gives no place to a jump that it adds where two ways
+    meet, for one. One that no jump and no going on reaches is reached by
+    a raise, from wherever it was raised, so it is outside."""
     placed = {
         at for at, ins in enumerate(instructions) if holds(whole, _at(ins))
     }
-    reaching = _reaching(instructions)
     return [
         at in placed
         if _at(ins) is not None

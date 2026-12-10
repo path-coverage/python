@@ -2,7 +2,7 @@ import ast
 
 import pytest
 
-from path_coverage import method_statements, naming, scopes
+from path_coverage import naming, scopes
 from path_coverage.source_file import File
 from sources import TOTAL, source_of
 
@@ -104,7 +104,7 @@ def test_9d4e2a06():
         "src/orders.py:8:23",
         "src/orders.py:9:20",
     ]
-    assert list(method_statements.collected(file)) == [
+    assert list(file.collected) == [
         "src/orders.py:6:4",
         "src/orders.py:7:8",
     ]
@@ -133,9 +133,9 @@ def test_9d4e2a07(cover):
         for name, node in whole.nodes.items()
         if whole.evaluating[node] in kept
     ]
-    assert list(method_statements.collected(file)) == [
+    assert list(file.collected) == [
         name
-        for name, (node, _) in method_statements.collected(whole).items()
+        for name, (node, _) in whole.collected.items()
         if scopes.code_key(node) in kept
     ]
 
@@ -158,3 +158,45 @@ def test_9d4e2a03():
         ["src/ship.py:4:19"],
         ["src/ship.py:4:19"],
     )
+
+
+def test_9d4e2a08():
+    """Example: Order, covered whole, its functions collected twice.
+    A File's functions are collected once, as every reader of its rows,
+    names, lasts and loops asks for them, and a run reads them from each
+    covered file many times."""
+    file = File.whole("src/orders.py", ORDERS)
+    assert file.collected is file.collected
+
+
+def test_9d4e2a09():
+    """Example: Order, covered whole, its File made twice, as a run makes
+    it to instrument the file and again to report it, its measured keys
+    given once as a set and once as a list; and made of other text.
+    A File depends only on its path, text and measured keys, so one is
+    made once for each, and all found from it once with it; other text
+    gets a File of its own."""
+    measured = scopes.whole(ORDERS)
+    first = File.of("src/orders.py", ORDERS, set(measured))
+    again = File.of("src/orders.py", ORDERS, list(measured))
+    edited = File.of("src/orders.py", ORDERS + "\nTAX = 20\n", measured)
+    assert [again is first, edited is first] == [True, False]
+
+
+def test_9d4e2a0a():
+    """Example: Order, covered whole, asked twice for what one finder
+    finds of it under one key, and once under another key.
+    What is found from a File under a key is found once, then kept with
+    it, as a report asks for each function's machine many times; another
+    key finds afresh."""
+    file = File.whole("src/orders.py", ORDERS)
+    asked = []
+
+    def defs(found_in):
+        """The names of found_in's functions, noting each time it is asked."""
+        asked.append(found_in)
+        return [node.name for node in found_in.functions()]
+
+    found = [file.once("defs", defs), file.once("defs", defs)]
+    file.once(("defs", True), defs)
+    assert [found[1] is found[0], asked] == [True, [file, file]]

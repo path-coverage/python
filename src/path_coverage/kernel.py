@@ -5,6 +5,7 @@ import atexit
 import importlib.machinery
 import importlib.util
 import json
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,17 +62,6 @@ class _Covered:
     def relative(self, path):
         """path relative to root, as decisions name it."""
         return Path(path).resolve().relative_to(self.root).as_posix()
-
-    def covers(self, path):
-        """True when path is under root and matches a cover glob and no
-        skip glob."""
-        try:
-            relative = self.relative(path)
-        except ValueError:
-            return False
-        return summary.matches(
-            relative, map(scopes.glob, self.cover)
-        ) and not self.skips(relative)
 
     def skips(self, relative):
         """True when relative, a path relative to root, matches a skip
@@ -133,6 +123,7 @@ class _Config:
         self.loops, self.max_paths = loops, settings.max_paths
         _check_lists(self)
         self.measured = _measured(self)
+        self.identities = _identities(self.covered.root, self.measured)
         _check_filters(self)
 
 
@@ -141,9 +132,11 @@ class _Loader(importlib.machinery.SourceFileLoader):
     tells wrapped and its code measured. It never loads from (or into) the
     bytecode cache, which holds the unwrapped code."""
 
-    def __init__(self, fullname, path, config, evaluations):
-        """A loader for the covered file at path, logging on evaluations."""
+    def __init__(self, fullname, path, relative, config, evaluations):
+        """A loader for the covered file at path, which config measures as
+        relative, logging on evaluations."""
         super().__init__(fullname, path)
+        self.relative = relative
         self.config = config
         self.evaluations = evaluations
 
@@ -157,15 +150,14 @@ class _Loader(importlib.machinery.SourceFileLoader):
         make bound in it."""
         path = self.path
         text = importlib.util.decode_source(self.get_data(path))
-        name = self.config.covered.relative(path)
         instrument = INSTRUMENTS[self.config.events]
         code, record = instrument(
             text,
-            name,
+            self.relative,
             path,
             self.evaluations,
             self.compiled,
-            self.config.measured[name],
+            self.config.measured[self.relative],
         )
         module.__dict__[inserted_records.NAME] = record
         exec(code, module.__dict__)  # noqa: S102 - running the module is the point
@@ -181,17 +173,20 @@ class _Finder:
         self.evaluations = evaluations
 
     def find_spec(self, fullname, path, target=None):
-        """The spec of a covered module, with _Loader as its loader; None
-        for any other module."""
+        """The spec of a module whose file is one config measures, with
+        _Loader as its loader; None for any other module. The file is
+        known by its identity, so a path that reaches it through a link
+        finds it too, at the cost of one stat per import."""
         spec = importlib.machinery.PathFinder.find_spec(fullname, path)
         if spec is None or not isinstance(
             spec.loader, importlib.machinery.SourceFileLoader
         ):
             return None
-        if not self.config.covered.covers(spec.origin):
+        relative = self.config.identities.get(_identity(spec.origin))
+        if relative is None:
             return None
         spec.loader = _Loader(
-            fullname, spec.origin, self.config, self.evaluations
+            fullname, spec.origin, relative, self.config, self.evaluations
         )
         return spec
 
@@ -451,7 +446,6 @@ def _report(config, evaluations, part):
     as that part's JSON file. For the main run, adds every part's counts to
     evaluations', writes the JSON report into coverage_dir, then runs the
     chosen reporters."""
-    evaluations.flush()
     evaluations.close()
     files = _covered_files(config)
     decisions = _decisions(files)
@@ -682,6 +676,19 @@ def _covered_files(config):
         relative: File.of(relative, (root / relative).read_text(), measured)
         for relative, measured in config.measured.items()
     }
+
+
+def _identity(path):
+    """The identity of the file at path, the same through any link to it:
+    its device and inode."""
+    status = os.stat(path)
+    return (status.st_dev, status.st_ino)
+
+
+def _identities(root, measured):
+    """{identity: path relative to root} of each file of measured, {path
+    relative to root: keys}, as _identity has it."""
+    return {_identity(root / relative): relative for relative in measured}
 
 
 def _measured(config):

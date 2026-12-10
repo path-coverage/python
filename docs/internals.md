@@ -84,6 +84,7 @@ which the property tests check; the report names its mode.
   as often as plain Python takes it.
 - Python 3.14 drops an instruction event at the start of a line once
   another tool, eg coverage.py, disables its own line event there, so
-  path_coverage keeps a line event wherever it marks an instruction.
+  path_coverage keeps its line event on every line it marks an
+  instruction on, deciding by the line alone.
 - Counts are kept per process; the at-exit report does not run on
   `os._exit` or an uncaught signal.

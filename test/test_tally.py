@@ -30,6 +30,20 @@ def test_7c3e9101():
     assert counted.total == 3
 
 
+def test_7c3e9109():
+    """A tally counts a happening made times over by a test at once, as
+    flush counts a call repeated within one test, as one count of
+    times."""
+    counted = Tally({MANIFEST: 2})
+    counted.add(MANIFEST, 3)
+    counted.add(MONITOR, 4)
+    tallies = {}
+    tally.add(tallies, "flow.py:1:0", MONITOR, 5)
+    tally.add(tallies, "flow.py:1:0", MONITOR)
+    assert counted == Tally({MANIFEST: 5, MONITOR: 4})
+    assert tallies == {"flow.py:1:0": Tally({MONITOR: 6})}
+
+
 def test_7c3e9102():
     """Two tallies add test by test, a test in one only keeping its own
     count, neither tally changed."""

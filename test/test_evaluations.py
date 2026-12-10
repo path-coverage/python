@@ -1,9 +1,13 @@
+import random
+
 import pytest
 
 from path_coverage import decision_paths, manifest
 from path_coverage.evaluations import (
     Answer,
     Begin,
+    LIMIT,
+    REMEMBERED,
     End,
     Enter,
     Evaluations,
@@ -668,3 +672,134 @@ def test_3c9e510f():
         },
         "k.py:2:4": {(("k.py:3:8", (True,)),): untested(1)},
     }
+
+
+def test_3c9e5117():
+    """Example: is_new called, ok(id) true, then new(id) raising, then
+    is_new called again in a frame of the same id, as CPython reuses a
+    finished frame's, its first event an outcome of new(id).
+    A call's entry drops every evaluation still open in its frame, as a
+    finished call's, so no call completes an evaluation another started;
+    each call's way, and each path, is its own."""
+    shape = _shape(TRAILS, "k.py:2:23")
+    evaluations = Evaluations()
+    evaluations.loops.update({"k.py:2:23": ()})
+    _ended(
+        evaluations,
+        (7, (Enter("k.py:1:0"),)),
+        (7, (Outcome(shape, 0, True),)),
+        (7, (Enter("k.py:1:0"),)),
+        (7, (Outcome(shape, 1, False),)),
+    )
+    assert evaluations.decision_paths == {}
+    assert evaluations.ways == {"k.py:1:0": {(): untested(2)}}
+
+
+def test_3c9e5118():
+    """Example: late called, any(o.late for o in orders) given an order
+    whose late raises, then late called again in a frame of the same id,
+    its first event an item of the any.
+    A call's entry drops every block call still open in its frame, as a
+    finished call's, so an item no call of its own began fails loudly
+    rather than counting on another call's."""
+    shape = _shape(LATE, "k.py:2:11")
+    evaluations = Evaluations()
+    evaluations.loops.update({"k.py:2:11": ()})
+    with pytest.raises(KeyError):
+        _run(
+            evaluations,
+            (4, (Enter("k.py:1:0"), Begin(shape), Item(shape))),
+            (4, (Enter("k.py:1:0"), Item(shape))),
+        )
+
+
+def _calls():
+    """The events of calls of is_new, of TRAILS, and of any_late, of LATE,
+    each a list of each event's actions: is_new's and true then true,
+    true then false, false, and true then raising; any_late's given two
+    items, the last late, and given none."""
+    trails, late = _shape(TRAILS, "k.py:2:23"), _shape(LATE, "k.py:2:11")
+    return [
+        [
+            (Enter("is_new"),),
+            (Outcome(trails, 0, True),),
+            (Outcome(trails, 1, first),),
+        ]
+        for first in (True, False)
+    ] + [
+        [(Enter("is_new"),), (Outcome(trails, 0, False),)],
+        [(Enter("is_new"),), (Outcome(trails, 0, True),)],
+        [
+            (Enter("any_late"), Begin(late)),
+            (Item(late),),
+            (Answer(late, False),),
+            (Item(late),),
+            (Answer(late, True), End(late)),
+        ],
+        [(Enter("any_late"), Begin(late), End(late))],
+    ]
+
+
+def _script(seed):
+    """A run's events, by seed: tests each switched to, then each event of
+    calls of _calls(), as (frame, actions), the calls in frames 1 to 3,
+    the events of calls in different frames interleaved, as calls nested
+    in one another are. Each test but the last may leave calls under way,
+    their later events the next test's, as a generator's are when one
+    test leaves it for another."""
+    chooser = random.Random(seed)
+    calls = _calls()
+    script = []
+    pending = {frame: [] for frame in (1, 2, 3)}
+    for test in ("t1", "t2", "t3"):
+        script.append(test)
+        for _ in range(chooser.randrange(12, 40)):
+            frame = chooser.choice(list(pending))
+            pending[frame].extend(chooser.choice(calls))
+        while any(pending.values()) and (
+            test == "t3" or chooser.random() > 0.02
+        ):
+            frame = chooser.choice([at for at, left in pending.items() if left])
+            script.append((frame, pending[frame].pop(0)))
+    return script
+
+
+def _counted(evaluations):
+    """evaluations' every count, as the reports carry them."""
+    return (
+        evaluations.counts,
+        evaluations.decision_paths,
+        evaluations.reached,
+        evaluations.ways,
+    )
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_3c9e5119(seed):
+    """Property: random runs of is_new and any_late, each test calling
+    them in three frames, their events interleaved, flushed as each test
+    switches, and as the log fills, every 7 or 50 events, or never, the
+    counts of 2 sequences of a call's events kept at once, or many.
+    Flushing counts every event as applying each action in the order
+    logged does, whatever repeats the log holds, wherever a flush cuts
+    it, and whatever counts are kept."""
+    loops = {"is_new": (), "any_late": (), "k.py:2:23": (), "k.py:2:11": ()}
+    flushed = Evaluations(
+        limit=(7, 50, LIMIT)[seed % 3], remembered=(2, REMEMBERED)[seed % 2]
+    )
+    in_order = Evaluations()
+    for evaluations in (flushed, in_order):
+        evaluations.loops.update(loops)
+    for event in _script(seed):
+        if isinstance(event, str):
+            flushed.switch(event)
+            in_order.close()
+            in_order.test = event
+        else:
+            flushed.note(*event)
+            frame, actions = event
+            for action in actions:
+                action.apply(in_order, frame)
+    flushed.switch(NO_TEST)
+    in_order.close()
+    assert _counted(flushed) == _counted(in_order)

@@ -3,6 +3,7 @@
 
 import ast
 import bisect
+import functools
 import io
 import tokenize
 from dataclasses import dataclass, field
@@ -717,12 +718,21 @@ def _opened_by(marker, lines, number, path):
     return number
 
 
+@functools.lru_cache(maxsize=64)
+def tokens(source):
+    """The tokens of source, a tuple, as the tokenizer gives them: found
+    once for each source, however many readers ask, the few most recent
+    kept."""
+    return tuple(tokenize.generate_tokens(io.StringIO(source).readline))
+
+
 def _comment_lines(source):
     """The line numbers of source holding a comment, as the tokenizer finds
     them. So text inside a string, eg a docstring, holds none."""
-    tokens = tokenize.generate_tokens(io.StringIO(source).readline)
     return {
-        token.start[0] for token in tokens if token.type == tokenize.COMMENT
+        token.start[0]
+        for token in tokens(source)
+        if token.type == tokenize.COMMENT
     }
 
 
@@ -745,9 +755,7 @@ def _keywords(source, words):
     lines = source.splitlines()
     return [
         (line, len(lines[line - 1][:col].encode()))
-        for kind, text, (line, col), _, _ in tokenize.generate_tokens(
-            io.StringIO(source).readline
-        )
+        for kind, text, (line, col), _, _ in tokens(source)
         if kind == tokenize.NAME and text in words
     ]
 
