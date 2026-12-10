@@ -33,9 +33,9 @@ def test_5c19ad01():
     """Example: the classes the grammar lets an expression or a case's
     pattern hold, at any depth.
     None is a statement, a type parameter or a case, so no def, class or
-    type alias can sit inside the expression a decision is evaluated in:
-    only a lambda, a generator expression or a comprehension, which each
-    run as part of the code evaluating it. The walk reaches into a
+    type alias can sit inside the expression a decision is evaluated in.
+    Only a lambda, a generator expression or a comprehension can, which
+    each run as part of the code evaluating it. The walk reaches into a
     comprehension and a lambda's arguments, so it sees the whole grammar
     below an expression."""
     below = _reachable(ast.expr, ast.pattern)

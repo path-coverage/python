@@ -114,7 +114,7 @@ def _checked(path):
     """The result of checking path, read in the encoding its coding comment
     names, as Python reads it: each decision whose compiled flows are two
     or more, or one that the grammar's is not, and each no instruction
-    runs. A file Python cannot parse is unparsable. Any other failure
+    runs. A file that Python cannot parse is unparsable. Any other failure
     raises, ending the process, which the run records as broken."""
     try:
         with tokenize.open(path) as opened:

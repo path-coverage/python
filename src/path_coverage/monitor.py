@@ -59,9 +59,8 @@ class Measured:
         is None, the event means nothing, so it gives DISABLE, with no
         frame looked for. sys.monitoring calls a callback from the frame
         its event happened in, and the callback calls this, so that frame
-        is two up, unless something, eg a decorator, puts frames between:
-        one that does not run code is passed over for the nearest that
-        does."""
+        is two up. Something, eg a decorator, can put frames between: one
+        that does not run code is passed over for the nearest that does."""
         if actions is None:
             return DISABLE
         frame = sys._getframe(2)

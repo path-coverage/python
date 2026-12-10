@@ -7,9 +7,10 @@ build-backend = "setuptools.build_meta"
 name = "path_coverage"
 dynamic = ["version"]
 description = "Path coverage for Python: the paths taken within each decision, and within each method"
-# Only 3.14: code_map reads the bytecode CPython 3.14 compiles, which any
-# release may change, so a later one is taken on only with the suite run on it.
-requires-python = ">=3.14,<3.15"
+# Only 3.14 and 3.15: code_map reads the bytecode CPython compiles, which
+# any release may change, so a release is taken on only once the Checks
+# workflow's matrix runs every check on it.
+requires-python = ">=3.14,<3.16"
 readme = "README.md"
 license = "BSD-2-Clause"
 license-files = ["LICENSE.md"]

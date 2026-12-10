@@ -80,8 +80,8 @@ code it replaces, [disable](#not-analysing-a-block) the block instead.
 
 ## Installation
 
-path_coverage needs CPython 3.14. It reads the bytecode CPython compiles, 
-which each release may change. Install the wheel of a
+path_coverage needs CPython 3.14 or 3.15. It reads the bytecode CPython
+compiles, which each release may change. Install the wheel of a
 [release](https://github.com/path-coverage/python/releases), eg:
 
 ```sh

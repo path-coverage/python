@@ -2,12 +2,14 @@
 # step, as its own make target, so a failure names the check that failed,
 # and a check runs here exactly as it does locally. Each step after the
 # tests runs even when an earlier one fails, so one push reports every
-# check.
+# check. The Release workflow calls this one, so a release is made only
+# from a commit every check passes on, on every Python the matrix lists.
 name: Checks
 
 on:
   push:
   pull_request:
+  workflow_call:
 
 jobs:
   checks:
@@ -15,11 +17,22 @@ jobs:
     # Publishing the badges pushes the badges branch.
     permissions:
       contents: write
+    # Each Python's checks all run, whichever fail on another.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # One Python's reports feed the badges, so two runs never push
+          # the badges branch at once.
+          - python-version: "3.14"
+            publishes-badges: true
+          - python-version: "3.15"
+            publishes-badges: false
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python-version }}
 
       - name: Make the venv
         run: make venv
@@ -50,5 +63,5 @@ jobs:
       # The README's badges read the badges branch, so only main's pushes
       # publish them, from this run's own reports, passing or failing.
       - name: Publish the badges
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        if: ${{ !cancelled() && matrix.publishes-badges && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: make publish_badges

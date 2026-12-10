@@ -9,8 +9,9 @@ from pathlib import Path
 
 def _checkout(start):
     """The nearest directory up from start holding .git, a directory, or
-    a file in a git worktree. LookupError when none does, as reading
-    files beside the running test instead could read a rewritten copy."""
+    a file in a git worktree. Raises LookupError when no directory up from
+    start holds one, as reading files beside the running test instead
+    could read a rewritten copy."""
     for each in [start, *start.parents]:
         if (each / ".git").exists():
             return each

@@ -36,9 +36,10 @@ def running(code_ids):
 
 
 def running_code(code):
-    """The frame running code, the nearest up the stack from the caller's
-    own, found by code's identity, as a callback looks one up on every
-    event. LookupError when none is, as running gives."""
+    """Gives the frame that runs code, the nearest up the stack from the
+    caller's own. It is found by code's identity, as a callback looks one
+    up on every event. Raises LookupError when no frame runs code, as
+    running does."""
     frame = sys._getframe(1)
     while frame is not None:
         if frame.f_code is code:

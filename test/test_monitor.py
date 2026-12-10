@@ -1,6 +1,7 @@
 import ast
 import functools
 import gc
+import inspect
 import itertools
 import sys
 import textwrap
@@ -555,10 +556,10 @@ def _codes(source):
         source_map.Source(File.whole("k.py", source)),
         evaluations,
     )
+    # A builtin picks out the code objects, as which other constants
+    # co_consts holds besides them differs between Python versions.
     functions = {
-        const.co_name: const
-        for const in module.co_consts
-        if hasattr(const, "co_code")
+        code.co_name: code for code in filter(inspect.iscode, module.co_consts)
     }
     return module, functions, evaluations
 

@@ -1,4 +1,4 @@
-.PHONY: venv test test_core check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings check_lint plan_mutants check_mutants mutants_baseline badges publish_badges
+.PHONY: venv test test_core check check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings check_lint plan_mutants check_mutants mutants_baseline badges publish_badges
 
 space := $(subst ,, )
 
@@ -30,6 +30,15 @@ test: ${INSTALLED}
 # result: whether the hand-written tests alone reach full coverage.
 test_core: ${INSTALLED}
 	bash ${PWD}/bin/test.sh --suite core
+
+# Every check the Checks workflow makes, in the order it makes them, each
+# its own step there; a test holds that workflow's steps to this list.
+CHECKS := check_tests check_path_coverage check_max_paths check_duplicate_code check_docstrings check_lint
+
+# Makes every check, each even when an earlier one fails, as CI does, so a
+# push that passes it passes CI's checks on the same Python.
+check:
+	${MAKE} --keep-going ${CHECKS}
 
 # The checks CI makes, each its own step. check_tests runs every
 # test, measured, failing only when a test fails or coverage.py's line and

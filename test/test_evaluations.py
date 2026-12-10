@@ -700,8 +700,8 @@ def test_3c9e5118():
     whose late raises, then late called again in a frame of the same id,
     its first event an item of the any.
     A call's entry drops every block call still open in its frame, as a
-    finished call's, so an item no call of its own began fails loudly
-    rather than counting on another call's."""
+    finished call's. So an item that no call of its own began fails
+    loudly rather than counting on another call's."""
     shape = _shape(LATE, "k.py:2:11")
     evaluations = Evaluations()
     evaluations.loops.update({"k.py:2:11": ()})
@@ -715,9 +715,9 @@ def test_3c9e5118():
 
 def _calls():
     """The events of calls of is_new, of TRAILS, and of any_late, of LATE,
-    each a list of each event's actions: is_new's and true then true,
-    true then false, false, and true then raising; any_late's given two
-    items, the last late, and given none."""
+    each a list of each event's actions. is_new's are true then true,
+    true then false, false, and true then raising. any_late's are given
+    two items, the last late, and given none."""
     trails, late = _shape(TRAILS, "k.py:2:23"), _shape(LATE, "k.py:2:11")
     return [
         [
@@ -742,9 +742,9 @@ def _calls():
 
 def _script(seed):
     """A run's events, by seed: tests each switched to, then each event of
-    calls of _calls(), as (frame, actions), the calls in frames 1 to 3,
-    the events of calls in different frames interleaved, as calls nested
-    in one another are. Each test but the last may leave calls under way,
+    calls of _calls(), as (frame, actions). The calls are in frames 1 to
+    3, the events of calls in different frames interleaved, as calls
+    nested in one another are. Each test but the last may leave calls under way,
     their later events the next test's, as a generator's are when one
     test leaves it for another."""
     chooser = random.Random(seed)
@@ -777,9 +777,10 @@ def _counted(evaluations):
 @pytest.mark.parametrize("seed", range(40))
 def test_3c9e5119(seed):
     """Property: random runs of is_new and any_late, each test calling
-    them in three frames, their events interleaved, flushed as each test
-    switches, and as the log fills, every 7 or 50 events, or never, the
-    counts of 2 sequences of a call's events kept at once, or many.
+    them in three frames, their events interleaved. The log is flushed as
+    each test switches, and as it fills, every 7 or 50 events, or never.
+    The counts of 2 sequences of a call's events are kept at once, or of
+    many.
     Flushing counts every event as applying each action in the order
     logged does, whatever repeats the log holds, wherever a flush cuts
     it, and whatever counts are kept."""

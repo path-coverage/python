@@ -1,7 +1,9 @@
 # Publishes a wheel as a GitHub release asset on each pushed v* tag, so a
 # project whose installs check hashes (eg uv pip --require-hashes) can pin
 # path_coverage by the wheel's URL and sha256. A git+ URL has no hash, so
-# such an install refuses it.
+# such an install refuses it. The wheel is built only once every check
+# of the Checks workflow passes on the tagged commit, the same checks the
+# README's badges show.
 name: Release
 
 on:
@@ -12,7 +14,11 @@ permissions:
   contents: write
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   release:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,14 +36,6 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} is not v${version}, the version in src/path_coverage/version.py" >&2
             exit 1
           fi
-
-      # The venv holds what pyproject.toml's extras list, as the Checks
-      # workflow's does, so the tests run here with every tool they import.
-      - name: Make the venv
-        run: make venv
-
-      - name: Run the tests
-        run: make test
 
       - name: Build the wheel
         run: |

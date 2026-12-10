@@ -150,8 +150,8 @@ def _frame_running_code_here():
 
 
 def test_9e3b5c05():
-    """The frame running_code gives is the nearest one up the stack
-    running the code given, however many frames lie between, as a
+    """The frame that running_code gives is the nearest one up the stack
+    that runs the code given, however many frames lie between. So a
     callback wrapped by a decorator still finds its event's frame."""
     assert _frame_running_code_here() is sys._getframe()
 

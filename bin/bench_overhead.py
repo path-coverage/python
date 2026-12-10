@@ -151,8 +151,9 @@ def _cover(server, venv, commit):
 
 def _environment(server, out, src, config, cover):
     """The environment of a run: test_unit.env as fast_test.sh exports it,
-    its fixed overrides, with every file a run writes under out, and, but
-    for off, path_coverage told what to cover."""
+    with its fixed overrides. Every file that a run writes goes under out.
+    When config is not off and cover is given, path_coverage is told to
+    cover what cover names."""
     sourced = subprocess.run(
         [
             BASH,

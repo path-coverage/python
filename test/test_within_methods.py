@@ -645,9 +645,9 @@ OWNED_SOURCES = {
         "    return 0",
     ),
     "two defs in an if's body": source_of(
-        "def ship():",
-        "    if FAST:",
-        "        def pack():",
+        "def deliver():",
+        "    if EXPRESS:",
+        "        def wrap():",
         "            return 1",
         "        def weigh():",
         "            return 2",

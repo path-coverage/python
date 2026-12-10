@@ -115,15 +115,15 @@ class Evaluations:
             self._walked(frame)
 
     def _flushed(self, closing):
-        """Applies every logged action, emptying the log, counting just as
-        applying each in the order logged does, then, when closing, ending
-        every way does.
+        """Applies every logged action and empties the log. The counts come
+        out just as applying each in the order logged would give them, and
+        when closing, every way is ended too.
         A frame's events are its calls', each starting with its entry,
         after any of a call under way before the log began, which are
         applied in place. A call's entry ends the way of the call before it
-        in its frame and drops all that call left open, so every call
+        in its frame and drops all that call left open. So every call
         another follows in its frame is finished, and counts alike wherever
-        it is applied; so is each frame's last call when closing, as its
+        it is applied. When closing, so is each frame's last call, as its
         way is ended too. Those calls, often one repeated many times in one
         test, are applied once for each sequence of events, apart from
         every frame, counted times over, as often as the log holds it. A
